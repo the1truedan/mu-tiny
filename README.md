@@ -32,22 +32,36 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 ## Solution
 - `python:3.12-alpine` + `gcompat libstdc++ llvm-libs`, the tinymesa wheel forced in, and a 16 KB shim
   (`glibcshim.c`: `fcntl64`, `__res_init`) that gcompat lacks.
-- A one-line tinygrad fix (`patch_nak.sh`): NAK kernels use no local memory, so tinygrad asked for a 0-byte buffer
+- A one-line tinygrad fix (`patch_nak.sh`): most NAK kernels need no local memory, so tinygrad asked for a 0-byte buffer
   ("alloc size must be positive, getting 0"). The patch sets a 2 MB minimum.
 - Only `--device /dev/nvidia0 /dev/nvidiactl /dev/nvidia-uvm`: no nvidia container runtime, no libcuda.
 - `DEV="NV:NAK;CPU:LLVM"`: GPU kernels through NAK, the few CPU-side kernels through the same libLLVM, so no clang in the image.
 - Tested on an RTX 4060 Ti (Ada), driver 595: 2048x2048 matmul 2,094-2,293 GFLOPS (matches numpy); YOLO26l ONNX at
   640x384 about 39-40 ms per frame, boxes within 0.1 px of ultralytics. Image 606 MB, models mounted at run time.
 
+## Known wrong results
+**Some kernels compute wrong answers on the NV + NAK path (found 2026-11-30, affects v0.1.0).** Five of tinygrad's
+`test_custom_kernel.py` tests fail on the 4060 Ti, the same on musl and glibc and with either memory fix: `test_sum_int`
+(8 instead of 15), `test_gemm`, `test_gemm_backward`, `test_gemm_backward_custom`, `test_range_bound_after_outer_range`.
+The CPU passes them.
+- **Cause:** tinygrad's NIR renderer (`renderer/nir.py`) marks every global load as safe to reorder, so a loop that reads and writes
+  the same buffer can read a stale value. With that flag off, all 5 pass (84 passed, 0 failed, on Alpine). It is separate from the memory fix.
+- **Not fixed in v0.1.0.** The matmul and YOLO results here were each checked against numpy or ultralytics. Check your own kernels too.
+
 ## Tested
 | Card | Path | Result |
 |---|---|---|
 | RTX 4060 Ti (Ada) | NVIDIA open module 595, tinygrad NV + NAK | 2048² matmul 2,094-2,293 GFLOPS (matches numpy), YOLO26l 39-40 ms/frame |
+| RTX 4060 Ti, tinygrad's tests | glibc, with the fix | `test_ops`: **348 passed, 3 failed** (the same 3 fail on the CPU); `test_tiny` 20 of 20 |
+| RTX 4060 Ti, tinygrad's tests | Alpine/musl, with the fix | `test_tiny` 20 of 20, `test_dtype_alu` 52 passed; `test_ops` **not run** (it needs PyTorch, no Alpine package found) |
+| RTX 4060 Ti, tinygrad's tests | both, with the fix | `test_custom_kernel`: **79 passed, 5 failed** ([known wrong results](#known-wrong-results)) |
+| RTX 4060 Ti | `tests/slm_probe.py`, both | kernels that need local memory (608 and 2,208 bytes) and kernels that need none all match numpy |
 | Quadro P2000 (Pascal GP106) | **no NVIDIA driver**: nouveau + Mesa rusticl 26.3.1 on alpine:edge, tinygrad `DEV=CL` | 2048² matmul **99.5 GFLOPS**, matches numpy (boot clocks: nouveau can't reclock Pascal) |
-| Quadro P2000 | same, `usb/mu_cl_probe.py` | `+NVIDIA` compute bonus OK (512² naive kernel, 4.2 GFLOPS; re-run with the tiled kernel pending) |
+| Quadro P2000 | same, `usb/mu_cl_probe.py` | `+NVIDIA` compute bonus OK (512² naive kernel, 4.2 GFLOPS; older kernel; the shipped probe is now a 1024² tiled kernel, not re-run on this card) |
 | GeForce GT 745M (Kepler GK107, 2013 laptop) | **no NVIDIA driver**: nouveau + rusticl, `usb/mu_cl_probe.py` 16×16 tiled kernel, top pstate 0f (836 MHz) | 1024² matmul **28.7 GFLOPS**, matches numpy (1.0 with the old naive kernel at the same clock) |
 | GeForce GT 745M | `usb/mu_demo_gl.py`: OpenGL ES 3.2 on nouveau, one fragment shader, 1920×1080 | boot demo **80.4 fps**, 2.5 ms GPU draw per frame |
 | Intel HD 4400 (Haswell) | same demo on i915 | 100.8 fps, 3.7 ms GPU draw per frame |
+| i7-4500U (CPU, same laptop) | numpy in `mu-tiny:0.1.0`, fp32 matmul | 1024² **107 GFLOPS**, 2048² 118; tinygrad `CPU:LLVM` 2048²: 2.9 |
 | i7-4500U (CPU baseline, same laptop) | Parakeet-TDT-0.6B-v3 int8 (sherpa-onnx); Qwen3 Q4_K_M on llama.cpp | speech 5.3× real time; 0.6B 36.6 tok/s, 1.7B 13.9 tok/s |
 
 musl note: tinygrad finds libc with `LIBC_PATH=/lib/ld-musl-x86_64.so.1` on Alpine without gcompat.
@@ -65,6 +79,9 @@ musl note: tinygrad finds libc with `LIBC_PATH=/lib/ld-musl-x86_64.so.1` on Alpi
 | RTX 4060 Ti (Ada) | 2023 | NVIDIA open module, no libcuda | tinygrad NV + NAK on Alpine/musl | **2,094–2,293** |
 | Quadro P2000 (Pascal) | 2017 | **none** (nouveau) | Mesa rusticl, tinygrad CL | **99.5** |
 | GeForce GT 745M (Kepler, laptop) | 2013 | **none** (nouveau, pstate 0f) | Mesa rusticl, `mu_cl_probe.py` tiled kernel | **28.7** |
+
+  For scale: numpy on the same 2013 laptop's CPU (i7-4500U) does 107 GFLOPS at 1024², about 4x the GT 745M. The GPU result shows that
+  the card computes correctly with no NVIDIA driver; it is not a speedup over that CPU.
 
   Boot demo on the GT 745M: 80.4 fps at 1920×1080 (2.5 ms GPU draw per frame); Intel HD 4400: 100.8 fps.
 

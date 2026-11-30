@@ -10,3 +10,4 @@ t = time.time()
 for _ in range(10): (a @ b).realize()
 d.synchronize(); dt = (time.time() - t) / 10
 print("RESULT %s ok=%s %.1f GFLOPS" % (type(d.renderer).__name__, ok, 2 * 2048**3 / dt / 1e9), flush=True)
+if not ok: raise SystemExit("matmul does not match numpy")

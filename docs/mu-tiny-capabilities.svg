@@ -38,7 +38,7 @@
   <text x="96" y="530" class="s dim">intel gen8+ · amd gcn+ · nvidia on nouveau (rusticl) · vulkan-only gets (VK)</text>
   <text x="70" y="556"><tspan class="warn">■</tspan> PWNED SCREEN + OFF-KEY CHIPTUNE ON FULL HARDWARE ACCESS</text>
   <text x="70" y="582"><tspan class="ok">■</tspan> ONE REPORT PER MACHINE, SAVED ON THE STICK (MUDATA)</text>
-  <text x="70" y="608"><tspan class="ok">■</tspan> UPSTREAM PR READY: TINYGRAD 0-BYTE LMEM FIX, 1 LINE, 348 TESTS PASS</text>
+  <text x="70" y="608"><tspan class="ok">■</tspan> UPSTREAM PR OPEN: TINYGRAD 0-BYTE LMEM FIX, 1 LINE (348 OPS OK, 3 FAIL ON CPU TOO)</text>
 </g>
 
 <!-- size comparison, log scale -->
@@ -49,11 +49,11 @@
   <line x1="330" y1="702" x2="330" y2="890" stroke="#7b7bd6" stroke-width="1"/>
   <text x="70" y="722">mu-tiny slim (target, est.)</text><rect x="330" y="710" width="86" height="16" fill="#7cff8a" opacity=".55"/><text x="424" y="723" class="ok">~120-150</text>
   <text x="70" y="750">alpine-standard ISO (the stick)</text><rect x="330" y="738" width="174" height="16" fill="#a5a5ff"/><text x="512" y="751">370</text>
-  <text x="70" y="778" class="hi">mu-tiny GPU image (measured)</text><rect x="330" y="766" width="216" height="16" fill="#7cff8a"/><text x="554" y="779" class="ok">601 unpacked</text>
+  <text x="70" y="778" class="hi">mu-tiny GPU image (measured)</text><rect x="330" y="766" width="216" height="16" fill="#7cff8a"/><text x="554" y="779" class="ok">606 unpacked</text>
   <text x="70" y="806">nvidia/cuda 13.0.2 runtime</text><rect x="330" y="794" width="310" height="16" fill="#ffe066" opacity=".8"/><text x="648" y="807">1,768 compressed</text>
   <text x="70" y="834">pytorch 2.15 cuda runtime</text><rect x="330" y="822" width="363" height="16" fill="#ffe066" opacity=".8"/><text x="701" y="835">3,291 compressed</text>
   <text x="70" y="862">pytorch 2.15 cuda devel</text><rect x="330" y="850" width="490" height="16" fill="#ff8a8a" opacity=".85"/><text x="760" y="883" class="warn">14,079</text>
-  <text x="70" y="904" class="dim">cuda images also need the host's NVIDIA driver installed. mu-tiny needs a USB stick.</text>
+  <text x="70" y="904" class="dim">cuda images also need the host's NVIDIA driver installed. mu-tiny nouveau path: none.</text>
   <text x="70" y="922" class="dim">sizes: Docker Hub full_size (compressed) and dl-cdn.alpinelinux.org, checked 11/30/2026.</text>
 </g>
 

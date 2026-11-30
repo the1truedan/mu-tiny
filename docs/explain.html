@@ -24,7 +24,7 @@ a{color:#6ee7ff}h1,h2{line-height:1.3}h2{color:#f0b429;font-size:1.15rem;margin-
 <h2>Is the old GPU faster than the processor?</h2>
 <p>No. On the same 2013 laptop, the main processor (i7-4500U) does 107 billion per second with numpy, about four times the GPU. The result shows the old chip computes correctly with no NVIDIA driver.</p>
 <h2>What does not work yet?</h2>
-<ul><li>This is an early release (v0.1.0, November 30, 2026).</li><li>The full USB kit has been tested on one laptop. Some steps need comfort with Linux.</li><li>Other cards are untested. Each generation may need a different path.</li><li>The fix sent to tinygrad (<a href="https://github.com/tinygrad/tinygrad/pull/19663">pull request 19663</a>) was open on November 30, 2026, not accepted.</li></ul>
+<ul><li>This is an early release (v0.1.0, November 30, 2026).</li><li>The full USB kit has been tested on one laptop. Some steps need comfort with Linux.</li><li>Some programs get wrong answers on the RTX 4060 Ti: 5 of tinygrad's custom-kernel tests fail. The cause is known, but v0.1.0 does not have a fix.</li><li>Other cards are untested. Each generation may need a different path.</li><li>The fix sent to tinygrad (<a href="https://github.com/tinygrad/tinygrad/pull/19663">pull request 19663</a>) was open on November 30, 2026, not accepted.</li></ul>
 <h2>Who made it?</h2>
 <p>Dan Adams, in Wisconsin, with Claude (an AI tool made by Anthropic), on top of open-source work by tinygrad, Mesa, nouveau and Alpine Linux.</p>
 </main>
@@ -43,7 +43,7 @@ a{color:#6ee7ff}h1,h2{line-height:1.3}h2{color:#f0b429;font-size:1.15rem;margin-
 <h2>旧显卡比处理器更快吗?</h2>
 <p>不是。在同一台 2013 年的笔记本电脑上,处理器(i7-4500U)用 numpy 每秒可运算 1070 亿次,约为该显卡的四倍。这项结果说明的是:旧显卡在没有 NVIDIA 驱动的情况下,也能正确完成计算。</p>
 <h2>目前还有哪些不足?</h2>
-<ul><li>这是早期版本(v0.1.0,2026 年 11 月 30 日)。</li><li>完整的 U 盘工具包只在一台笔记本电脑上测试过,部分步骤需要熟悉 Linux。</li><li>其他显卡尚未测试,不同代的显卡可能需要不同的方法。</li><li>提交给 tinygrad 的修复(<a href="https://github.com/tinygrad/tinygrad/pull/19663">拉取请求 19663</a>)截至 2026 年 11 月 30 日仍待审核,尚未被接受。</li></ul>
+<ul><li>这是早期版本(v0.1.0,2026 年 11 月 30 日)。</li><li>完整的 U 盘工具包只在一台笔记本电脑上测试过,部分步骤需要熟悉 Linux。</li><li>在 RTX 4060 Ti 上,部分程序会得出错误结果:tinygrad 的自定义内核测试中有 5 项未通过。原因已查明,但 v0.1.0 尚未修复。</li><li>其他显卡尚未测试,不同代的显卡可能需要不同的方法。</li><li>提交给 tinygrad 的修复(<a href="https://github.com/tinygrad/tinygrad/pull/19663">拉取请求 19663</a>)截至 2026 年 11 月 30 日仍待审核,尚未被接受。</li></ul>
 <h2>作者</h2>
 <p>美国威斯康星州的 Dan Adams 与 Claude(Anthropic 公司的 AI 工具)共同制作,基于 tinygrad、Mesa、nouveau 和 Alpine Linux 的开源成果。</p>
 <p><small>中文由 AI 翻译,尚未经母语者校对;如有出入,以英文为准。(Chinese translated by AI, not yet checked by a native speaker.)</small></p>

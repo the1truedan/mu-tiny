@@ -106,7 +106,7 @@
       <text x="170" y="262" font-size="46" text-anchor="middle" font-weight="700">µ-tiny</text>
       <path d="M108 272 Q170 282 236 268" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/>
       <text x="236" y="242" font-size="13" fill="#c0392b">v0.1</text>
-      <text x="170" y="296" font-size="12" text-anchor="middle">601 MB · 11/30/26 · it fits!</text>
+      <text x="170" y="296" font-size="12" text-anchor="middle">606 MB · 11/30/26 · it fits!</text>
     </g>
   </svg><span class="cdr-cta">▼ click the disc · download v0.1</span></a>
   <p class="eyebrow">µ lab · NET E⁸ · v0.1</p>
@@ -128,21 +128,21 @@
     <div class="stat mu"><div class="n">200</div><div class="l">days, idea → v0.1</div></div>
     <div class="stat"><div class="n">136</div><div class="l">AI sessions</div></div>
     <div class="stat"><div class="n">793</div><div class="l">messages (175 Dan's)</div></div>
-    <div class="stat"><div class="n">601<small style="font-size:.9rem">/650</small></div><div class="l">MB on a CD-R</div></div>
+    <div class="stat"><div class="n">606<small style="font-size:.9rem">/650</small></div><div class="l">MB on a CD-R</div></div>
   </div>
 </section>
 
 <section class="band" id="tonight" style="padding-top:0">
   <div class="section-head">
     <p class="section-eyebrow">Tonight, by the clock · Nov 29–30</p>
-    <h2 class="section-title">Idea to driver-free NVIDIA compute in 20 minutes.</h2>
+    <h2 class="section-title">Idea to CUDA-free NVIDIA compute in 20 minutes.</h2>
     <p class="section-sub">One question at 8:13 PM. A one-line tinygrad fix on the way. Timestamps from the session record and the test logs.</p>
   </div>
   <div class="clock">
     <div><div class="t">8:13 PM</div><div class="d">+0</div><p>"test tinygrad driverless musl workaround on MRGPU"</p></div>
     <div><div class="t">8:33 PM</div><div class="d">+20 min</div><p>RTX 4060 Ti, no libcuda, 1-line patch: 2,248 GFLOPS + YOLO26l 39 ms</p></div>
     <div><div class="t">9:24 PM</div><div class="d">+1 h 11</div><p>Quadro P2000 on nouveau, no NVIDIA driver: OpenCL exact, 87.7 GFLOPS</p></div>
-    <div><div class="t">12:02 AM</div><div class="d">+3 h 49</div><p>Patch verified: master asserts, fix passes 348 op tests, musl + glibc</p></div>
+    <div><div class="t">12:02 AM</div><div class="d">+3 h 49</div><p>Patch checked: master asserts. With the fix on glibc, 348 op tests pass and 3 fail; the same 3 fail on the CPU</p></div>
     <div><div class="t">12:32 AM</div><div class="d">+4 h 19</div><p>tinygrad on the 2017 P2000, no NVIDIA driver: 99.5 GFLOPS</p></div>
   </div>
 </section>
@@ -206,17 +206,17 @@
     <tr><td>GeForce GT 745M</td><td>Boot demo, OpenGL ES 3.2 on nouveau, 1920×1080</td><td class="num">80.4 fps · 2.5 ms/frame</td></tr>
     <tr><td>Intel HD 4400 (Haswell)</td><td>Same demo on i915</td><td class="num">100.8 fps · 3.7 ms/frame</td></tr>
   </table>
-  <p class="note">2048² fp32 matmul, all match numpy. The P2000 runs at boot clocks: nouveau can't reclock Pascal (a warm handoff from NVIDIA's driver gave 97 GFLOPS; the clocks don't survive).</p>
+  <p class="note">fp32 matmul (2048²; GT 745M 1024²), all match numpy. The P2000 runs at boot clocks: nouveau can't reclock Pascal (a warm handoff from NVIDIA's driver gave 97 GFLOPS; the clocks don't survive).</p>
 </section>
 
 <section class="band">
   <div class="section-head"><p class="section-eyebrow">The netboot GPU-direct field</p><h2 class="section-title">The field is small.</h2>
-    <p class="section-sub">Megabytes, log scale. CUDA images also need NVIDIA's driver on the host. mu-tiny needs a USB stick, or a CD-R.</p></div>
+    <p class="section-sub">Megabytes, log scale. CUDA images also need NVIDIA's driver on the host. mu-tiny's NV path needs NVIDIA's open kernel module; its nouveau path needs no NVIDIA driver.</p></div>
   <div class="bars">
     <div class="lab">Pascal GPU stack (driver + firmware)</div><div class="bar b-us" style="width:6%"><span>~1–2 · nouveau 0.75 + firmware 0.3</span></div>
     <div class="lab">mu-tiny slim (target, est.)</div><div class="bar b-est" style="width:17%"><span>~120–150</span></div>
     <div class="lab">Alpine ISO (the stick)</div><div class="bar b-iso" style="width:33%"><span>370</span></div>
-    <div class="lab"><b>mu-tiny GPU image (measured)</b></div><div class="bar b-us" style="width:42%"><span>601 unpacked</span></div>
+    <div class="lab"><b>mu-tiny GPU image (measured)</b></div><div class="bar b-us" style="width:42%"><span>606 unpacked</span></div>
     <div class="lab">one CD-R</div><div class="bar b-cd" style="width:43.5%"><span>650 ← it fits</span></div>
     <div class="lab">nvidia/cuda 13.0.2 runtime</div><div class="bar b-them" style="width:60%"><span>1,768 compressed</span></div>
     <div class="lab">PyTorch 2.15 CUDA runtime</div><div class="bar b-them" style="width:70%"><span>3,291 compressed</span></div>
@@ -247,9 +247,9 @@
     <div class="ev"><div class="when">SEP – OCT</div><h3>Quiet</h3><p>One message each month. The idea rests.</p></div>
     <div class="ev"><div class="when">NOV 23–24</div><h3>Back on the bench</h3><p>M4 + tinygrad + TinyGPU, RDMA, and "isn't the NVIDIA driver on Alpine moot with tinygrad?"</p></div>
     <div class="phase">Building · Nov 29</div>
-    <div class="ev"><div class="when">8:13 → 8:33 PM</div><h3>Driver-free on Ada in 20 minutes</h3><p>tinygrad NV + Mesa NAK on Alpine, no libcuda. A one-line tinygrad bug found and patched on the way.</p></div>
+    <div class="ev"><div class="when">8:13 → 8:33 PM</div><h3>No libcuda on Ada in 20 minutes</h3><p>tinygrad NV + Mesa NAK on Alpine: NVIDIA's open kernel module, no libcuda. A one-line tinygrad bug found and patched on the way.</p></div>
     <div class="ev"><div class="when">9:24 PM</div><h3>Pascal on nouveau</h3><p>The P2000 boots its compute engine on nouveau with public signed firmware; OpenCL answers with no NVIDIA driver.</p></div>
-    <div class="ev"><div class="when">11:50 PM → 12:02 AM</div><h3>The patch, tested</h3><p>Unpatched master asserts; with the fix, 348 op tests pass in musl and glibc.</p></div>
+    <div class="ev"><div class="when">11:50 PM → 12:02 AM</div><h3>The patch, tested</h3><p>Unpatched master asserts. With the fix on glibc, 348 op tests pass and 3 fail; the same 3 fail on the CPU without the GPU. On Alpine/musl the op suite was not run (it needs PyTorch); test_tiny passes 20 of 20 there. <b>Corrected Nov 30:</b> this page first said 348 passed in musl and glibc. <b>Known bug:</b> 5 of tinygrad's custom-kernel tests give wrong answers on this path (<a href="https://github.com/the1truedan/mu-tiny#known-wrong-results">details</a>).</p></div>
     <div class="phase">Release · Nov 30</div>
     <div class="ev mu"><div class="when">12:10 AM</div><h3>The name</h3><p>µ + tiny = M.U.T.I.N.Y. Mothballed Units Turned Into Networked Yield.</p></div>
     <div class="ev"><div class="when">12:32 AM</div><h3>tinygrad on a 2017 card, no NVIDIA driver</h3><p>P2000 through nouveau and rusticl: 99.5 GFLOPS, matching numpy.</p></div>

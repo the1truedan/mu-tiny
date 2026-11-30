@@ -20,3 +20,9 @@ for i in k:
   if all(cl[i] != cl[j] or (lambda a, c: (max(0, min(a[2], c[2])-max(a[0], c[0]))*max(0, min(a[3], c[3])-max(a[1], c[1]))) / ((a[2]-a[0])*(a[3]-a[1])+(c[2]-c[0])*(c[3]-c[1])+1e-9) < 0.7)(b[i], b[j]) * 0 + (lambda a, c: (lambda inter: inter/((a[2]-a[0])*(a[3]-a[1])+(c[2]-c[0])*(c[3]-c[1])-inter+1e-9))(max(0, min(a[2], c[2])-max(a[0], c[0]))*max(0, min(a[3], c[3])-max(a[1], c[1]))))(b[i], b[j]) < 0.7 for j in keep): keep.append(i)
 print("tinygrad boxes:", [[*map(lambda v: round(float(v), 1), b[i]), round(float(sc[i]), 3), int(cl[i])] for i in keep[:10]])
 print("ultralytics  :", json.load(open("/y/ultra_ref.json")))
+# fail when the boxes drift: same count and classes, boxes within 0.15 px (both lists are rounded to 0.1), scores within 0.01
+got = sorted([[*map(lambda v: round(float(v), 1), b[i]), round(float(sc[i]), 3), int(cl[i])] for i in keep], key=lambda r: -r[4])
+ref_b = sorted(json.load(open("/y/ultra_ref.json")), key=lambda r: -r[4])
+ok = len(got) == len(ref_b) and all(g[5] == r[5] and abs(g[4]-r[4]) <= 0.01 and max(abs(g[j]-r[j]) for j in range(4)) <= 0.15 for g, r in zip(got, ref_b))
+print("Y26", "OK" if ok else "FAIL", len(got), "boxes vs", len(ref_b))
+if not ok: raise SystemExit(1)
