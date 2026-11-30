@@ -29,6 +29,15 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 - Tested on an RTX 4060 Ti (Ada), driver 595: 2048x2048 matmul 2,094-2,293 GFLOPS (matches numpy); YOLO26l ONNX at
   640x384 about 39-40 ms per frame, boxes within 0.1 px of ultralytics. Image 601 MB, models mounted at run time.
 
+## Tested
+| Card | Path | Result |
+|---|---|---|
+| RTX 4060 Ti (Ada) | NVIDIA open module 595, tinygrad NV + NAK | 2048² matmul 2,250-2,285 GFLOPS (matches numpy), YOLO26l 39-40 ms/frame |
+| Quadro P2000 (Pascal GP106) | **no NVIDIA driver**: nouveau + Mesa rusticl 26.3.1 on alpine:edge, tinygrad `DEV=CL` | 2048² matmul **99.5 GFLOPS**, matches numpy (boot clocks: nouveau can't reclock Pascal) |
+| Quadro P2000 | same, `usb/mu_cl_probe.py` | `+NVIDIA` compute bonus OK (512² naive kernel, 4.2 GFLOPS) |
+
+musl note: tinygrad finds libc with `LIBC_PATH=/lib/ld-musl-x86_64.so.1` on Alpine without gcompat.
+
 ## Release
 - 2026-11-29: first working build and test (`tests/`).
 - Next: send the lmem fix upstream; drop llvm-libs (about 260 MB) once tinygrad loads LLVM only when needed; a musl
