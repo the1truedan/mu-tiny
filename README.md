@@ -89,8 +89,7 @@ Everything fits in under 1 GB: Alpine's standard x86_64 ISO, the `usb/` kit, and
 junk drawer works; bigger sticks work too, the rest becomes the MUDATA partition (`usb/mu_stick_mudata.sh`) for saved settings,
 the package cache and Docker data. A second stick can be MUDATA if the first is read-only.
 
-**Official branded µ-tiny stick:** $4.20 + $25.79 shipping + $0.01 handling. Only the best USB disk available at the time.
-Quality and capacity of overseas storage not a guarantee.
+**A branded µ-tiny stick is in prototyping.**
 
 ### Next
 - Send the lmem fix upstream; a musl tinymesa build to drop gcompat and the shim; Python 3.13 base.
