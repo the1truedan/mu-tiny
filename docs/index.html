@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M.U.T.I.N.Y. · mu-tiny</title>
+<meta name="description" content="M.U.T.I.N.Y.: Mothballed Units Turned Into Networked Yield. GPU compute on Alpine with no libcuda, and a USB node kit for old PCs. µ's ¬ Q'B'N'R." />
+<meta name="robots" content="noindex" />
+<style>
+  :root{--bg:#0a0d14;--bg-panel:#121722;--line:#273044;--fg:#e7eef8;--fg-dim:#8b97ad;--fg-dimmer:#5c6880;
+        --accent:#6ee7ff;--accent-soft:#9bdfff;--accent-mu:#f0b429;--c64:#352879;--c64-border:#6c5eb5;--c64-fg:#a5a5ff;--ok:#7cff8a}
+  *{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+  body{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit}::selection{background:var(--accent);color:var(--bg)}
+  .mono,.eyebrow,.section-eyebrow,.btn,.version-chip,.stat .n,.stat .l,.ev .when,.phase,.mcol .v,.mcol .m,th,td.num,.bar span,.expand,.qbnr,.wordmark{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  .mock{position:sticky;top:0;z-index:9;background:var(--accent-mu);color:var(--bg);text-align:center;font:600 .74rem ui-monospace,Menlo,monospace;letter-spacing:.12em;padding:.35rem}
+  .hero{border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 50% 0%,rgba(110,231,255,.10),transparent 60%)}
+  .hero-inner{max-width:920px;margin:0 auto;padding:3.2rem 1.5rem 3.6rem;text-align:center}
+  .cdr{width:min(340px,80vw);height:auto;display:block;margin:0 auto 1.6rem;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6))}
+  .cdr .sheen{transform-origin:170px 170px;animation:spin 14s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+  .cdr-link{display:inline-block;text-decoration:none;cursor:pointer}
+  .cdr-link .cdr{transition:transform .5s ease}
+  .cdr-link:hover .cdr,.cdr-link:focus-visible .cdr{transform:rotate(-12deg) scale(1.03)}
+  .cdr-link:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:50%}
+  .cdr-cta{display:block;margin:-.6rem 0 1.4rem;font:.78rem ui-monospace,Menlo,monospace;color:var(--accent-mu);letter-spacing:.08em}
+  .eyebrow{font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;color:var(--accent-soft);margin:0 0 1.2rem}
+  .wordmark{margin:0;font-weight:700;font-size:clamp(2.4rem,8vw,4.6rem);letter-spacing:.06em;text-shadow:0 0 8px rgba(110,231,255,.45),0 0 28px rgba(240,180,41,.18)}
+  .wordmark span{color:var(--accent)}
+  .expand{font-size:.95rem;margin:.9rem 0 0;letter-spacing:.04em}.expand b{color:var(--accent-mu)}
+  .tagline{max-width:52ch;margin:1.2rem auto 0;font-size:1.08rem;color:var(--fg-dim);text-wrap:balance}
+  .qbnr{display:inline-block;margin-top:1.1rem;font-weight:700;font-size:1.15rem;color:var(--accent-mu);letter-spacing:.08em}
+  .qbnr small{display:block;font-weight:400;font-size:.72rem;color:var(--fg-dimmer);letter-spacing:.14em;text-transform:uppercase}
+  .hero-cta{display:flex;justify-content:center;gap:.9rem;flex-wrap:wrap;margin-top:2.2rem}
+  .btn{font-size:.85rem;text-decoration:none;padding:.65rem 1.1rem;border-radius:3px;border:1px solid var(--line);background:var(--bg-panel);color:var(--fg)}
+  .btn:hover{border-color:var(--accent);color:var(--accent-soft)}.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+  .version-chip{font-size:.78rem;color:var(--fg-dimmer);margin-top:1.4rem}.version-chip b{color:var(--accent-mu)}
+  section.band{max-width:980px;margin:0 auto;padding:4rem 1.5rem}
+  .section-head{text-align:center;margin-bottom:2.4rem}
+  .section-eyebrow{font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--fg-dimmer);margin:0 0 .7rem}
+  .section-title{margin:0;font-size:1.5rem;font-weight:600;text-wrap:balance}.section-sub{max-width:56ch;margin:.7rem auto 0;color:var(--fg-dim)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .stat{background:var(--bg-panel);padding:1.3rem 1rem;text-align:center}
+  .stat .n{font-weight:700;font-size:1.9rem;color:var(--accent);font-variant-numeric:tabular-nums}.stat.mu .n{color:var(--accent-mu)}
+  .stat .l{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-dim)}
+  .clock{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border:1px solid var(--accent-mu);border-radius:6px;overflow:hidden}
+  .clock div{background:var(--bg-panel);padding:1.1rem .8rem;text-align:center}
+  .clock .t{font:700 1.25rem ui-monospace,Menlo,monospace;color:var(--accent-mu)}.clock .d{font:.72rem ui-monospace,Menlo,monospace;color:var(--accent-soft)}
+  .clock p{margin:.35rem 0 0;font-size:.82rem;color:var(--fg-dim)}
+  .c64{background:var(--c64-border);padding:22px;border-radius:6px;max-width:760px;margin:0 auto}
+  .c64 pre{margin:0;background:var(--c64);color:var(--c64-fg);font:14px/1.5 ui-monospace,Menlo,monospace;padding:1.2rem 1.3rem;overflow-x:auto}
+  .c64 .w{color:#fff}.c64 .g{color:var(--ok)}.c64 .y{color:#ffe066}
+  .cur{animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){.cur,.cdr .sheen{animation:none}}
+  .cap-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .cap{background:var(--bg-panel);padding:1.3rem 1.2rem}.cap .role{font:.66rem ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-soft)}
+  .cap h3{margin:.25rem 0 .3rem;font-size:1rem}.cap p{margin:0;font-size:.88rem;color:var(--fg-dim)}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.6rem .7rem;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-dimmer);font-weight:400}
+  td{color:var(--fg-dim)}td b{color:var(--fg)}td.num{color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bars{display:grid;grid-template-columns:250px 1fr;gap:.55rem 1rem;align-items:center;font-size:.86rem}
+  .bars .lab{color:var(--fg-dim)}.bars .lab b{color:var(--fg)}.bar{height:18px;border-radius:2px;position:relative}
+  .bar span{position:absolute;left:calc(100% + 8px);top:-1px;white-space:nowrap;font-size:.78rem;color:var(--fg-dim)}
+  .b-us{background:var(--ok)}.b-est{background:var(--ok);opacity:.45}.b-iso{background:var(--accent-soft)}.b-cd{background:repeating-linear-gradient(90deg,#c9ccd6 0 6px,#9aa0ad 6px 8px)}.b-them{background:var(--accent-mu);opacity:.8}.b-big{background:#ff8a8a}
+  .note{font-size:.8rem;color:var(--fg-dimmer);margin-top:1rem}
+  .months{display:grid;grid-template-columns:repeat(7,1fr);gap:.6rem;align-items:end;height:170px;margin:0 auto 2.6rem;max-width:720px}
+  .mcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+  .mbar{width:100%;background:linear-gradient(180deg,var(--accent),rgba(110,231,255,.25));border-radius:3px 3px 0 0;min-height:3px}
+  .mcol.hot .mbar{background:linear-gradient(180deg,var(--accent-mu),rgba(240,180,41,.25))}
+  .mcol .v{font-size:.74rem;margin-bottom:.25rem}.mcol .m{font-size:.68rem;color:var(--fg-dimmer);margin-top:.35rem;letter-spacing:.1em}
+  .tl{max-width:720px;margin:0 auto;padding-left:1.6rem;border-left:2px solid var(--line)}
+  .ev{position:relative;margin:0 0 1.4rem}
+  .ev::before{content:"";position:absolute;left:calc(-1.6rem - 7px);top:.45rem;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--accent)}
+  .ev.mu::before{border-color:var(--accent-mu);background:var(--accent-mu)}
+  .ev .when{font-size:.74rem;color:var(--accent-soft);letter-spacing:.06em}.ev h3{margin:.1rem 0 .2rem;font-size:1rem}.ev p{margin:0;font-size:.9rem;color:var(--fg-dim)}
+  .phase{font-size:.66rem;letter-spacing:.18em;text-transform:uppercase;color:var(--fg-dimmer);margin:1.6rem 0 .9rem}
+  .locked{max-width:720px;margin:2.4rem auto 0;border:1px dashed var(--accent-mu);border-radius:6px;padding:1.3rem 1.4rem;text-align:center}
+  .locked .n{font:700 1.6rem ui-monospace,Menlo,monospace;color:var(--accent-mu)}.locked p{margin:.3rem 0 0;color:var(--fg-dim);font-size:.9rem}
+  footer{border-top:1px solid var(--line);padding:2.4rem 1.5rem 3rem}
+  .footer-inner{max-width:980px;margin:0 auto;display:flex;justify-content:space-between;gap:1.5rem;flex-wrap:wrap;align-items:center;font-size:.84rem;color:var(--fg-dim)}
+  .credo{font-style:italic}.mu-cube{width:28px;height:28px;vertical-align:middle;margin-right:.5rem}
+  @media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.clock{grid-template-columns:1fr 1fr}.cap-grid{grid-template-columns:1fr}.bars{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="hero"><div class="hero-inner">
+  <a class="cdr-link" href="https://github.com/the1truedan/mu-tiny/releases/latest" aria-label="Download M.U.T.I.N.Y. v0.1 (latest release)" title="Download v0.1"><svg class="cdr" viewBox="0 0 340 340" role="img" aria-label="A 650 MB CD-R labelled µ-tiny in marker, with 'proprietary drivers' crossed out">
+    <defs>
+      <radialGradient id="silver" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".6" stop-color="#d5d9e2"/><stop offset="1" stop-color="#a9afbd"/></radialGradient>
+      <linearGradient id="rain" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ee7ff" stop-opacity="0"/><stop offset=".42" stop-color="#6ee7ff" stop-opacity=".22"/><stop offset=".5" stop-color="#f0b429" stop-opacity=".22"/><stop offset=".58" stop-color="#c77dff" stop-opacity=".18"/><stop offset="1" stop-color="#c77dff" stop-opacity="0"/></linearGradient>
+      <path id="ring" d="M170,170 m-128,0 a128,128 0 1,1 256,0 a128,128 0 1,1 -256,0"/>
+      <mask id="hole"><rect width="340" height="340" fill="#fff"/><circle cx="170" cy="170" r="20" fill="#000"/></mask>
+    </defs>
+    <g mask="url(#hole)">
+      <circle cx="170" cy="170" r="165" fill="url(#silver)"/>
+      <g class="sheen"><circle cx="170" cy="170" r="165" fill="url(#rain)"/></g>
+      <circle cx="170" cy="170" r="165" fill="none" stroke="#8a90a0" stroke-width="2"/>
+      <circle cx="170" cy="170" r="52" fill="#e9ecf2" stroke="#b7bcc8"/><circle cx="170" cy="170" r="34" fill="#cfd3dc" stroke="#aab0bd"/>
+    </g>
+    <text font-family="Helvetica,Arial,sans-serif" font-size="10" letter-spacing="2.2" fill="#6b7180"><textPath href="#ring" startOffset="2%">CD-R · 650MB · 74MIN · 1X-52X · RECORDABLE · CD-R · 650MB · 74MIN</textPath></text>
+    <g font-family="'Marker Felt','Permanent Marker','Chalkboard SE','Comic Sans MS',cursive" fill="#1b1b1f" transform="rotate(-6 170 170)">
+      <text x="92" y="92" font-size="17">proprietary drivers</text><text x="122" y="112" font-size="13">v580 · DO NOT ERASE</text>
+      <path d="M86 88 L262 80 M88 98 Q170 86 262 92 M118 108 L232 104" stroke="#1b1b1f" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+    <g font-family="'Marker Felt','Permanent Marker','Chalkboard SE','Comic Sans MS',cursive" fill="#111" transform="rotate(-9 170 170)">
+      <text x="170" y="262" font-size="46" text-anchor="middle" font-weight="700">µ-tiny</text>
+      <path d="M108 272 Q170 282 236 268" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <text x="236" y="242" font-size="13" fill="#c0392b">v0.1</text>
+      <text x="170" y="296" font-size="12" text-anchor="middle">601 MB · 11/30/26 · it fits!</text>
+    </g>
+  </svg><span class="cdr-cta">▼ click the disc · download v0.1</span></a>
+  <p class="eyebrow">µ lab · NET E⁸ · v0.1</p>
+  <h1 class="wordmark">M.U.T.<span>I</span>.N.Y.</h1>
+  <p class="expand"><b>M</b>othballed <b>U</b>nits <b>T</b>urned <b>I</b>nto <b>N</b>etworked <b>Y</b>ield</p>
+  <p class="tagline">GPU compute on Alpine with no libcuda, and a USB node kit that turns the laptops in your closet into a swarm. The whole GPU image fits on a CD-R.</p>
+  <div class="qbnr">µ's ¬ Q'B'N'R<small>µ's not Kubernetes</small></div>
+  <div class="hero-cta">
+    <a class="btn primary" href="https://github.com/the1truedan/mu-tiny">github.com/the1truedan/mu-tiny</a>
+    <a class="btn" href="#tonight">Tonight, by the clock</a>
+    <a class="btn" href="https://ko-fi.com/the1truedan">☕ Ko-fi</a>
+  </div>
+  <p class="version-chip">MIT · <b>v0.1</b> · runs Docker containers; GPU compute via tinygrad</p>
+</div></header>
+
+<section class="band">
+  <div class="stats">
+    <div class="stat mu"><div class="n">200</div><div class="l">days, idea → v0.1</div></div>
+    <div class="stat"><div class="n">136</div><div class="l">AI sessions</div></div>
+    <div class="stat"><div class="n">793</div><div class="l">messages (175 Dan's)</div></div>
+    <div class="stat"><div class="n">601<small style="font-size:.9rem">/650</small></div><div class="l">MB on a CD-R</div></div>
+  </div>
+</section>
+
+<section class="band" id="tonight" style="padding-top:0">
+  <div class="section-head">
+    <p class="section-eyebrow">Tonight, by the clock · Nov 29–30</p>
+    <h2 class="section-title">Idea to driver-free NVIDIA compute in 20 minutes.</h2>
+    <p class="section-sub">One question at 8:13 PM. A one-line tinygrad fix on the way. Timestamps from the session record and the test logs.</p>
+  </div>
+  <div class="clock">
+    <div><div class="t">8:13 PM</div><div class="d">+0</div><p>"test tinygrad driverless musl workaround on MRGPU"</p></div>
+    <div><div class="t">8:33 PM</div><div class="d">+20 min</div><p>RTX 4060 Ti, no libcuda, 1-line patch: 2,248 GFLOPS + YOLO26l 39 ms</p></div>
+    <div><div class="t">9:24 PM</div><div class="d">+1 h 11</div><p>Quadro P2000 on nouveau, no NVIDIA driver: OpenCL exact, 87.7 GFLOPS</p></div>
+    <div><div class="t">12:02 AM</div><div class="d">+3 h 49</div><p>Patch verified: master asserts, fix passes 348 op tests, musl + glibc</p></div>
+    <div><div class="t">12:32 AM</div><div class="d">+4 h 19</div><p>tinygrad on the 2017 P2000, no NVIDIA driver: 99.5 GFLOPS</p></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="section-head">
+    <p class="section-eyebrow">What a node looks like after boot</p>
+    <h2 class="section-title">Plug in the stick. It names itself, gets DHCP, and checks every GPU.</h2>
+  </div>
+  <div class="c64"><pre><span class="w">    **** M.U.T.I.N.Y. V0.1 ****  µ'S ¬ Q'B'N'R  ·  NET E8</span>
+    ASUSTeK Q550LF
+    8G-ASUS-I7-4500U-INTNV-NOHDD-xxxxxx
+
+    CPU  <span class="g">OK</span>   4/4 cores
+    RAM  <span class="g">OK</span>   7825 MB
+    NET  <span class="g">OK</span>   eth0 DHCP
+    GPU  <span class="g">OK</span>   INTEL 00:02.0 driver i915
+    GPU  <span class="g">OK</span>   NVIDIA 04:00.0 driver nouveau
+    CMPT <span class="g">OK</span>   NVIDIA OpenCL matmul 28.7 GFLOPS (NVE7)
+
+  <span class="y">████████    ██      ██  ██      ██  ██████████  ████████</span>
+  <span class="y">██      ██  ██      ██  ████    ██  ██          ██      ██</span>
+  <span class="y">████████    ██  ██  ██  ██  ██  ██  ████████    ██      ██</span>
+  <span class="y">██          ████  ████  ██    ████  ██          ██      ██</span>
+  <span class="y">██          ██      ██  ██      ██  ██████████  ████████</span>
+
+    ALL YOUR HARDWARE ARE BELONG TO US.
+    READY.
+    <span class="cur">█</span></pre></div>
+  <p class="note" style="text-align:center">Asus Q550LF (2013), first boot 11/30: <b>PWNED +NVIDIA</b> with no NVIDIA driver. Press SHIFT+D for the demo above.</p>
+</section>
+
+<section class="band">
+  <div class="section-head"><p class="section-eyebrow">Capabilities</p><h2 class="section-title">A small node stack, not an orchestration platform.</h2></div>
+  <div class="cap-grid">
+    <div class="cap"><div class="role">boot</div><h3>Wholly from USB</h3><p>Diskless Alpine. Settings, apk cache, Docker data and reports live on a MUDATA partition on the stick.</p></div>
+    <div class="cap"><div class="role">identity</div><h3>Names itself</h3><p>RAM-VENDOR-CPU-GPU-DISK-mac6, rebuilt every boot because the stick moves between machines.</p></div>
+    <div class="cap"><div class="role">network</div><h3>DHCP, ssh, doas</h3><p>Every wired NIC on DHCP, ssh keys only, doas for wheel.</p></div>
+    <div class="cap"><div class="role">swarm</div><h3>Swarm-ready</h3><p>Runs Docker containers; joins a swarm later on 2377, 7946 and 4789. No Kubernetes.</p></div>
+    <div class="cap"><div class="role">gpu</div><h3>No libcuda</h3><p>tinygrad's NV backend with Mesa NAK on Ampere and newer; OpenCL through nouveau on older NVIDIA.</p></div>
+    <div class="cap"><div class="role">probe</div><h3>PWNED on boot</h3><p>Checks CPU, disks, network and each GPU, runs a matmul per vendor, saves a report on the stick. Off-key chiptune when it all passes.</p></div>
+  </div>
+</section>
+
+<section class="band" id="tested">
+  <div class="section-head"><p class="section-eyebrow">Boot demo · SHIFT+D</p><h2 class="section-title">Rendered on a 2013 laptop GPU. No NVIDIA driver.</h2></div>
+  <video autoplay muted loop playsinline controls poster="mu-tiny-demo-poster.png" style="width:100%;max-width:960px;border-radius:10px;display:block;margin:0 auto 10px">
+    <source src="mu-tiny-demo.webm" type="video/webm"><source src="mu-tiny-demo.mp4" type="video/mp4">
+  </video>
+  <p class="note">GeForce GT 745M through nouveau: one fragment shader ray-traces the CD-R, ray-marches the µ cube, draws the scroller, then reads the card's own name off the PCI bus, puts it on a 3D slab and shatters it. 1920×1080, 80 fps (61 with the shards). Original SID-style tune.</p>
+</section>
+<section class="band" style="padding-top:0">
+  <div class="section-head"><p class="section-eyebrow">Tested, with logs</p><h2 class="section-title">What it ran</h2></div>
+  <table>
+    <tr><th>Card</th><th>Path</th><th>Result</th></tr>
+    <tr><td><b>RTX 4060 Ti</b> (Ada)</td><td>NVIDIA open module, tinygrad NV + NAK, Alpine/musl</td><td class="num">2,250–2,285 GFLOPS</td></tr>
+    <tr><td>RTX 4060 Ti</td><td>YOLO26l ONNX at 640×384, boxes within 0.1 px of ultralytics</td><td class="num">39–40 ms/frame</td></tr>
+    <tr><td><b>Quadro P2000</b> (Pascal, 2017)</td><td><b>No NVIDIA driver:</b> nouveau + Mesa rusticl, tinygrad CL, alpine:edge</td><td class="num">99.5 GFLOPS</td></tr>
+    <tr><td>Quadro P2000</td><td>PWNED probe, OpenCL per vendor</td><td class="num">+NVIDIA ✓</td></tr>
+    <tr><td><b>GeForce GT 745M</b> (Kepler, 2013 laptop)</td><td><b>No NVIDIA driver:</b> nouveau + rusticl, 16×16 tiled probe kernel, top pstate 0f</td><td class="num">28.7 GFLOPS</td></tr>
+    <tr><td>GeForce GT 745M</td><td>Boot demo, OpenGL ES 3.2 on nouveau, 1920×1080</td><td class="num">80.4 fps · 2.5 ms/frame</td></tr>
+    <tr><td>Intel HD 4400 (Haswell)</td><td>Same demo on i915</td><td class="num">100.8 fps · 3.7 ms/frame</td></tr>
+  </table>
+  <p class="note">2048² fp32 matmul, all match numpy. The P2000 runs at boot clocks: nouveau can't reclock Pascal (a warm handoff from NVIDIA's driver gave 97 GFLOPS; the clocks don't survive).</p>
+</section>
+
+<section class="band">
+  <div class="section-head"><p class="section-eyebrow">The netboot GPU-direct field</p><h2 class="section-title">The field is small.</h2>
+    <p class="section-sub">Megabytes, log scale. CUDA images also need NVIDIA's driver on the host. mu-tiny needs a USB stick, or a CD-R.</p></div>
+  <div class="bars">
+    <div class="lab">Pascal GPU stack (driver + firmware)</div><div class="bar b-us" style="width:6%"><span>~1–2 · nouveau 0.75 + firmware 0.3</span></div>
+    <div class="lab">mu-tiny slim (target, est.)</div><div class="bar b-est" style="width:17%"><span>~120–150</span></div>
+    <div class="lab">Alpine ISO (the stick)</div><div class="bar b-iso" style="width:33%"><span>370</span></div>
+    <div class="lab"><b>mu-tiny GPU image (measured)</b></div><div class="bar b-us" style="width:42%"><span>601 unpacked</span></div>
+    <div class="lab">one CD-R</div><div class="bar b-cd" style="width:43.5%"><span>650 ← it fits</span></div>
+    <div class="lab">nvidia/cuda 13.0.2 runtime</div><div class="bar b-them" style="width:60%"><span>1,768 compressed</span></div>
+    <div class="lab">PyTorch 2.15 CUDA runtime</div><div class="bar b-them" style="width:70%"><span>3,291 compressed</span></div>
+    <div class="lab">PyTorch 2.15 CUDA devel</div><div class="bar b-big" style="width:88%"><span>14,079</span></div>
+  </div>
+  <p class="note">Sizes checked 2026-11-30: Docker Hub full_size, dl-cdn.alpinelinux.org, module and firmware files on the Xeon (ECC) box and MRGPU.</p>
+</section>
+
+<section class="band">
+  <div class="section-head"><p class="section-eyebrow">Timeline, counted</p><h2 class="section-title">From "huh, tinygrad" to v0.1 in 200 days.</h2>
+    <p class="section-sub">Messages that mention tinygrad, TinyGPU, tinybox, tinymesa or mu-tiny, per month, across Claude, Grok, Codex, ChatGPT and Cowork sessions.</p></div>
+  <div class="months">
+    <div class="mcol"><div class="v">10</div><div class="mbar" style="height:2%"></div><div class="m">MAY</div></div>
+    <div class="mcol"><div class="v">90</div><div class="mbar" style="height:18%"></div><div class="m">JUN</div></div>
+    <div class="mcol"><div class="v">70</div><div class="mbar" style="height:14%"></div><div class="m">JUL</div></div>
+    <div class="mcol"><div class="v">113</div><div class="mbar" style="height:23%"></div><div class="m">AUG</div></div>
+    <div class="mcol"><div class="v">1</div><div class="mbar" style="height:1%"></div><div class="m">SEP</div></div>
+    <div class="mcol"><div class="v">1</div><div class="mbar" style="height:1%"></div><div class="m">OCT</div></div>
+    <div class="mcol hot"><div class="v">497</div><div class="mbar" style="height:100%"></div><div class="m">NOV</div></div>
+  </div>
+  <div class="tl">
+    <div class="phase">Entertaining the idea</div>
+    <div class="ev"><div class="when">MAY 14 · 7:14 PM</div><h3>First mention</h3><p>"TinyGPU Test TinyBox M.A.N.A.G.E.R. ACL Integration": could tinygrad and its bounties serve the caregiving stack? 3 sessions in May.</p></div>
+    <div class="ev"><div class="when">JUNE · 55 sessions</div><h3>Recon</h3><p>tinygrad keeps showing up next to the NPU, local-model and on-device care threads. Mostly Grok web, mostly questions.</p></div>
+    <div class="phase">Brainstorming</div>
+    <div class="ev"><div class="when">JULY 28–29</div><h3>GPU IR transparency</h3><p>The deep thread: PTX and SASS opacity vs open stacks, tinygrad, nouveau. tinymesa (Mesa's NAK compiler for tinygrad) first comes up.</p></div>
+    <div class="ev"><div class="when">AUGUST · 113 messages</div><h3>TinyGPU, eGPU and the compute plan</h3><p>Mac eGPU via TinyGPU, procurement, kernel competitions. Busiest month before the build.</p></div>
+    <div class="ev"><div class="when">SEP – OCT</div><h3>Quiet</h3><p>One message each month. The idea rests.</p></div>
+    <div class="ev"><div class="when">NOV 23–24</div><h3>Back on the bench</h3><p>M4 + tinygrad + TinyGPU, RDMA, and "isn't the NVIDIA driver on Alpine moot with tinygrad?"</p></div>
+    <div class="phase">Building · Nov 29</div>
+    <div class="ev"><div class="when">8:13 → 8:33 PM</div><h3>Driver-free on Ada in 20 minutes</h3><p>tinygrad NV + Mesa NAK on Alpine, no libcuda. A one-line tinygrad bug found and patched on the way.</p></div>
+    <div class="ev"><div class="when">9:24 PM</div><h3>Pascal on nouveau</h3><p>The P2000 boots its compute engine on nouveau with public signed firmware; OpenCL answers with no NVIDIA driver.</p></div>
+    <div class="ev"><div class="when">11:50 PM → 12:02 AM</div><h3>The patch, tested</h3><p>Unpatched master asserts; with the fix, 348 op tests pass in musl and glibc.</p></div>
+    <div class="phase">Release · Nov 30</div>
+    <div class="ev mu"><div class="when">12:10 AM</div><h3>The name</h3><p>µ + tiny = M.U.T.I.N.Y. Mothballed Units Turned Into Networked Yield.</p></div>
+    <div class="ev"><div class="when">12:32 AM</div><h3>tinygrad on a 2017 card, no NVIDIA driver</h3><p>P2000 through nouveau and rusticl: 99.5 GFLOPS, matching numpy.</p></div>
+    <div class="ev mu"><div class="when">4:20 AM</div><h3>v0.1.0 goes public</h3><p>Tagged release, smoke test 11/11. MIT. Built by the1truedan with Claude.</p></div>
+  </div>
+  <div class="locked"><div class="n">DANSPLAINED ×4</div><p>Four times the human corrected the machines on TinyGPU and tinygrad (Aug 6, Aug 9, Nov 23, Nov 24). The full story comes later.</p></div>
+</section>
+
+<section class="band" style="text-align:center">
+  <div class="section-head"><p class="section-eyebrow">Keep the lights on</p><h2 class="section-title">Built between jobs, for the care when we cannot be there.</h2></div>
+  <div class="hero-cta" style="margin-top:0">
+    <a class="btn primary" href="https://ko-fi.com/the1truedan">☕ ko-fi.com/the1truedan</a>
+    <a class="btn" href="https://www.amazon.com/registries/gl/guest-view/3VHLM76L2J0IK">🎁 Gift registry: GPUs + FPGA for the next build</a>
+  </div>
+</section>
+
+<footer><div class="footer-inner">
+  <div><svg class="mu-cube" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2 25 8v12l-11 6L3 20V8z" fill="none" stroke="#f0b429" stroke-width="1.6"/><text x="14" y="18" text-anchor="middle" font-size="11" font-family="ui-monospace,Menlo,monospace" fill="#6ee7ff">µ</text></svg>
+    <b>µ lab</b> · built by <a href="https://github.com/the1truedan">the1truedan</a> with Claude (Anthropic)</div>
+  <div class="credo">prepare for the care when we cannot be there</div>
+  <div>© 2026 M.A.N.A.G.E.R. LLC · MIT</div>
+</div></footer>
+</body>
+</html>
