@@ -12,24 +12,39 @@
 #   tinydocker.tar    optional: `docker save tinydocker -o tinydocker.tar` from a build box
 #
 # Diskless Alpine (booted from the ISO written to USB) keeps changes only through lbu, so this ends with `lbu commit`.
-# It never partitions or formats a disk. Docker's data lives in RAM unless a partition labelled MUDATA exists.
+# It never partitions or formats a disk. A stick written raw from the ISO is read-only (iso9660): add a writable ext4
+# partition labelled MUDATA first (mu_stick_mudata.sh). With MUDATA, saved settings (lbu), the apk cache, Docker data, the kit and
+# the reports all live there. Without it the node still works, but forgets everything at reboot.
 set -eu
 U=${1:-mu}
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 MEDIA=$(awk '$2 ~ /^\/media\// {print $2; exit}' /proc/mounts)
 [ -n "$MEDIA" ] || { echo "no /media/* mount: is this the USB boot?"; exit 1; }
+BOOTMEDIA=$MEDIA
 DISKLESS=0; [ "$(awk '$2=="/"{print $3; exit}' /proc/mounts)" = tmpfs ] && DISKLESS=1	# diskless = root in RAM
-echo "usb at $MEDIA; diskless=$DISKLESS; user=$U"
+MUDATA=$(blkid -L MUDATA 2>/dev/null || true)
+if [ -n "$MUDATA" ]; then
+	mkdir -p /media/mudata
+	grep -q '^LABEL=MUDATA ' /etc/fstab || echo "LABEL=MUDATA /media/mudata ext4 defaults,noatime 0 2" >> /etc/fstab
+	mountpoint -q /media/mudata || mount /media/mudata
+	MEDIA=/media/mudata
+fi
+RW=0; touch "$MEDIA/.mu_rw" 2>/dev/null && rm -f "$MEDIA/.mu_rw" && RW=1
+if [ "$RW" = 1 ] && [ "$HERE" != "$MEDIA/mu" ]; then	# keep the kit on the stick, so boot hooks find it
+	mkdir -p "$MEDIA/mu" && cp -a "$HERE"/. "$MEDIA/mu"/ && HERE=$MEDIA/mu
+fi
+echo "boot media $BOOTMEDIA; data media $MEDIA (writable=$RW); kit $HERE; diskless=$DISKLESS; user=$U"
+[ "$RW" = 1 ] || echo "WARNING: $MEDIA is read-only: nothing will survive a reboot (add MUDATA: mu_stick_mudata.sh)"
 
 # 1. Repos (Docker is in community) and an apk cache on the USB, so packages come back offline at boot
 V=$(cut -d. -f1,2 /etc/alpine-release)
 cat > /etc/apk/repositories <<EOF
-$MEDIA/apks
+$BOOTMEDIA/apks
 https://dl-cdn.alpinelinux.org/alpine/v$V/main
 https://dl-cdn.alpinelinux.org/alpine/v$V/community
 EOF
-[ "$DISKLESS" = 1 ] && { mkdir -p "$MEDIA/cache"; setup-apkcache "$MEDIA/cache"; }
+[ "$DISKLESS" = 1 ] && [ "$RW" = 1 ] && { mkdir -p "$MEDIA/cache"; setup-apkcache "$MEDIA/cache"; }
 apk update
 apk add openssh doas docker chrony e2fsprogs dnsmasq
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
@@ -60,12 +75,12 @@ fi
 [ -t 0 ] && { echo "set a password for $U (doas asks for it):"; passwd "$U"; }
 rc-update add sshd default; rc-service sshd restart
 
-# 4. Docker: data on a MUDATA partition if there is one, else RAM
-DATA=$(blkid -L MUDATA 2>/dev/null || true)
-if [ -n "$DATA" ]; then
-	grep -q ' /var/lib/docker ' /etc/fstab || echo "LABEL=MUDATA /var/lib/docker ext4 defaults,noatime 0 2" >> /etc/fstab
-	mkdir -p /var/lib/docker; mount /var/lib/docker 2>/dev/null || true
-	echo "docker data on $DATA"
+# 4. Docker: data on MUDATA (bind-mounted) if there is one, else RAM
+if [ -n "$MUDATA" ]; then
+	mkdir -p /media/mudata/docker /var/lib/docker
+	grep -q ' /var/lib/docker ' /etc/fstab || echo "/media/mudata/docker /var/lib/docker none bind 0 0" >> /etc/fstab
+	mountpoint -q /var/lib/docker || mount /var/lib/docker
+	echo "docker data on $MUDATA"
 else
 	echo "NOTE: no MUDATA partition: docker images live in RAM and reload from the USB each boot"
 fi
@@ -88,7 +103,9 @@ rc-update add local default
 /etc/local.d/mu-tinydocker.start || true
 
 # 6. Save it to the USB
-if [ "$DISKLESS" = 1 ]; then
+if [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ]; then
+	sed -i -E "s|^#? *LBU_MEDIA=.*|LBU_MEDIA=$(basename "$MEDIA")|" /etc/lbu/lbu.conf
+	grep -q '^LBU_MEDIA=' /etc/lbu/lbu.conf || echo "LBU_MEDIA=$(basename "$MEDIA")" >> /etc/lbu/lbu.conf
 	lbu include /etc/init.d/mu-name /etc/local.d /etc/doas.d /home/"$U"
 	lbu commit -d
 	echo "saved with lbu to $(ls "$MEDIA"/*.apkovl.tar.gz 2>/dev/null | head -1)"
