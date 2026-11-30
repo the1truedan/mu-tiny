@@ -12,5 +12,5 @@ RUN apk add --no-cache --virtual .b git && pip install --no-cache-dir "$TG" nump
  && rm -f /usr/local/lib/python3.12/site-packages/tinymesa/libtinymesa_cpu.so
 COPY patch_nak.sh tests/tg_test.py tests/y26_tg.py /opt/tg/
 RUN sh /opt/tg/patch_nak.sh
-ENV LLVM_PATH=/usr/lib/libLLVM.so LD_PRELOAD="/lib/libgcompat.so.0 /usr/lib/libglibcshim.so" DEV=NV:NAK
+ENV LLVM_PATH=/usr/lib/libLLVM.so LD_PRELOAD="/lib/libgcompat.so.0 /usr/lib/libglibcshim.so" DEV="NV:NAK;CPU:LLVM"
 # models are mounted or pulled at runtime into /models (not baked)

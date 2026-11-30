@@ -21,6 +21,7 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 - A one-line tinygrad fix (`patch_nak.sh`): NAK kernels use no local memory, so tinygrad asked for a 0-byte buffer
   ("alloc size must be positive, getting 0"). The patch sets a 2 MB minimum.
 - Only `--device /dev/nvidia0 /dev/nvidiactl /dev/nvidia-uvm`: no nvidia container runtime, no libcuda.
+- `DEV="NV:NAK;CPU:LLVM"`: GPU kernels through NAK, the few CPU-side kernels through the same libLLVM, so no clang in the image.
 - Tested on an RTX 4060 Ti (Ada), driver 595: 2048x2048 matmul 2,094-2,293 GFLOPS (matches numpy); YOLO26l ONNX at
   640x384 about 39-40 ms per frame, boxes within 0.1 px of ultralytics. Image 601 MB, models mounted at run time.
 
