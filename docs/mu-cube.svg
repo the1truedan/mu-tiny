@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-48 -42 96 96" width="48" height="48" role="img" aria-label="μ">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe29a"/><stop offset="1" stop-color="#f0b429"/></linearGradient></defs>
+<polygon points="-40,-16 0,-34 40,-16 0,2" fill="none" stroke="#6ee7ff" stroke-width="7" stroke-linejoin="round" opacity=".35"/>
+<polygon points="-40,-16 0,-34 40,-16 0,2" fill="#1b2232" stroke="#2b3346" stroke-width="1.6"/>
+<polygon points="-40,-16 0,2 0,46 -40,28" fill="#0b0e14" stroke="#2b3346" stroke-width="1.6"/>
+<polygon points="40,-16 0,2 0,46 40,28" fill="#10141c" stroke="#2b3346" stroke-width="1.6"/>
+<polygon points="-40,-16 0,-34 40,-16 40,28 0,46 -40,28" fill="none" stroke="#6ee7ff" stroke-width="1.4" stroke-linejoin="round" opacity=".7"/>
+<path d="M-38,-15.2 L0,1.2 L38,-15.2" fill="none" stroke="#9bdfff" stroke-width=".8" opacity=".5"/>
+<text x="-20" y="26" text-anchor="middle" font-size="34" font-style="italic" font-family="Georgia,'Times New Roman',serif" fill="url(#g)">μ</text>
+<text x="20" y="26" text-anchor="middle" font-size="34" font-style="italic" font-family="Georgia,'Times New Roman',serif" fill="#6ee7ff" opacity=".22">μ</text>
+</svg>

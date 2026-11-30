@@ -1,0 +1,44 @@
+# tinydocker
+
+**tinygrad on Alpine, no libcuda.** A small musl container that runs GPU compute and YOLO26 on NVIDIA Ampere / Ada /
+Blackwell cards through tinygrad's own NVIDIA driver path, with only the NVIDIA open kernel module on the host.
+
+![tinydocker on an old CRT](docs/tinydocker.svg)
+
+## Problem
+NVIDIA's CUDA userspace (libcuda, nvrtc, nvJitLink) is built for glibc only, so an Alpine (musl) image can't use the GPU
+the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
+
+## Brainstorm
+- Debian/Ubuntu image with CUDA. Works, but large and needs NVIDIA's userspace. Kept as the fallback.
+- A VM per GPU. Rejected: heavy, and the host only needs the kernel module anyway.
+- tinygrad's NV backend with Mesa's open NAK compiler: talks to the kernel module directly. Chosen.
+- Alpine's own LLVM as the compiler: not possible, tinygrad's NV backend has no LLVM renderer.
+
+## Solution
+- `python:3.12-alpine` + `gcompat libstdc++ llvm-libs`, the tinymesa wheel forced in, and a 16 KB shim
+  (`glibcshim.c`: `fcntl64`, `__res_init`) that gcompat lacks.
+- A one-line tinygrad fix (`patch_nak.sh`): NAK kernels use no local memory, so tinygrad asked for a 0-byte buffer
+  ("alloc size must be positive, getting 0"). The patch sets a 2 MB minimum.
+- Only `--device /dev/nvidia0 /dev/nvidiactl /dev/nvidia-uvm`: no nvidia container runtime, no libcuda.
+- Tested on an RTX 4060 Ti (Ada), driver 595: 2048x2048 matmul 2,094-2,293 GFLOPS (matches numpy); YOLO26l ONNX at
+  640x384 about 39-40 ms per frame, boxes within 0.1 px of ultralytics. Image 601 MB, models mounted at run time.
+
+## Release
+- 2026-11-29: first working build and test (`tests/`).
+- Next: send the lmem fix upstream; drop llvm-libs (about 260 MB) once tinygrad loads LLVM only when needed; a musl
+  tinymesa build to drop gcompat and the shim; USB-boot and netboot images.
+
+## Use
+```
+docker build -t tinydocker .
+docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm tinydocker python /opt/tg/tg_test.py
+```
+Pascal and older cards (e.g. P2000, P40) are not supported by this path; use NVIDIA's driver in a glibc image.
+
+---
+<img src="docs/mu-cube.svg" width="28" align="left" alt="μ cube">
+
+**μ lab** · built by [the1truedan](https://github.com/the1truedan) · *prepare for the care when we cannot be there*
+
+© 2026 M.A.N.A.G.E.R. LLC
