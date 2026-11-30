@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M.U.T.I.N.Y. (mu-tiny) in plain English · 简体中文说明</title>
+<meta name="description" content="What mu-tiny does, what was tested and what does not work yet, in plain English and Simplified Chinese. 让旧电脑重新工作:无需 NVIDIA 驱动的 GPU 计算。">
+<link rel="canonical" href="https://the1truedan.github.io/mu-tiny/explain.html">
+<style>body{margin:0 auto;max-width:720px;padding:2rem 1.2rem 4rem;background:#0a0d14;color:#e7eef8;font:1.05rem/1.7 ui-sans-serif,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:#6ee7ff}h1,h2{line-height:1.3}h2{color:#f0b429;font-size:1.15rem;margin-top:2rem}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.45rem .6rem;border-bottom:1px solid #273044}hr{border:0;border-top:1px solid #273044;margin:3rem 0}small{color:#8b97ad}</style>
+</head>
+<body>
+<p><a href="./">mu-tiny home</a> · <a href="#zh" lang="zh-CN">简体中文</a> · <a href="https://github.com/the1truedan/mu-tiny">Code (free)</a></p>
+<main>
+<h1>M.U.T.I.N.Y. in plain English</h1>
+<p>M.U.T.I.N.Y. (Mothballed Units Turned Into Networked Yield) is free, open-source software that starts from a USB stick and puts older computers back to work. The ones sitting in a closet.</p>
+<h2>What problem does it solve?</h2>
+<p>A graphics chip (GPU) can do a lot of arithmetic. NVIDIA's CUDA software, the usual way to use an NVIDIA chip for that, is not built for small systems like Alpine Linux, and old cards lose driver support. mu-tiny uses open-source software instead. On two older cards it runs with no NVIDIA driver.</p>
+<h2>What was tested?</h2>
+<table><tr><th>Graphics chip</th><th>NVIDIA driver</th><th>Billion calculations per second</th></tr>
+<tr><td>RTX 4060 Ti (2023)</td><td>NVIDIA open kernel module, no CUDA</td><td>2,094 to 2,293</td></tr>
+<tr><td>Quadro P2000 (2017)</td><td>none</td><td>99.5</td></tr>
+<tr><td>GeForce GT 745M (2013 laptop)</td><td>none</td><td>28.7</td></tr></table>
+<p>Each result was checked against numpy, a second program. These are matrix multiplication tests (32-bit).</p>
+<h2>Is the old GPU faster than the processor?</h2>
+<p>No. On the same 2013 laptop, the main processor (i7-4500U) does 107 billion per second with numpy, about four times the GPU. The result shows the old chip computes correctly with no NVIDIA driver.</p>
+<h2>What does not work yet?</h2>
+<ul><li>This is an early release (v0.1.0, November 30, 2026).</li><li>The full USB kit has been tested on one laptop. Some steps need comfort with Linux.</li><li>Other cards are untested. Each generation may need a different path.</li><li>The fix sent to tinygrad (<a href="https://github.com/tinygrad/tinygrad/pull/19663">pull request 19663</a>) was open on November 30, 2026, not accepted.</li></ul>
+<h2>Who made it?</h2>
+<p>Dan Adams, in Wisconsin, with Claude (an AI tool made by Anthropic), on top of open-source work by tinygrad, Mesa, nouveau and Alpine Linux.</p>
+</main>
+<hr>
+<article id="zh" lang="zh-CN">
+<h1>M.U.T.I.N.Y.(mu-tiny)通俗说明</h1>
+<p>M.U.T.I.N.Y.(Mothballed Units Turned Into Networked Yield,意为“让闲置设备联网再出力”)是一款免费的开源软件。它从 U 盘启动,让放在柜子里的旧电脑重新工作。</p>
+<h2>它解决什么问题?</h2>
+<p>显卡芯片(GPU)可以做大量运算。用 NVIDIA 芯片做运算,通常要用 NVIDIA 的 CUDA 软件,但 CUDA 不是为 Alpine Linux 这类小型系统构建的,旧显卡也会逐渐失去驱动支持。mu-tiny 改用开源软件。在两款较旧的显卡上,它无需 NVIDIA 驱动即可运行。</p>
+<h2>测试了什么?</h2>
+<table><tr><th>显卡</th><th>NVIDIA 驱动</th><th>每秒运算次数(十亿次)</th></tr>
+<tr><td>RTX 4060 Ti(2023 年)</td><td>NVIDIA 开源内核模块,无 CUDA</td><td>2,094 至 2,293</td></tr>
+<tr><td>Quadro P2000(2017 年)</td><td>无</td><td>99.5</td></tr>
+<tr><td>GeForce GT 745M(2013 年笔记本电脑)</td><td>无</td><td>28.7</td></tr></table>
+<p>每项结果都用另一个程序 numpy 核对过。以上为 32 位浮点矩阵乘法测试。</p>
+<h2>旧显卡比处理器更快吗?</h2>
+<p>不是。在同一台 2013 年的笔记本电脑上,处理器(i7-4500U)用 numpy 每秒可运算 1070 亿次,约为该显卡的四倍。这项结果说明的是:旧显卡在没有 NVIDIA 驱动的情况下,也能正确完成计算。</p>
+<h2>目前还有哪些不足?</h2>
+<ul><li>这是早期版本(v0.1.0,2026 年 11 月 30 日)。</li><li>完整的 U 盘工具包只在一台笔记本电脑上测试过,部分步骤需要熟悉 Linux。</li><li>其他显卡尚未测试,不同代的显卡可能需要不同的方法。</li><li>提交给 tinygrad 的修复(<a href="https://github.com/tinygrad/tinygrad/pull/19663">拉取请求 19663</a>)截至 2026 年 11 月 30 日仍待审核,尚未被接受。</li></ul>
+<h2>作者</h2>
+<p>美国威斯康星州的 Dan Adams 与 Claude(Anthropic 公司的 AI 工具)共同制作,基于 tinygrad、Mesa、nouveau 和 Alpine Linux 的开源成果。</p>
+<p><small>中文由 AI 翻译,尚未经母语者校对;如有出入,以英文为准。(Chinese translated by AI, not yet checked by a native speaker.)</small></p>
+</article>
+</body></html>
