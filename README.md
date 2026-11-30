@@ -44,8 +44,12 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 `test_custom_kernel.py` tests fail on the 4060 Ti, the same on musl and glibc and with either memory fix: `test_sum_int`
 (8 instead of 15), `test_gemm`, `test_gemm_backward`, `test_gemm_backward_custom`, `test_range_bound_after_outer_range`.
 The CPU passes them.
-- **Cause:** tinygrad's NIR renderer (`renderer/nir.py`) marks every global load as safe to reorder, so a loop that reads and writes
-  the same buffer can read a stale value. With that flag off, all 5 pass (84 passed, 0 failed, on Alpine). It is separate from the memory fix.
+- **Cause, found first by [Cintu07](https://github.com/Cintu07) on 2026-09-22 in [tinygrad #18356](https://github.com/tinygrad/tinygrad/pull/18356)**
+  (on Qualcomm; closed, not merged): tinygrad's NIR renderer (`renderer/nir.py`) marks every global load as safe to reorder, so a loop
+  that reads and writes the same buffer can read a stale value. That PR had not been checked on NAK.
+- **Checked here on NAK (RTX 4060 Ti, tinygrad c7e030726, glibc, with the memory fix):** without #18356 5 failed, 79 passed; with its
+  one-line change 84 passed, 0 failed, three runs of three. `test_tiny` 20 of 20, `test_ops` 348 passed and the same 3 failed as on the
+  CPU, matmul matches numpy at 2,258-2,292 GFLOPS. It is separate from the memory fix.
 - **Not fixed in v0.1.0.** The matmul and YOLO results here were each checked against numpy or ultralytics. Check your own kernels too.
 
 ## Tested
@@ -138,5 +142,7 @@ AMD GCN+ and NVIDIA on nouveau (Mesa rusticl); `MU_LITE=1` skips it on small-RAM
 <img src="docs/mu-cube.svg" width="28" align="left" alt="μ cube">
 
 **μ lab** · built by [the1truedan](https://github.com/the1truedan) with [Claude](https://claude.com/claude-code) (Anthropic) · *prepare for the care when we cannot be there*
+
+Third-party software, licenses and trademarks: [NOTICES.md](NOTICES.md).
 
 © 2026 M.A.N.A.G.E.R. LLC
