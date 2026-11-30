@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 560" width="860" height="560" role="img" aria-label="M.U.T.I.N.Y. · tinygrad on alpine, no libcuda">
+<defs>
+  <radialGradient id="glow" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#19c37d" stop-opacity=".55"/><stop offset="1" stop-color="#19c37d" stop-opacity="0"/></radialGradient>
+  <radialGradient id="vig" cx="50%" cy="50%" r="72%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></radialGradient>
+  <radialGradient id="tube" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#19c37d" stop-opacity=".16"/><stop offset="1" stop-color="#05070a"/></radialGradient>
+  <linearGradient id="cube" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c1d21"/><stop offset="1" stop-color="#050506"/></linearGradient>
+  <radialGradient id="dial" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ff5a4e"/><stop offset=".6" stop-color="#b3150c"/><stop offset="1" stop-color="#4a0603"/></radialGradient>
+  <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000" opacity=".28"/></pattern>
+  <clipPath id="scr"><rect x="70" y="70" width="560" height="380" rx="46"/></clipPath>
+  <filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="26"/></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation=".6"/></filter>
+</defs>
+<rect width="860" height="560" fill="#0a0b0d"/>
+<!-- CRT glow spilling into the room, in the scene's hue -->
+<rect x="30" y="30" width="640" height="460" rx="80" fill="url(#glow)" filter="url(#blur)">
+  <animate attributeName="opacity" values=".75;.95;.8;1;.75" dur="5s" repeatCount="indefinite"/></rect>
+<!-- the black cube -->
+<rect x="30" y="30" width="800" height="460" rx="28" fill="url(#cube)" stroke="#2a2c31" stroke-width="2"/>
+<rect x="34" y="34" width="792" height="10" rx="5" fill="#ffffff" opacity=".05"/>
+<!-- the screen's light falling on the cube face, same hue -->
+<rect x="40" y="40" width="620" height="440" rx="70" fill="url(#glow)" filter="url(#blur)" opacity=".9">
+  <animate attributeName="opacity" values=".7;.95;.8;1;.7" dur="5s" repeatCount="indefinite"/></rect>
+<!-- screen -->
+<rect x="62" y="62" width="576" height="396" rx="52" fill="#000" stroke="#33353b" stroke-width="3"/>
+<g clip-path="url(#scr)">
+  <rect x="70" y="70" width="560" height="380" fill="url(#tube)"/>
+  <g transform="translate(70,70)" filter="url(#soft)"><text x="34" y="60" font-family="Menlo,monospace" font-size="17" fill="#19c37d" opacity="1">$ docker run --device /dev/nvidia0 mu-tiny<animate attributeName="opacity" values="1;0;0;1;1" keyTimes="0;.02;0.10;0.12;1" dur="10s" repeatCount="indefinite"/></text><text x="34" y="94" font-family="Menlo,monospace" font-size="17" fill="#19c37d" opacity="1">alpine (musl) · tinygrad NV:NAK · no libcuda<animate attributeName="opacity" values="1;0;0;1;1" keyTimes="0;.02;0.25;0.27;1" dur="10s" repeatCount="indefinite"/></text><text x="34" y="128" font-family="Menlo,monospace" font-size="17" fill="#19c37d" opacity="1">matmul 2048x2048 ......... 2,248 GFLOPS<animate attributeName="opacity" values="1;0;0;1;1" keyTimes="0;.02;0.40;0.42;1" dur="10s" repeatCount="indefinite"/></text><text x="34" y="162" font-family="Menlo,monospace" font-size="17" fill="#19c37d" opacity="1">yolo26l onnx ............. 39 ms / frame<animate attributeName="opacity" values="1;0;0;1;1" keyTimes="0;.02;0.55;0.57;1" dur="10s" repeatCount="indefinite"/></text><rect x="34" y="210" width="490" height="16" rx="8" fill="#0c2a1c"/><rect x="34" y="210" width="490" height="16" rx="8" fill="#19c37d"><animate attributeName="width" values="490;0;0;490;490" keyTimes="0;.02;.55;.8;1" dur="10s" repeatCount="indefinite"/></rect><g transform="translate(60,262)" fill="none" stroke="#19c37d" stroke-width="2"><rect x="0" y="20" width="270" height="70" rx="12"/><rect x="18" y="0" width="34" height="20"/><rect x="58" y="0" width="34" height="20"/><rect x="98" y="0" width="34" height="20"/><text x="135" y="62" text-anchor="middle" font-family="Menlo,monospace" font-size="16" fill="#19c37d" stroke="none">601 MB · USB / netboot</text></g><g opacity="1"><animate attributeName="opacity" values="1;0;0;1;1" keyTimes="0;.02;.8;.82;1" dur="10s" repeatCount="indefinite"/><circle cx="360" cy="285" r="16" fill="none" stroke="#19c37d" stroke-width="2"/><path d="M360 301 v34 M360 312 l-16 12 M360 312 l16 12 M360 335 l-12 22 M360 335 l12 22" stroke="#19c37d" stroke-width="2" fill="none"/><rect x="330" y="262" width="60" height="100" fill="none" stroke="#ffd166" stroke-width="2"/><text x="330" y="256" font-family="Menlo,monospace" font-size="13" fill="#ffd166">person 0.94</text></g></g>
+  <text x="602" y="428" text-anchor="end" font-family="Georgia,serif" font-size="30" fill="#19c37d" opacity=".9">µ</text>
+  <rect x="70" y="70" width="560" height="380" fill="url(#scan)"/>
+  <rect x="70" y="30" width="560" height="40" fill="#fff" opacity=".05">
+    <animate attributeName="y" from="30" to="450" dur="6s" repeatCount="indefinite"/></rect>
+  <rect x="70" y="70" width="560" height="380" fill="url(#vig)"/>
+  <rect x="70" y="70" width="560" height="380" fill="#fff" opacity="0">
+    <animate attributeName="opacity" values="0;0;.04;0;0;.02;0" dur="3.7s" repeatCount="indefinite"/></rect>
+</g>
+<ellipse cx="220" cy="130" rx="160" ry="40" fill="#fff" opacity=".05" transform="rotate(-12 220 130)"/>
+<!-- two round dials, RCA red -->
+<g>
+  <circle cx="730" cy="150" r="46" fill="#111" stroke="#2a2c31" stroke-width="3"/>
+  <circle cx="730" cy="150" r="36" fill="url(#dial)"/>
+  <rect x="727" y="118" width="6" height="22" rx="3" fill="#f4e7e4">
+    <animateTransform attributeName="transform" type="rotate" values="0 730 150;30 730 150;0 730 150" dur="9s" repeatCount="indefinite"/></rect>
+  <circle cx="730" cy="300" r="46" fill="#111" stroke="#2a2c31" stroke-width="3"/>
+  <circle cx="730" cy="300" r="36" fill="url(#dial)"/>
+  <rect x="727" y="268" width="6" height="22" rx="3" fill="#f4e7e4" transform="rotate(-40 730 300)"/>
+  <g fill="#2a2c31"><rect x="700" y="380" width="6" height="70" rx="3"/><rect x="712" y="380" width="6" height="70" rx="3"/><rect x="724" y="380" width="6" height="70" rx="3"/><rect x="736" y="380" width="6" height="70" rx="3"/><rect x="748" y="380" width="6" height="70" rx="3"/><rect x="760" y="380" width="6" height="70" rx="3"/></g>
+</g>
+<!-- feet + title plate -->
+<rect x="90" y="490" width="60" height="18" rx="4" fill="#050506"/><rect x="710" y="490" width="60" height="18" rx="4" fill="#050506"/>
+<text x="430" y="540" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="20" letter-spacing="3" fill="#8b9099">M.U.T.I.N.Y. · tinygrad on alpine, no libcuda</text>
+</svg>

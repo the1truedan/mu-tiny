@@ -1,0 +1,89 @@
+#!/sbin/openrc-run
+# mu-name: name the box from its hardware on every boot, before hostname and networking start.
+# Name = RAM-VENDOR-CPU-GPU-DISK-mac6, e.g. 4G-ACER-3205U-INT-16G-a1b2c3 (Dan 11/29). Make/model -> /etc/mu-node.
+# The USB moves between old machines, so the name and the network config are rebuilt each boot from /sys, not saved.
+# mac6 = last 6 hex of the first wired NIC, so two identical boxes still get different names.
+description="Name this mu node RAM-VENDOR-CPU-GPU-DISK-mac6; DHCP on every wired NIC"
+
+depend() {
+	need sysfs
+	after modules hwdrivers dev-settle
+	before hostname networking
+}
+
+_ram() {	# MemTotal rounded to whole GB (3.8 -> 4G); under 1 GB -> 512M style
+	awk '/^MemTotal/{g=$2/1048576; if (g<1) printf "%dM", $2/1024; else printf "%dG", int(g+0.5)}' /proc/meminfo
+}
+
+_maker() {	# DMI vendor, short and upper case; HP/Dell/Lenovo tidied
+	v=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || cat /sys/class/dmi/id/board_vendor 2>/dev/null)
+	case "$v" in
+		Hewlett*|HP*) v=HP ;; Dell*) v=DELL ;; LENOVO*|Lenovo*) v=LENOVO ;; "ASUSTeK"*) v=ASUS ;;
+		"Micro-Star"*) v=MSI ;; "To be filled"*|"System manufacturer"*|"Default string"*|"") v=NOMAKER ;;
+	esac
+	echo "$v" | awk '{print $1}' | tr a-z A-Z | tr -cd 'A-Z0-9' | cut -c1-12
+}
+
+_cpu() {	# model number from /proc/cpuinfo: i5-3320M, 3205U, A6-5200, R5-3500U, E5-2680V4
+	m=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo | sed -E 's/\((R|TM|tm|r)\)//g; s/ @.*//; s/ with .*//; s/ (CPU|Processor|APU)//g')
+	r=$(echo "$m" | sed -nE 's/.*Ryzen ([0-9]+) (PRO )?([0-9A-Za-z]+).*/R\1-\3/p')
+	[ -n "$r" ] && m=$r || m=$(echo "$m" | awk '{t=""; for(i=1;i<=NF;i++) if ($i ~ /[0-9]/ && $i !~ /^v[0-9]$/) {t=$i; if ($(i+1) ~ /^v[0-9]$/) t=t $(i+1)}; print t}')
+	echo "${m:-CPU}" | tr a-z A-Z | tr -cd 'A-Z0-9-' | cut -c1-12
+}
+
+_gpu() {	# every display-class PCI device, by vendor: INT, NV, AMD (a hybrid laptop reads INTNV)
+	g=""
+	for d in /sys/bus/pci/devices/*; do
+		case "$(cat "$d/class" 2>/dev/null)" in 0x03*) ;; *) continue ;; esac
+		case "$(cat "$d/vendor")" in 0x8086) v=INT ;; 0x10de) v=NV ;; 0x1002) v=AMD ;; *) v=GPU ;; esac
+		case "$g" in *"$v"*) ;; *) g="$g$v" ;; esac
+	done
+	echo "${g:-NOGPU}"
+}
+
+_disk() {	# largest fixed disk that is not the boot USB; NOHDD when there is none
+	boot=$(awk '$2 ~ /^\/media\// {print $1}' /proc/mounts | sed -E 's#/dev/##; s/p?[0-9]+$//' | head -1)
+	best=0
+	for b in /sys/block/*; do
+		n=${b##*/}
+		case "$n" in loop*|ram*|zram*|sr*|fd*|dm-*|md*) continue ;; esac
+		[ "$n" = "$boot" ] && continue
+		[ "$(cat "$b/removable" 2>/dev/null)" = 1 ] && continue
+		s=$(cat "$b/size" 2>/dev/null || echo 0)	# 512-byte sectors
+		[ "$s" -gt "$best" ] && best=$s
+	done
+	[ "$best" -eq 0 ] && { echo NOHDD; return; }
+	awk -v s="$best" 'BEGIN{g=s*512/1e9; if (g>=1000) printf "%gT", int(g/100+0.5)/10; else printf "%dG", int(g+0.5)}'
+}
+
+_nics() {	# wired NICs with real hardware behind them
+	for n in /sys/class/net/*; do
+		i=${n##*/}
+		[ -e "$n/device" ] || continue
+		[ -d "$n/wireless" ] && continue
+		echo "$i"
+	done
+}
+
+start() {
+	ebegin "Naming this mu node"
+	first=$(_nics | head -1)
+	mac6=$(cat /sys/class/net/"$first"/address 2>/dev/null | tr -d : | tail -c 7)
+	name="$(_ram)-$(_maker)-$(_cpu)-$(_gpu)-$(_disk)${mac6:+-$mac6}"
+	name=$(echo "$name" | cut -c1-63)
+	# make and model do not fit a 63-char hostname; they go here for the PWNED report and motd
+	{	echo "name=$name"
+		echo "make=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)"
+		echo "model=$(cat /sys/class/dmi/id/product_name 2>/dev/null) $(cat /sys/class/dmi/id/product_version 2>/dev/null)"
+		echo "cpu=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo)"
+	} > /etc/mu-node
+	echo "$name" > /etc/hostname
+	sed -i '/# mu-name$/d' /etc/hosts
+	echo "127.0.1.1 $name # mu-name" >> /etc/hosts
+
+	{	echo "auto lo"; echo "iface lo inet loopback"
+		for i in $(_nics); do echo; echo "auto $i"; echo "iface $i inet dhcp"; echo "	hostname $name"; done
+	} > /etc/network/interfaces
+	einfo "name $name; DHCP on: $(_nics | tr '\n' ' ')"
+	eend 0
+}

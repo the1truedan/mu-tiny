@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1240" width="960" height="1240" role="img" aria-label="M.U.T.I.N.Y. capabilities, size comparison, and the bottom line">
+<defs>
+  <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000" opacity=".10"/></pattern>
+  <radialGradient id="vig" cx="50%" cy="45%" r="75%"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  <style>
+    text{font-family:"C64 Pro Mono","Press Start 2P","VT323",ui-monospace,Menlo,Consolas,monospace;fill:#a5a5ff}
+    .hi{fill:#ffffff}.ok{fill:#7cff8a}.warn{fill:#ffe066}.dim{fill:#7b7bd6}.big{font-size:44px;font-weight:700;letter-spacing:4px}
+    .h{font-size:20px;font-weight:700;letter-spacing:2px}.t{font-size:15px}.s{font-size:12.5px}
+    .cur{animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+    @media (prefers-reduced-motion:reduce){.cur{animation:none}}
+  </style>
+</defs>
+
+<!-- C64 border + screen -->
+<rect width="960" height="1240" fill="#6c5eb5"/>
+<rect x="40" y="40" width="880" height="1160" fill="#352879"/>
+
+<!-- boot banner -->
+<text x="70" y="88" class="t hi">**** M.U.T.I.N.Y. V0.1 ****   µ'S ¬ Q'B'N'R</text>
+<text x="70" y="112" class="t">64K RAM WAS ENOUGH ONCE. 8GB ASUS, 4GB ACER, ONE USB STICK.</text>
+<text x="70" y="136" class="t">READY.</text>
+
+<text x="70" y="200" class="big hi">M.U.T.I.N.Y.</text>
+<text x="70" y="230" class="t">MOTHBALLED UNITS TURNED INTO NETWORKED YIELD</text>
+<text x="70" y="252" class="s dim">repo: mu-tiny · NET E⁸ · µ lab · MIT</text>
+
+<!-- capabilities -->
+<text x="70" y="304" class="h hi">LOAD "CAPABILITIES",8,1</text>
+<g class="t">
+  <text x="70" y="334"><tspan class="ok">■</tspan> BOOTS WHOLLY FROM USB · DISKLESS ALPINE · OLD PCS WELCOME</text>
+  <text x="70" y="360"><tspan class="ok">■</tspan> NAMES ITSELF: RAM-VENDOR-CPU-GPU-DISK-MAC6</text>
+  <text x="96" y="380" class="s dim">e.g. 8G-ASUS-I7-4500U-INTNV-NOHDD-xxxxxx (Q550LF, this stick, 11/30) · make/model kept in /etc/mu-node</text>
+  <text x="70" y="406"><tspan class="ok">■</tspan> DHCP ON EVERY WIRED NIC · SSH KEYS-ONLY · DOAS</text>
+  <text x="70" y="432"><tspan class="ok">■</tspan> DOCKER, SWARM-READY (2377 · 7946 · 4789). NO KUBERNETES. ¬ Q'B'N'R.</text>
+  <text x="70" y="458"><tspan class="ok">■</tspan> TINYGRAD NV + MESA NAK, NO LIBCUDA: 2,250 GFLOPS ON A 4060 TI</text>
+  <text x="70" y="484"><tspan class="ok">■</tspan> NO CLANG: DEV="NV:NAK;CPU:LLVM" REUSES THE LIBLLVM ALREADY THERE</text>
+  <text x="70" y="510"><tspan class="ok">■</tspan> GPU PROBE ON BOOT: OPENCL MATMUL VS NUMPY, PER VENDOR</text>
+  <text x="96" y="530" class="s dim">intel gen8+ · amd gcn+ · nvidia on nouveau (rusticl) · vulkan-only gets (VK)</text>
+  <text x="70" y="556"><tspan class="warn">■</tspan> PWNED SCREEN + OFF-KEY CHIPTUNE ON FULL HARDWARE ACCESS</text>
+  <text x="70" y="582"><tspan class="ok">■</tspan> ONE REPORT PER MACHINE, SAVED ON THE STICK (MUDATA)</text>
+  <text x="70" y="608"><tspan class="ok">■</tspan> UPSTREAM PR READY: TINYGRAD 0-BYTE LMEM FIX, 1 LINE, 348 TESTS PASS</text>
+</g>
+
+<!-- size comparison, log scale -->
+<text x="70" y="668" class="h hi">LIST "NETBOOT GPU-DIRECT FIELD"</text>
+<text x="70" y="690" class="s dim">the field is small. log scale. MB.</text>
+<g class="s">
+  <!-- axis 1.7..4.3 log10 -> x 330..850 -->
+  <line x1="330" y1="702" x2="330" y2="890" stroke="#7b7bd6" stroke-width="1"/>
+  <text x="70" y="722">mu-tiny slim (target, est.)</text><rect x="330" y="710" width="86" height="16" fill="#7cff8a" opacity=".55"/><text x="424" y="723" class="ok">~120-150</text>
+  <text x="70" y="750">alpine-standard ISO (the stick)</text><rect x="330" y="738" width="174" height="16" fill="#a5a5ff"/><text x="512" y="751">370</text>
+  <text x="70" y="778" class="hi">mu-tiny GPU image (measured)</text><rect x="330" y="766" width="216" height="16" fill="#7cff8a"/><text x="554" y="779" class="ok">601 unpacked</text>
+  <text x="70" y="806">nvidia/cuda 13.0.2 runtime</text><rect x="330" y="794" width="310" height="16" fill="#ffe066" opacity=".8"/><text x="648" y="807">1,768 compressed</text>
+  <text x="70" y="834">pytorch 2.15 cuda runtime</text><rect x="330" y="822" width="363" height="16" fill="#ffe066" opacity=".8"/><text x="701" y="835">3,291 compressed</text>
+  <text x="70" y="862">pytorch 2.15 cuda devel</text><rect x="330" y="850" width="490" height="16" fill="#ff8a8a" opacity=".85"/><text x="760" y="883" class="warn">14,079</text>
+  <text x="70" y="904" class="dim">cuda images also need the host's NVIDIA driver installed. mu-tiny needs a USB stick.</text>
+  <text x="70" y="922" class="dim">sizes: Docker Hub full_size (compressed) and dl-cdn.alpinelinux.org, checked 11/30/2026.</text>
+</g>
+
+<!-- the bottom line -->
+<text x="70" y="964" class="h hi">PRINT BOTTOM.LINE</text>
+<g class="t">
+  <text x="70" y="996">NVIDIA FY2025 NET INCOME ........ $72,880,000,000</text>
+  <text x="70" y="1022">THE1TRUEDAN 12/2026 ............. FILING UNEMPLOYMENT 12/1</text>
+  <text x="70" y="1048">COST OF A µ NODE ................ ONE USB STICK + YOUR OLD LAPTOP</text>
+  <text x="70" y="1074" class="dim">?OVERFLOW  ERROR IN 30</text>
+</g>
+
+<!-- support -->
+<rect x="70" y="1094" width="820" height="88" fill="none" stroke="#a5a5ff" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="90" y="1120" class="t hi">☕ KO-FI: ko-fi.com/the1truedan</text>
+<text x="90" y="1144" class="t hi">🎁 REGISTRY: amazon.com/registries/gl/guest-view/3VHLM76L2J0IK</text>
+<text x="90" y="1168" class="s">M.A.N.A.G.E.R. LLC · prepare for the care when we cannot be there</text>
+<text x="842" y="1168" class="t hi cur">█</text>
+
+<rect width="960" height="1240" fill="url(#scan)"/>
+<rect width="960" height="1240" fill="url(#vig)"/>
+</svg>
