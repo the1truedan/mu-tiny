@@ -181,7 +181,7 @@
     <div class="cap"><div class="role">identity</div><h3>Names itself</h3><p>RAM-VENDOR-CPU-GPU-DISK-mac6, rebuilt every boot because the stick moves between machines.</p></div>
     <div class="cap"><div class="role">network</div><h3>DHCP, ssh, doas</h3><p>Every wired NIC on DHCP, ssh keys only, doas for wheel.</p></div>
     <div class="cap"><div class="role">swarm</div><h3>Swarm-ready</h3><p>Runs Docker containers; joins a swarm later on 2377, 7946 and 4789. No Kubernetes.</p></div>
-    <div class="cap"><div class="role">gpu</div><h3>No libcuda</h3><p>tinygrad's NV backend with Mesa NAK on Ampere and newer; OpenCL through nouveau on older NVIDIA.</p></div>
+    <div class="cap"><div class="role">gpu</div><h3>No libcuda</h3><p>tinygrad's NV backend with Mesa NAK (tested on Ada); OpenCL through nouveau on older NVIDIA.</p></div>
     <div class="cap"><div class="role">probe</div><h3>PWNED on boot</h3><p>Checks CPU, disks, network and each GPU, runs a matmul per vendor, saves a report on the stick. Off-key chiptune when it all passes.</p></div>
   </div>
 </section>
@@ -197,7 +197,7 @@
   <div class="section-head"><p class="section-eyebrow">Tested, with logs</p><h2 class="section-title">What it ran</h2></div>
   <table>
     <tr><th>Card</th><th>Path</th><th>Result</th></tr>
-    <tr><td><b>RTX 4060 Ti</b> (Ada)</td><td>NVIDIA open module, tinygrad NV + NAK, Alpine/musl</td><td class="num">2,250–2,285 GFLOPS</td></tr>
+    <tr><td><b>RTX 4060 Ti</b> (Ada)</td><td>NVIDIA open module, tinygrad NV + NAK, Alpine/musl</td><td class="num">2,094–2,293 GFLOPS</td></tr>
     <tr><td>RTX 4060 Ti</td><td>YOLO26l ONNX at 640×384, boxes within 0.1 px of ultralytics</td><td class="num">39–40 ms/frame</td></tr>
     <tr><td><b>Quadro P2000</b> (Pascal, 2017)</td><td><b>No NVIDIA driver:</b> nouveau + Mesa rusticl, tinygrad CL, alpine:edge</td><td class="num">99.5 GFLOPS</td></tr>
     <tr><td>Quadro P2000</td><td>PWNED probe, OpenCL per vendor</td><td class="num">+NVIDIA ✓</td></tr>

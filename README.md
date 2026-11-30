@@ -4,8 +4,9 @@
 
 <sub>repo: mu-tiny</sub>
 
-**GPU compute on Alpine, no libcuda.** A small musl container (runs on Docker; GPU compute via tinygrad, MIT) that runs GPU compute and YOLO26 on NVIDIA Ampere / Ada /
-Blackwell cards through tinygrad's own NVIDIA driver path, with only the NVIDIA open kernel module on the host.
+**GPU compute on Alpine, no libcuda.** A small musl container (runs on Docker; GPU compute via tinygrad, MIT) that runs GPU compute and YOLO26 on an
+NVIDIA Ada card (RTX 4060 Ti) through tinygrad's own NVIDIA driver path, with only the NVIDIA open kernel module on the host.
+Other generations on this path are untested. Two older cards (Pascal, Kepler) run separately with no NVIDIA driver; see Tested.
 
 ![M.U.T.I.N.Y. on an old CRT](docs/mu-tiny-crt.svg)
 
@@ -36,12 +37,12 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 - Only `--device /dev/nvidia0 /dev/nvidiactl /dev/nvidia-uvm`: no nvidia container runtime, no libcuda.
 - `DEV="NV:NAK;CPU:LLVM"`: GPU kernels through NAK, the few CPU-side kernels through the same libLLVM, so no clang in the image.
 - Tested on an RTX 4060 Ti (Ada), driver 595: 2048x2048 matmul 2,094-2,293 GFLOPS (matches numpy); YOLO26l ONNX at
-  640x384 about 39-40 ms per frame, boxes within 0.1 px of ultralytics. Image 601 MB, models mounted at run time.
+  640x384 about 39-40 ms per frame, boxes within 0.1 px of ultralytics. Image 606 MB, models mounted at run time.
 
 ## Tested
 | Card | Path | Result |
 |---|---|---|
-| RTX 4060 Ti (Ada) | NVIDIA open module 595, tinygrad NV + NAK | 2048² matmul 2,250-2,285 GFLOPS (matches numpy), YOLO26l 39-40 ms/frame |
+| RTX 4060 Ti (Ada) | NVIDIA open module 595, tinygrad NV + NAK | 2048² matmul 2,094-2,293 GFLOPS (matches numpy), YOLO26l 39-40 ms/frame |
 | Quadro P2000 (Pascal GP106) | **no NVIDIA driver**: nouveau + Mesa rusticl 26.3.1 on alpine:edge, tinygrad `DEV=CL` | 2048² matmul **99.5 GFLOPS**, matches numpy (boot clocks: nouveau can't reclock Pascal) |
 | Quadro P2000 | same, `usb/mu_cl_probe.py` | `+NVIDIA` compute bonus OK (512² naive kernel, 4.2 GFLOPS; re-run with the tiled kernel pending) |
 | GeForce GT 745M (Kepler GK107, 2013 laptop) | **no NVIDIA driver**: nouveau + rusticl, `usb/mu_cl_probe.py` 16×16 tiled kernel, top pstate 0f (836 MHz) | 1024² matmul **28.7 GFLOPS**, matches numpy (1.0 with the old naive kernel at the same clock) |
@@ -61,7 +62,7 @@ musl note: tinygrad finds libc with `LIBC_PATH=/lib/ld-musl-x86_64.so.1` on Alpi
 
 | GPU | Year | Driver | Path | GFLOPS |
 |---|---|---|---|---|
-| RTX 4060 Ti (Ada) | 2023 | NVIDIA open module, no libcuda | tinygrad NV + NAK on Alpine/musl | **2,250–2,285** |
+| RTX 4060 Ti (Ada) | 2023 | NVIDIA open module, no libcuda | tinygrad NV + NAK on Alpine/musl | **2,094–2,293** |
 | Quadro P2000 (Pascal) | 2017 | **none** (nouveau) | Mesa rusticl, tinygrad CL | **99.5** |
 | GeForce GT 745M (Kepler, laptop) | 2013 | **none** (nouveau, pstate 0f) | Mesa rusticl, `mu_cl_probe.py` tiled kernel | **28.7** |
 
@@ -92,20 +93,25 @@ the package cache and Docker data. A second stick can be MUDATA if the first is 
 **A branded µ-tiny stick is in prototyping.**
 
 ### Next
-- Send the lmem fix upstream; a musl tinymesa build to drop gcompat and the shim; Python 3.13 base.
+- Upstream lmem fix: [tinygrad #19663](https://github.com/tinygrad/tinygrad/pull/19663) (open); a musl tinymesa build to drop gcompat and the shim; Python 3.13 base.
 - A GPU-only image without LLVM (183 MB) and numpy (70 MB): tinygrad's GPU path needs neither.
 - USB-boot and netboot images.
 
 ## Use
+Load the released image (150 MB, from the [v0.1.0 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.1.0)):
 ```
-docker build -t mu-tiny .
+gunzip -c mu-tiny-0.1.0-image.tar.gz | docker load
+docker tag mu-tiny:0.1.0 mu-tiny
+```
+Or build it: `docker build -t mu-tiny .` (tinygrad is pinned to the commit in the released image). Then:
+```
 docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm mu-tiny python /opt/tg/tg_test.py
 ```
-That is the NVIDIA open-module path (Turing and newer). Pascal and older cards run without any NVIDIA driver through
-nouveau + Mesa rusticl (tinygrad `DEV=CL`, see Tested).
+That is the NVIDIA open-module path (tested on Ada only). For a CPU-only check on any x86-64 box: `docker run --rm -e DEV=CPU:LLVM mu-tiny python /opt/tg/tg_test.py`. The tested Pascal and Kepler cards ran without any NVIDIA driver through
+nouveau + Mesa rusticl (tinygrad `DEV=CL` on the P2000, `mu_cl_probe.py` on the GT 745M, see Tested).
 
 ## USB node kit (`usb/`): µ's ¬ Q'B'N'R
-Turns a diskless Alpine USB into a node that boots from the stick on any old PC: named `RAM-VENDOR-CPU-GPU-DISK-mac6`,
+Turns a diskless Alpine USB into a node that boots from the stick on an old x86-64 PC (full kit tested on one laptop so far): named `RAM-VENDOR-CPU-GPU-DISK-mac6`,
 DHCP on every wired NIC, ssh (keys only), doas, Docker, and a PWNED test screen per machine. Copy `usb/` to `<usb>/mu/`, add
 your `authorized_keys`, then as root: `sh /media/<usb>/mu/mu_node_setup.sh`. After that: `mu_smoke.sh` (smoketest) and
 `mu_pwned.sh` (also runs on tty1 at boot; report in `<usb>/mu/reports/`). The OpenCL compute bonus covers Intel Gen8+,
