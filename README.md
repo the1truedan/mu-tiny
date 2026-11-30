@@ -1,6 +1,8 @@
-# tinydocker
+# µ's ¬ Q'B'N'R
 
-**tinygrad on Alpine, no libcuda.** A small musl container that runs GPU compute and YOLO26 on NVIDIA Ampere / Ada /
+<sub>codename: tinydocker · say it "mus not Q-B-N-R". It's a small node stack, not Kubernetes.</sub>
+
+**GPU compute on Alpine, no libcuda.** A small musl container (runs on Docker; GPU compute via tinygrad, MIT) that runs GPU compute and YOLO26 on NVIDIA Ampere / Ada /
 Blackwell cards through tinygrad's own NVIDIA driver path, with only the NVIDIA open kernel module on the host.
 
 ![tinydocker on an old CRT](docs/tinydocker.svg)
@@ -32,7 +34,7 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 
 ## Use
 ```
-docker build -t tinydocker .
+docker build -t tinydocker .   # tinydocker = internal image tag
 docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm tinydocker python /opt/tg/tg_test.py
 ```
 Pascal and older cards (e.g. P2000, P40) are not supported by this path; use NVIDIA's driver in a glibc image.

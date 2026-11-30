@@ -14,3 +14,4 @@ COPY patch_nak.sh tests/tg_test.py tests/y26_tg.py /opt/tg/
 RUN sh /opt/tg/patch_nak.sh
 ENV LLVM_PATH=/usr/lib/libLLVM.so LD_PRELOAD="/lib/libgcompat.so.0 /usr/lib/libglibcshim.so" DEV="NV:NAK;CPU:LLVM"
 # models are mounted or pulled at runtime into /models (not baked)
+LABEL org.opencontainers.image.title="µ's ¬ Q'B'N'R" org.opencontainers.image.description="GPU compute on Alpine, no libcuda (codename tinydocker; GPU compute via tinygrad, MIT)" org.opencontainers.image.licenses="MIT"

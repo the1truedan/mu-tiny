@@ -76,7 +76,7 @@ big() {	# 5-row block font, each pixel two cells wide
 }
 {
 	printf '\033[2J\033[H%b' "$B"
-	printf '\n    **** µ LAB NET E8 MU-NODE V0.1 ****    µ'"'"'s ¬ Q'"'"'B'"'"'N'"'"'R    \n'
+	printf '\n    **** µ'"'"'S ¬ Q'"'"'B'"'"'N'"'"'R  V0.1 ****    NET E8 · µ LAB    \n'
 	printf '    %s\n    %s\n\n' "$(sed -n 's/^make=//p' /etc/mu-node) $(sed -n 's/^model=//p' /etc/mu-node)" "$(hostname)"
 	printf '%s' "$lines" | sed 's/^/    /'
 	printf '%b\n' "$R"
