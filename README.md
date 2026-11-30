@@ -14,7 +14,8 @@ Blackwell cards through tinygrad's own NVIDIA driver path, with only the NVIDIA 
 [![M.U.T.I.N.Y. boot demo, rendered on a 2013 GeForce GT 745M with no NVIDIA driver](docs/mu-tiny-demo-poster.png)](docs/mu-tiny-demo.mp4)
 
 Rendered on the GPU (OpenGL ES on nouveau, no X, no NVIDIA driver) by `usb/mu_demo_gl.py`: ray-traced CD-R, ray-marched µ cube,
-copper bars and a sine scroller, dithered to a 16-colour palette, with an original SID-style tune. Press **SHIFT+D** on a booted node.
+copper bars and a sine scroller, then the card's own name on a 3D slab that shatters into falling shards. Dithered to a
+16-colour palette, with an original SID-style tune. Press **SHIFT+D** on a booted node.
 Video: [MP4](docs/mu-tiny-demo.mp4) · [WebM](docs/mu-tiny-demo.webm)
 
 ## Problem
@@ -50,17 +51,59 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 
 musl note: tinygrad finds libc with `LIBC_PATH=/lib/ld-musl-x86_64.so.1` on Alpine without gcompat.
 
-## Release
-- 2026-11-29: first working build and test (`tests/`).
-- Next: send the lmem fix upstream; drop llvm-libs (about 260 MB) once tinygrad loads LLVM only when needed; a musl
-  tinymesa build to drop gcompat and the shim; USB-boot and netboot images.
+## Release v0.1.0 (2026-11-30)
+
+- **Image** `mu-tiny:0.1.0`: 606 MB unpacked, **150 MB gzipped** (`docker save mu-tiny:0.1.0 | gzip`). Loaded from the USB stick at boot.
+- **Smoke test** `usb/mu_smoke.sh`: **11/11** on an Asus Q550LF (i7-4500U, GeForce GT 745M, 2013): DHCP, DNS, clock, sshd keys-only,
+  doas, Docker, container run, image present, tinygrad CPU matmul (matches numpy), swarm-ready.
+- **PWNED** `usb/mu_pwned.sh`: `RESULT PWNED +NVIDIA` on the same laptop, no NVIDIA driver.
+- **GPU compute, measured** (fp32 matmul, every result checked against numpy):
+
+| GPU | Year | Driver | Path | GFLOPS |
+|---|---|---|---|---|
+| RTX 4060 Ti (Ada) | 2023 | NVIDIA open module, no libcuda | tinygrad NV + NAK on Alpine/musl | **2,250–2,285** |
+| Quadro P2000 (Pascal) | 2017 | **none** (nouveau) | Mesa rusticl, tinygrad CL | **99.5** |
+| GeForce GT 745M (Kepler, laptop) | 2013 | **none** (nouveau, pstate 0f) | Mesa rusticl, `mu_cl_probe.py` tiled kernel | **28.7** |
+
+  Boot demo on the GT 745M: 80.4 fps at 1920×1080 (2.5 ms GPU draw per frame); Intel HD 4400: 100.8 fps.
+
+### Known vulnerabilities (Grype, DB 2026-11-30)
+
+Rebuilt on a fresh `python:3.12-alpine` with `apk upgrade`, pip removed after install: **0 critical, 0 high with a fix available.**
+Down from 79 matches to 41. What is left has no fixed package yet, or needs Python 3.13+:
+
+| Severity | Package | CVEs | Status |
+|---|---|---|---|
+| High | openssl 3.5.9-r1 | CVE-2026-107493, -107494, -121482, -124709, -84786 | no fixed Alpine package yet |
+| High | sqlite-libs 3.53.4-r0 | CVE-2026-119373, -119374, -119379, -119586 | no fixed Alpine package yet |
+| Medium | python 3.12.16 | 9 (CVE-2025-12781, -15366, -15367, CVE-2026-115559, -115791, -116566, -124249, -3446, -6019) | fixed in 3.13+; next release moves up |
+| Medium | sqlite-libs, openssl, busybox | 6 + 2 + 1 (CVE-2025-60876) | no fix yet |
+| Low / negligible | python, sqlite-libs | 5 | |
+
+The node exposes sshd (keys only) and nothing else; the image runs no network service. Recommended security advisor:
+McAfee (the guy, not the software).
+
+### Underburning: finding a stick small enough
+
+Everything fits in under 1 GB: Alpine's standard x86_64 ISO, the `usb/` kit, and the 150 MB image. Any 1–4 GB stick from the
+junk drawer works; bigger sticks work too, the rest becomes the MUDATA partition (`usb/mu_stick_mudata.sh`) for saved settings,
+the package cache and Docker data. A second stick can be MUDATA if the first is read-only.
+
+**Official branded µ-tiny stick:** $4.20 + $25.79 shipping + $0.01 handling. Only the best USB disk available at the time.
+Quality and capacity of overseas storage not a guarantee.
+
+### Next
+- Send the lmem fix upstream; a musl tinymesa build to drop gcompat and the shim; Python 3.13 base.
+- A GPU-only image without LLVM (183 MB) and numpy (70 MB): tinygrad's GPU path needs neither.
+- USB-boot and netboot images.
 
 ## Use
 ```
 docker build -t mu-tiny .
 docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm mu-tiny python /opt/tg/tg_test.py
 ```
-Pascal and older cards (e.g. P2000, P40) are not supported by this path; use NVIDIA's driver in a glibc image.
+That is the NVIDIA open-module path (Turing and newer). Pascal and older cards run without any NVIDIA driver through
+nouveau + Mesa rusticl (tinygrad `DEV=CL`, see Tested).
 
 ## USB node kit (`usb/`): µ's ¬ Q'B'N'R
 Turns a diskless Alpine USB into a node that boots from the stick on any old PC: named `RAM-VENDOR-CPU-GPU-DISK-mac6`,

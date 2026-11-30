@@ -3,17 +3,18 @@
 # No X, no Wayland, no NVIDIA driver: EGL on a GBM device opened straight on a DRM render node (nouveau, i915, amdgpu),
 # OpenGL ES 2, one fragment shader draws every pixel at the panel's full resolution:
 #   ray-traced CD-R (real 3D tilt into the slot, specular sheen), ray-marched solid µ cube (the µ glyph on every face),
-#   light rays, copper bars, sine scroller, all ordered-dithered down to the 16-colour C64-style palette.
+#   light rays, copper bars, sine scroller, then the card's own name on a 3D slab that shatters into falling shards,
+#   all ordered-dithered down to the 16-colour C64-style palette.
 # The frame is read back and written to /dev/fb0, so the GPU that renders need not be the one driving the panel
 # (the Asus: the GT 745M renders, the Intel iGPU shows it). Same original SID-style tune as mu_intro.py, via aplay.
 # Timing (GPU draw+finish, readback, fps) goes to <usb>/mu/reports/<hostname>.demo.txt.
-#   doas python3 mu_demo_gl.py [--gpu auto|nvidia|intel|amd] [--seconds 22] [--mute] [--png out.png --at T] [--record > frames.bgra]
+#   doas python3 mu_demo_gl.py [--gpu auto|nvidia|intel|amd] [--seconds 22] [--mute] [--loops N] [--png out.png --at T] [--record > frames.bgra]
 import ctypes as C, os, sys, time, signal, subprocess, socket
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 A = sys.argv[1:]
 def opt(k, d=None): return A[A.index(k) + 1] if k in A and A.index(k) + 1 < len(A) else d
-GPU = opt("--gpu", "auto"); SECS = float(opt("--seconds", 22)); MUTE = "--mute" in A; PNG = opt("--png"); REC = "--record" in A
+GPU = opt("--gpu", "auto"); SECS = float(opt("--seconds", 32)); LOOPS = int(opt("--loops", 1)); MUTE = "--mute" in A; PNG = opt("--png"); REC = "--record" in A
 sys.argv = [sys.argv[0], "--mute"]                 # mu_intro parses argv at import; we only borrow its font/label/tune
 import mu_intro as I
 
@@ -66,7 +67,7 @@ S = max(1, min(FW // 480, FH // 270)); OX, OY = (FW - 480 * S) // 2, (FH - 270 *
 VS = b"attribute vec2 aP; void main(){ gl_Position = vec4(aP, 0.0, 1.0); }"
 FS = r"""
 precision highp float;
-uniform float uT, uS, uFontN, uLabR, uMu; uniform vec2 uOff, uTextWH;
+uniform float uT, uS, uFontN, uLabR, uMu, uNameLen; uniform vec2 uOff, uTextWH;
 uniform sampler2D uFont, uText, uLabel; uniform vec3 uPal[16];
 vec3 pal(float i){ vec3 c = vec3(0.0); for (int k = 0; k < 16; k++) { if (abs(float(k) - i) < 0.5) c = uPal[k]; } return c; }
 float b2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
@@ -131,6 +132,32 @@ vec4 cube(vec2 p, float u){
   if (g.x >= 0.0 && g.x < 8.0 && g.y >= 0.0 && g.y < 8.0) mu = glyph(uMu, g);
   vec3 base = mix(vec3(0.45, 0.4, 0.85), vec3(0.45, 0.95, 1.0), mu);
   return vec4(base * (0.25 + 0.85 * dif) + vec3(spc), 1.0); }
+mat3 rotAx(vec3 k, float a){ k = normalize(k); float c = cos(a), s = sin(a), o = 1.0 - c;
+  return mat3(c + k.x * k.x * o, k.y * k.x * o + k.z * s, k.z * k.x * o - k.y * s,
+              k.x * k.y * o - k.z * s, c + k.y * k.y * o, k.z * k.y * o + k.x * s,
+              k.x * k.z * o + k.y * s, k.y * k.z * o - k.x * s, c + k.z * k.z * o); }
+vec4 roast(vec2 p, float u){          // the card's name on a 3D slab of 8x3 tiles; at u=3 the tiles fly apart and fall
+  vec2 sp = (p - vec2(240.0, 110.0)) / 300.0; vec3 rd = normalize(vec3(sp.x, -sp.y, -1.0)); vec3 ro = vec3(0.0, 0.0, 4.0);
+  mat3 Rs = rotAx(vec3(0.15, 1.0, 0.0), max(0.0, 1.0 - u) * 6.2832 + 0.5 * sin(u * 2.4));
+  float e = max(0.0, u - 3.0);   // spins in once, then sways to face the camera
+  float best = 1e9, hit = 0.0; vec3 bc = vec3(0.0); vec3 L = normalize(vec3(-0.4, 0.6, 0.8)); float x0 = -uNameLen * 0.072;
+  for (int i = 0; i < 24; i++) { float fi = float(i); float cx = mod(fi, 8.0), ry = floor(fi / 8.0);
+    vec3 lc = vec3(-1.05 + cx * 0.3, 0.2 - ry * 0.2, 0.0); vec3 cen = Rs * lc; mat3 M = Rs;
+    if (e > 0.0) {
+      vec3 v = vec3((hash(fi * 3.1) - 0.5) * 3.0 + lc.x * 1.2, hash(fi * 5.7) * 2.5 + 0.5, (hash(fi * 7.3) - 0.5) * 2.0 + 1.0);
+      cen += v * e + vec3(0.0, -4.9 * e * e, 0.0);
+      M = rotAx(vec3(hash(fi * 1.3) - 0.5, hash(fi * 2.9) - 0.5, hash(fi * 4.1) - 0.5), e * (3.0 + hash(fi) * 6.0)) * Rs; }
+    vec3 n = M * vec3(0.0, 0.0, 1.0); float dn = dot(rd, n); if (abs(dn) < 1e-4) continue;
+    float th = dot(cen - ro, n) / dn; if (th < 0.0 || th >= best) continue;
+    vec3 lp = (ro + rd * th - cen) * M; if (abs(lp.x) > 0.148 || abs(lp.y) > 0.098) continue;
+    best = th; hit = 1.0; vec2 su = lc.xy + lp.xy;
+    float tx = (su.x - x0) / 0.144 * 8.0, ty = (0.072 - su.y) / 0.144 * 8.0, ink = 0.0;
+    if (tx >= 0.0 && ty >= 0.0 && ty < 8.0) { float ci = floor(tx / 8.0);
+      if (ci < uNameLen) { float ch = floor(texture2D(uText, vec2((ci + 0.5) / uTextWH.x, 10.5 / uTextWH.y)).r * 255.0 + 0.5);
+        ink = glyph(ch, vec2(mod(tx, 8.0), ty)); } }
+    vec3 base = dn < 0.0 ? vec3(0.45, 0.85, 0.4) : vec3(0.25, 0.5, 0.25);
+    bc = mix(base, vec3(0.05), ink) * (0.3 + 0.7 * abs(dot(n, L))) + vec3(pow(max(0.0, dot(reflect(rd, n), L)), 20.0)) * 0.6; }
+  return vec4(bc, hit); }
 void main(){
   vec2 p = floor((gl_FragCoord.xy - uOff) / uS);
   if (p.x < 0.0 || p.y < 0.0 || p.x >= 480.0 || p.y >= 270.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
@@ -161,7 +188,7 @@ void main(){
         vec3 rc = ri < 1.0 ? pal(1.0) : (ri < 2.0 ? pal(7.0) : (ri < 3.0 ? pal(3.0) : pal(13.0))); col = quant(mix(col, rc, ray), p); } }
     if (p.y >= slot - 2.0 && p.y < slot + 3.0 && p.x >= 130.0 && p.x < 350.0) col = pal(0.0);
     if (p.y == slot - 3.0 && p.x >= 130.0 && p.x < 350.0) col = pal(12.0);
-  } else {
+  } else if (t < 22.0) {
     float u = t - 12.0;
     if (inner && p.y < 150.0) { for (int i = 0; i < 14; i++) { float fi = float(i);
       float y = floor(112.0 + 18.0 * sin(u * 2.2 + fi * 0.45)) + fi; if (p.y >= y && p.y < y + 2.0) col = pal(copper(fi)); } }
@@ -171,6 +198,14 @@ void main(){
       float yo = 222.0 + floor(10.0 * sin(p.x / 36.0 + u * 3.0));
       vec2 sp2 = vec2(mod(p.x - 40.0 + floor(u * 90.0), uTextWH.x * 16.0), p.y - yo);
       if (txt(7.0, sp2, vec2(0.0), 2.0, 9999.0) > 0.5) col = pal(warm(floor(p.x / 6.0) + floor(u * 12.0))); }
+  } else {                                                    // 5: the hardware gets roasted
+    float u = t - 22.0; vec2 pp = p;
+    if (u > 3.0 && u < 3.6) pp += floor(vec2(hash(floor(t * 40.0)) - 0.5, hash(floor(t * 40.0) + 7.0) - 0.5) * 10.0);
+    col = inner ? pal(0.0) : pal(14.0);
+    if (u < 3.0 && txt(12.0, p, vec2(168.0, 40.0), 1.0, 99.0) > 0.5) col = pal(13.0);
+    vec4 r = roast(pp, u); if (r.a > 0.5) col = quant(r.rgb, p);
+    if (u > 3.0 && u < 3.12) col = pal(1.0);
+    if (u > 3.4 && txt(11.0, p, vec2(60.0, 180.0), 3.0, 99.0) > 0.5) col = pal(warm(floor(p.x / 5.0) + floor(u * 14.0)));
   }
   if (txt(9.0, p, vec2(4.0, 4.0), 1.0, 99.0) > 0.5) col = pal(1.0);
   gl_FragColor = vec4(col.b, col.g, col.r, 1.0);
@@ -210,10 +245,18 @@ try:
         if ln.startswith("RESULT "): RESULT = ln[7:].strip()
 except OSError: pass
 gtag = RENDERER.upper()[:40]
+NAME = pick[0].upper()
+try:                                                      # the card's own product name for the roast, e.g. GEFORCE GT 745M
+    import shlex
+    slot = os.path.basename(os.path.realpath(f"/sys/class/drm/{os.path.basename(pick[1])}/device"))
+    f = shlex.split(subprocess.run(["lspci", "-mm", "-s", slot], capture_output=True, text=True).stdout)
+    dname = f[3] if len(f) > 3 else ""; NAME = (dname[dname.find("[") + 1:dname.rfind("]")] if "[" in dname else dname or NAME).upper()
+except Exception: pass
+NAME = NAME[:15]
 ROWS = ["**** M.U.T.I.N.Y. V0.1 ****", "µ'S ¬ Q'B'N'R  NET E8", "READY.", 'LOAD"µ",8,1', "SEARCHING FOR µ", "LOADING",
         "µ-TINY", "     *** M.U.T.I.N.Y. V0.1 ***   RENDERED ON THE GPU: " + gtag + "   NO PROPRIETARY DRIVER   ...   " + RESULT +
         "   ...   MOTHBALLED UNITS TURNED INTO NETWORKED YIELD   ...   ALL YOUR HARDWARE ARE BELONG TO US   ...   "
-        "GREETINGS TO EVERY OLD LAPTOP IN THE CLOSET   ...   ", "LOADING     %", "GPU: " + gtag]
+        "GREETINGS TO EVERY OLD LAPTOP IN THE CLOSET   ...   ", "LOADING     %", "GPU: " + gtag, NAME, "BOOM.  ROASTED.", "HARDWARE DETECTED:"]
 TW = max(map(len, ROWS)); textimg = np.zeros((len(ROWS), TW), np.uint8)
 for r, s in enumerate(ROWS): textimg[r, :len(s)] = [ix(c) for c in s]
 gl.glPixelStorei(0x0CF5, 1); gl.glPixelStorei(0x0D05, 1)
@@ -226,7 +269,7 @@ def tex(unit, arr):
 _keep = [tex(0, atlas), tex(1, textimg), tex(2, I.LABEL)]
 gl.glUniform1i(U("uFont"), 0); gl.glUniform1i(U("uText"), 1); gl.glUniform1i(U("uLabel"), 2)
 gl.glUniform1f(U("uFontN"), len(CHARS)); gl.glUniform2f(U("uTextWH"), TW, len(ROWS))
-gl.glUniform1f(U("uLabR"), I.R); gl.glUniform1f(U("uMu"), CHARS.index("µ"))
+gl.glUniform1f(U("uNameLen"), len(NAME)); gl.glUniform1f(U("uLabR"), I.R); gl.glUniform1f(U("uMu"), CHARS.index("µ"))
 gl.glUniform1f(U("uS"), S); gl.glUniform2f(U("uOff"), OX, OY)
 palf = np.ascontiguousarray(I.PAL.astype(np.float32) / 255); gl.glUniform3fv(U("uPal[0]"), 16, palf.ctypes.data_as(P))
 
@@ -266,7 +309,7 @@ player = None
 if not MUTE:
     wav = "/tmp/mu_intro.wav"; I.tune(wav, SECS)
     os.system("amixer -q sset Master 85% unmute 2>/dev/null; amixer -q sset Speaker 100% unmute 2>/dev/null; amixer -q sset PCM 100% unmute 2>/dev/null")
-    try: player = subprocess.Popen(["aplay", "-q", wav], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try: player = subprocess.Popen(["sh", "-c", f"for i in $(seq {LOOPS}); do aplay -q {wav}; done"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError: player = None
 tty = open("/dev/tty1", "w") if os.path.exists("/dev/tty1") else None
 if tty: tty.write("\033[?25l"); tty.flush()
@@ -274,8 +317,8 @@ fb = open("/dev/fb0", "r+b"); frames = 0; td = tr = tw = 0.0; t0 = time.time()
 try:
     while True:
         t = time.time() - t0
-        if t >= SECS: break
-        a = time.time(); render(t); b = time.time()
+        if t >= SECS * LOOPS: break
+        a = time.time(); render(t % SECS); b = time.time()
         gl.glReadPixels(0, 0, FW, FH, 0x1908, 0x1401, buf.ctypes.data_as(P)); c = time.time()
         if STRIDE == FW * 4: fb.seek(0); fb.write(buf.data)
         else:
