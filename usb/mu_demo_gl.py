@@ -7,13 +7,13 @@
 # The frame is read back and written to /dev/fb0, so the GPU that renders need not be the one driving the panel
 # (the Asus: the GT 745M renders, the Intel iGPU shows it). Same original SID-style tune as mu_intro.py, via aplay.
 # Timing (GPU draw+finish, readback, fps) goes to <usb>/mu/reports/<hostname>.demo.txt.
-#   doas python3 mu_demo_gl.py [--gpu auto|nvidia|intel|amd] [--seconds 22] [--mute] [--png out.png --at T]
+#   doas python3 mu_demo_gl.py [--gpu auto|nvidia|intel|amd] [--seconds 22] [--mute] [--png out.png --at T] [--record > frames.bgra]
 import ctypes as C, os, sys, time, signal, subprocess, socket
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 A = sys.argv[1:]
 def opt(k, d=None): return A[A.index(k) + 1] if k in A and A.index(k) + 1 < len(A) else d
-GPU = opt("--gpu", "auto"); SECS = float(opt("--seconds", 22)); MUTE = "--mute" in A; PNG = opt("--png")
+GPU = opt("--gpu", "auto"); SECS = float(opt("--seconds", 22)); MUTE = "--mute" in A; PNG = opt("--png"); REC = "--record" in A
 sys.argv = [sys.argv[0], "--mute"]                 # mu_intro parses argv at import; we only borrow its font/label/tune
 import mu_intro as I
 
@@ -55,7 +55,8 @@ gl.glGetString.restype = C.c_char_p
 RENDERER = (gl.glGetString(0x1F01) or b"?").decode(); VERSION = (gl.glGetString(0x1F02) or b"?").decode()
 
 # ---------------- target size = the panel (fb0), render at full resolution
-if PNG: FW, FH, STRIDE = 1920, 1080, 1920 * 4
+if REC: FW, FH, STRIDE = 960, 540, 960 * 4                  # --record: raw BGRA frames on stdout, fixed 30 fps steps
+elif PNG: FW, FH, STRIDE = 1920, 1080, 1920 * 4
 else:
     g = "/sys/class/graphics/fb0/"
     FW, FH = map(int, open(g + "virtual_size").read().split(",")); STRIDE = int(open(g + "stride").read())
@@ -252,6 +253,12 @@ if PNG:                                                   # one frame to a PNG, 
     open(PNG, "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", small.shape[1], small.shape[0], 8, 2, 0, 0, 0)) +
                           ch(b"IDAT", zlib.compress(raw, 6)) + ch(b"IEND", b""))
     print(f"mu_demo_gl: {RENDERER} ({pick[0]}) frame t={at} -> {PNG}"); sys.exit(0)
+
+if REC:                                                   # e.g. | ffmpeg -f rawvideo -pix_fmt bgra -s 960x540 -r 30 -i - ...
+    out = sys.stdout.buffer
+    for i in range(int(SECS * 30)):
+        render(i / 30.0); gl.glReadPixels(0, 0, FW, FH, 0x1908, 0x1401, buf.ctypes.data_as(P)); out.write(buf.data)
+    out.flush(); sys.exit(0)
 
 # ---------------- run
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))

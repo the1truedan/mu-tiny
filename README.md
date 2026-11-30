@@ -9,6 +9,14 @@ Blackwell cards through tinygrad's own NVIDIA driver path, with only the NVIDIA 
 
 ![M.U.T.I.N.Y. on an old CRT](docs/mu-tiny-crt.svg)
 
+## Boot demo
+
+[![M.U.T.I.N.Y. boot demo, rendered on a 2013 GeForce GT 745M with no NVIDIA driver](docs/mu-tiny-demo-poster.png)](docs/mu-tiny-demo.mp4)
+
+Rendered on the GPU (OpenGL ES on nouveau, no X, no NVIDIA driver) by `usb/mu_demo_gl.py`: ray-traced CD-R, ray-marched µ cube,
+copper bars and a sine scroller, dithered to a 16-colour palette, with an original SID-style tune. Press **SHIFT+D** on a booted node.
+Video: [MP4](docs/mu-tiny-demo.mp4) · [WebM](docs/mu-tiny-demo.webm)
+
 ## Problem
 NVIDIA's CUDA userspace (libcuda, nvrtc, nvJitLink) is built for glibc only, so an Alpine (musl) image can't use the GPU
 the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
@@ -34,7 +42,11 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 |---|---|---|
 | RTX 4060 Ti (Ada) | NVIDIA open module 595, tinygrad NV + NAK | 2048² matmul 2,250-2,285 GFLOPS (matches numpy), YOLO26l 39-40 ms/frame |
 | Quadro P2000 (Pascal GP106) | **no NVIDIA driver**: nouveau + Mesa rusticl 26.3.1 on alpine:edge, tinygrad `DEV=CL` | 2048² matmul **99.5 GFLOPS**, matches numpy (boot clocks: nouveau can't reclock Pascal) |
-| Quadro P2000 | same, `usb/mu_cl_probe.py` | `+NVIDIA` compute bonus OK (512² naive kernel, 4.2 GFLOPS) |
+| Quadro P2000 | same, `usb/mu_cl_probe.py` | `+NVIDIA` compute bonus OK (512² naive kernel, 4.2 GFLOPS; re-run with the tiled kernel pending) |
+| GeForce GT 745M (Kepler GK107, 2013 laptop) | **no NVIDIA driver**: nouveau + rusticl, `usb/mu_cl_probe.py` 16×16 tiled kernel, top pstate 0f (836 MHz) | 1024² matmul **28.7 GFLOPS**, matches numpy (1.0 with the old naive kernel at the same clock) |
+| GeForce GT 745M | `usb/mu_demo_gl.py`: OpenGL ES 3.2 on nouveau, one fragment shader, 1920×1080 | boot demo **80.4 fps**, 2.5 ms GPU draw per frame |
+| Intel HD 4400 (Haswell) | same demo on i915 | 100.8 fps, 3.7 ms GPU draw per frame |
+| i7-4500U (CPU baseline, same laptop) | Parakeet-TDT-0.6B-v3 int8 (sherpa-onnx); Qwen3 Q4_K_M on llama.cpp | speech 5.3× real time; 0.6B 36.6 tok/s, 1.7B 13.9 tok/s |
 
 musl note: tinygrad finds libc with `LIBC_PATH=/lib/ld-musl-x86_64.so.1` on Alpine without gcompat.
 
