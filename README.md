@@ -1,6 +1,8 @@
-# µ's ¬ Q'B'N'R
+# M.U.T.I.N.Y.
 
-<sub>codename: tinydocker · say it "mus not Q-B-N-R". It's a small node stack, not Kubernetes.</sub>
+**Mothballed Units Turned Into Networked Yield** · *µ's ¬ Q'B'N'R* (µ's Not Kubernetes)
+
+<sub>repo: mu-tiny · internal codename: tinydocker</sub>
 
 **GPU compute on Alpine, no libcuda.** A small musl container (runs on Docker; GPU compute via tinygrad, MIT) that runs GPU compute and YOLO26 on NVIDIA Ampere / Ada /
 Blackwell cards through tinygrad's own NVIDIA driver path, with only the NVIDIA open kernel module on the host.

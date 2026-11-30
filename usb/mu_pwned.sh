@@ -76,14 +76,14 @@ big() {	# 5-row block font, each pixel two cells wide
 }
 {
 	printf '\033[2J\033[H%b' "$B"
-	printf '\n    **** µ'"'"'S ¬ Q'"'"'B'"'"'N'"'"'R  V0.1 ****    NET E8 · µ LAB    \n'
+	printf '\n    **** M.U.T.I.N.Y. V0.1 ****  µ'"'"'S ¬ Q'"'"'B'"'"'N'"'"'R  ·  NET E8    \n'
 	printf '    %s\n    %s\n\n' "$(sed -n 's/^make=//p' /etc/mu-node) $(sed -n 's/^model=//p' /etc/mu-node)" "$(hostname)"
 	printf '%s' "$lines" | sed 's/^/    /'
 	printf '%b\n' "$R"
 	if [ -z "$fail" ]; then
 		big PWNED; echo
 		[ -n "$bonus" ] && printf '%b    BONUS PWNED:%s %b\n' "$B" "$bonus" "$R"
-		printf '%b\n    ALL YOUR HARDWARE ARE BELONG TO US.\n\n    READY.%b\n' "$B" "$R"
+		printf '%b\n    ALL YOUR HARDWARE ARE BELONG TO US.  MOTHBALLED UNIT, NOW NETWORKED YIELD.\n\n    READY.%b\n' "$B" "$R"
 	else
 		big NOT; echo
 		printf '%b    MISSING:%s   (see lines marked --)\n\n    READY.%b\n' "$B" "$fail" "$R"
@@ -99,7 +99,7 @@ mkdir -p "$HERE/reports" 2>/dev/null && {
 # --- Off-key chiptune on full access (PC speaker; one play per run, nothing scheduled)
 if [ -z "$fail" ] && command -v beep >/dev/null; then
 	modprobe pcspkr 2>/dev/null
-	set -- 523 659 784 1046 0 784 1046 1175 1568
+	set -- 523 659 784 1046 0 784 1046 1175 1568	# nodent:allow (note frequencies, not a phone number)
 	args=""; for f in "$@"; do
 		[ "$f" = 0 ] && { args="$args -n -f 1 -l 90"; continue; }
 		off=$(( ($(od -An -N1 -tu1 /dev/urandom) % 61) - 30 ))	# up to ±30 Hz off key
