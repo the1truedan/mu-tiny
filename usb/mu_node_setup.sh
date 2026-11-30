@@ -1,0 +1,98 @@
+#!/bin/sh
+# mu_node_setup.sh: turn a booted Alpine USB into a mu node that boots wholly from the USB (Dan 11/29).
+# Run once as root on the booted Alpine:  sh /media/usb/mu/mu_node_setup.sh [user]
+# Every boot after that: hardware name (mu-name), DHCP on every wired NIC, sshd (keys only), doas, Docker,
+# chrony, and the tinydocker image loaded from the USB. Swarm join is left for later (ports below).
+#
+# Put these next to this script on the USB, in <usb>/mu/:
+#   authorized_keys   your ssh public key(s)            (needed: password ssh stays off)
+#   mu-name           the naming init script            (this folder)
+#   mu_smoke.sh       the smoketest                      (this folder)
+#   mu_pwned.sh       PWNED screen + report per machine  (this folder, with mu_cl_probe.py)
+#   tinydocker.tar    optional: `docker save tinydocker -o tinydocker.tar` from a build box
+#
+# Diskless Alpine (booted from the ISO written to USB) keeps changes only through lbu, so this ends with `lbu commit`.
+# It never partitions or formats a disk. Docker's data lives in RAM unless a partition labelled MUDATA exists.
+set -eu
+U=${1:-mu}
+[ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
+HERE=$(cd "$(dirname "$0")" && pwd)
+MEDIA=$(awk '$2 ~ /^\/media\// {print $2; exit}' /proc/mounts)
+[ -n "$MEDIA" ] || { echo "no /media/* mount: is this the USB boot?"; exit 1; }
+DISKLESS=0; [ "$(awk '$2=="/"{print $3; exit}' /proc/mounts)" = tmpfs ] && DISKLESS=1	# diskless = root in RAM
+echo "usb at $MEDIA; diskless=$DISKLESS; user=$U"
+
+# 1. Repos (Docker is in community) and an apk cache on the USB, so packages come back offline at boot
+V=$(cut -d. -f1,2 /etc/alpine-release)
+cat > /etc/apk/repositories <<EOF
+$MEDIA/apks
+https://dl-cdn.alpinelinux.org/alpine/v$V/main
+https://dl-cdn.alpinelinux.org/alpine/v$V/community
+EOF
+[ "$DISKLESS" = 1 ] && { mkdir -p "$MEDIA/cache"; setup-apkcache "$MEDIA/cache"; }
+apk update
+apk add openssh doas docker chrony e2fsprogs dnsmasq
+# PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
+# rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
+apk add pciutils beep python3 py3-numpy vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau \
+	linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia
+[ "${MU_LITE:-0}" = 1 ] || apk add opencl mesa-rusticl
+
+# 2. Naming + DHCP every boot (also writes /etc/network/interfaces)
+install -m 0755 "$HERE/mu-name" /etc/init.d/mu-name
+rc-update add mu-name boot
+rc-update add networking boot
+rc-service mu-name start
+
+# 3. User, doas, ssh keys only
+id "$U" >/dev/null 2>&1 || adduser -D -s /bin/ash "$U"
+addgroup "$U" wheel; addgroup "$U" docker
+mkdir -p /etc/doas.d; echo "permit persist :wheel" > /etc/doas.d/mu.conf; chmod 0600 /etc/doas.d/mu.conf
+if [ -f "$HERE/authorized_keys" ]; then
+	install -d -m 0700 -o "$U" -g "$U" /home/"$U"/.ssh
+	install -m 0600 -o "$U" -g "$U" "$HERE/authorized_keys" /home/"$U"/.ssh/authorized_keys
+	sed -i -E 's/^#?PasswordAuthentication .*/PasswordAuthentication no/; s/^#?PermitRootLogin .*/PermitRootLogin no/' /etc/ssh/sshd_config
+	grep -q '^PasswordAuthentication no' /etc/ssh/sshd_config || echo "PasswordAuthentication no" >> /etc/ssh/sshd_config
+	grep -q '^PermitRootLogin no' /etc/ssh/sshd_config || echo "PermitRootLogin no" >> /etc/ssh/sshd_config
+else
+	echo "WARNING: no $HERE/authorized_keys: sshd left on its defaults; add a key and rerun"
+fi
+[ -t 0 ] && { echo "set a password for $U (doas asks for it):"; passwd "$U"; }
+rc-update add sshd default; rc-service sshd restart
+
+# 4. Docker: data on a MUDATA partition if there is one, else RAM
+DATA=$(blkid -L MUDATA 2>/dev/null || true)
+if [ -n "$DATA" ]; then
+	grep -q ' /var/lib/docker ' /etc/fstab || echo "LABEL=MUDATA /var/lib/docker ext4 defaults,noatime 0 2" >> /etc/fstab
+	mkdir -p /var/lib/docker; mount /var/lib/docker 2>/dev/null || true
+	echo "docker data on $DATA"
+else
+	echo "NOTE: no MUDATA partition: docker images live in RAM and reload from the USB each boot"
+fi
+rc-update add docker default; rc-update add chronyd default
+rc-service chronyd start; rc-service docker start
+
+# 5. tinydocker image back into Docker at each boot (diskless RAM forgets it)
+mkdir -p /etc/local.d
+cat > /etc/local.d/mu-tinydocker.start <<EOF
+#!/bin/sh
+T=$HERE/tinydocker.tar
+[ -f "\$T" ] || exit 0
+for i in 1 2 3 4 5 6 7 8 9 10; do docker info >/dev/null 2>&1 && break; sleep 3; done
+docker image inspect tinydocker >/dev/null 2>&1 || docker load -i "\$T" >/dev/null
+EOF
+chmod 0755 /etc/local.d/mu-tinydocker.start
+printf '#!/bin/sh\nsh %s/mu_pwned.sh --boot >/dev/null 2>&1 &\n' "$HERE" > /etc/local.d/mu-pwned.start
+chmod 0755 /etc/local.d/mu-pwned.start
+rc-update add local default
+/etc/local.d/mu-tinydocker.start || true
+
+# 6. Save it to the USB
+if [ "$DISKLESS" = 1 ]; then
+	lbu include /etc/init.d/mu-name /etc/local.d /etc/doas.d /home/"$U"
+	lbu commit -d
+	echo "saved with lbu to $(ls "$MEDIA"/*.apkovl.tar.gz 2>/dev/null | head -1)"
+fi
+echo "MU_SETUP_DONE $(hostname) $(ip -4 -o addr show scope global | awk '{print $2, $4}' | tr '\n' ' ')"
+echo "swarm later: open nothing extra (Alpine has no firewall by default); swarm uses 2377/tcp, 7946/tcp+udp, 4789/udp"
+echo "next: sh $HERE/mu_smoke.sh ; sh $HERE/mu_pwned.sh  (PWNED also runs on tty1 at every boot)"

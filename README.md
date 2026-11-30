@@ -36,9 +36,16 @@ docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvid
 ```
 Pascal and older cards (e.g. P2000, P40) are not supported by this path; use NVIDIA's driver in a glibc image.
 
+## USB node kit (`usb/`): µ's ¬ Q'B'N'R
+Turns a diskless Alpine USB into a node that boots from the stick on any old PC: named `RAM-VENDOR-CPU-GPU-DISK-mac6`,
+DHCP on every wired NIC, ssh (keys only), doas, Docker, and a PWNED test screen per machine. Copy `usb/` to `<usb>/mu/`, add
+your `authorized_keys`, then as root: `sh /media/<usb>/mu/mu_node_setup.sh`. After that: `mu_smoke.sh` (smoketest) and
+`mu_pwned.sh` (also runs on tty1 at boot; report in `<usb>/mu/reports/`). The OpenCL compute bonus covers Intel Gen8+,
+AMD GCN+ and NVIDIA on nouveau (Mesa rusticl); `MU_LITE=1` skips it on small-RAM boxes.
+
 ---
 <img src="docs/mu-cube.svg" width="28" align="left" alt="μ cube">
 
-**μ lab** · built by [the1truedan](https://github.com/the1truedan) · *prepare for the care when we cannot be there*
+**μ lab** · built by [the1truedan](https://github.com/the1truedan) with [Claude](https://claude.com/claude-code) (Anthropic) · *prepare for the care when we cannot be there*
 
 © 2026 M.A.N.A.G.E.R. LLC
