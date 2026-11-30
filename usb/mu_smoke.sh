@@ -12,14 +12,14 @@ ck "clock synced (chrony)"        'chronyc tracking | grep -q "Leap status *: No
 ck "sshd running, keys only"      'rc-service sshd status && grep -q "^PasswordAuthentication no" /etc/ssh/sshd_config'
 ck "doas for wheel"               'test -s /etc/doas.d/mu.conf'
 ck "docker daemon"                'docker info'
-ck "docker runs a container"      'docker run --rm alpine true || docker run --rm tinydocker true'
-ck "tinydocker image present"     'docker image inspect tinydocker'
+ck "docker runs a container"      'docker run --rm alpine true || docker run --rm mu-tiny true'
+ck "mu-tiny image present"     'docker image inspect mu-tiny'
 
 # tinygrad: GPU path needs Ampere+ with the NVIDIA open module; old boxes run the CPU path
 if [ -e /dev/nvidia0 ]; then
-	ck "tinygrad NV matmul" 'docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm tinydocker python /opt/tg/tg_test.py | grep -q "ok=True"'
+	ck "tinygrad NV matmul" 'docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm mu-tiny python /opt/tg/tg_test.py | grep -q "ok=True"'
 else
-	ck "tinygrad CPU matmul" 'docker run --rm -e DEV=CPU:LLVM tinydocker python /opt/tg/tg_test.py | grep -q "ok=True" || docker run --rm -e DEV=CPU -e CPU_LLVM=1 tinydocker python /opt/tg/tg_test.py | grep -q "ok=True"'
+	ck "tinygrad CPU matmul" 'docker run --rm -e DEV=CPU:LLVM mu-tiny python /opt/tg/tg_test.py | grep -q "ok=True" || docker run --rm -e DEV=CPU -e CPU_LLVM=1 mu-tiny python /opt/tg/tg_test.py | grep -q "ok=True"'
 fi
 ck "swarm-ready (not yet in one)" 'docker info --format "{{.Swarm.LocalNodeState}}" | grep -Eq "inactive|active"'
 

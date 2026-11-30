@@ -2,14 +2,14 @@
 # mu_node_setup.sh: turn a booted Alpine USB into a mu node that boots wholly from the USB (Dan 11/29).
 # Run once as root on the booted Alpine:  sh /media/usb/mu/mu_node_setup.sh [user]
 # Every boot after that: hardware name (mu-name), DHCP on every wired NIC, sshd (keys only), doas, Docker,
-# chrony, and the tinydocker image loaded from the USB. Swarm join is left for later (ports below).
+# chrony, and the mu-tiny image loaded from the USB. Swarm join is left for later (ports below).
 #
 # Put these next to this script on the USB, in <usb>/mu/:
 #   authorized_keys   your ssh public key(s)            (needed: password ssh stays off)
 #   mu-name           the naming init script            (this folder)
 #   mu_smoke.sh       the smoketest                      (this folder)
 #   mu_pwned.sh       PWNED screen + report per machine  (this folder, with mu_cl_probe.py)
-#   tinydocker.tar    optional: `docker save tinydocker -o tinydocker.tar` from a build box
+#   mu-tiny.tar    optional: `docker save mu-tiny -o mu-tiny.tar` from a build box
 #
 # Diskless Alpine (booted from the ISO written to USB) keeps changes only through lbu, so this ends with `lbu commit`.
 # It never partitions or formats a disk. A stick written raw from the ISO is read-only (iso9660): add a writable ext4
@@ -87,20 +87,20 @@ fi
 rc-update add docker default; rc-update add chronyd default
 rc-service chronyd start; rc-service docker start
 
-# 5. tinydocker image back into Docker at each boot (diskless RAM forgets it)
+# 5. mu-tiny image back into Docker at each boot (diskless RAM forgets it)
 mkdir -p /etc/local.d
-cat > /etc/local.d/mu-tinydocker.start <<EOF
+cat > /etc/local.d/mu-mu-tiny.start <<EOF
 #!/bin/sh
-T=$HERE/tinydocker.tar
+T=$HERE/mu-tiny.tar
 [ -f "\$T" ] || exit 0
 for i in 1 2 3 4 5 6 7 8 9 10; do docker info >/dev/null 2>&1 && break; sleep 3; done
-docker image inspect tinydocker >/dev/null 2>&1 || docker load -i "\$T" >/dev/null
+docker image inspect mu-tiny >/dev/null 2>&1 || docker load -i "\$T" >/dev/null
 EOF
-chmod 0755 /etc/local.d/mu-tinydocker.start
+chmod 0755 /etc/local.d/mu-mu-tiny.start
 printf '#!/bin/sh\nsh %s/mu_pwned.sh --boot >/dev/null 2>&1 &\n' "$HERE" > /etc/local.d/mu-pwned.start
 chmod 0755 /etc/local.d/mu-pwned.start
 rc-update add local default
-/etc/local.d/mu-tinydocker.start || true
+/etc/local.d/mu-mu-tiny.start || true
 
 # 6. Save it to the USB
 if [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ]; then

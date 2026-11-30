@@ -22,7 +22,7 @@
 
 <text x="70" y="200" class="big hi">M.U.T.I.N.Y.</text>
 <text x="70" y="230" class="t">MOTHBALLED UNITS TURNED INTO NETWORKED YIELD</text>
-<text x="70" y="252" class="s dim">repo: mu-tiny · codename: tinydocker · NET E⁸ · µ lab · MIT</text>
+<text x="70" y="252" class="s dim">repo: mu-tiny · NET E⁸ · µ lab · MIT</text>
 
 <!-- capabilities -->
 <text x="70" y="304" class="h hi">LOAD "CAPABILITIES",8,1</text>

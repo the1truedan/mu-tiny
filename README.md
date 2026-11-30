@@ -2,12 +2,12 @@
 
 **Mothballed Units Turned Into Networked Yield** · *µ's ¬ Q'B'N'R* (µ's Not Kubernetes)
 
-<sub>repo: mu-tiny · internal codename: tinydocker</sub>
+<sub>repo: mu-tiny</sub>
 
 **GPU compute on Alpine, no libcuda.** A small musl container (runs on Docker; GPU compute via tinygrad, MIT) that runs GPU compute and YOLO26 on NVIDIA Ampere / Ada /
 Blackwell cards through tinygrad's own NVIDIA driver path, with only the NVIDIA open kernel module on the host.
 
-![tinydocker on an old CRT](docs/tinydocker.svg)
+![M.U.T.I.N.Y. on an old CRT](docs/mu-tiny-crt.svg)
 
 ## Problem
 NVIDIA's CUDA userspace (libcuda, nvrtc, nvJitLink) is built for glibc only, so an Alpine (musl) image can't use the GPU
@@ -36,8 +36,8 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 
 ## Use
 ```
-docker build -t tinydocker .   # tinydocker = internal image tag
-docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm tinydocker python /opt/tg/tg_test.py
+docker build -t mu-tiny .
+docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm mu-tiny python /opt/tg/tg_test.py
 ```
 Pascal and older cards (e.g. P2000, P40) are not supported by this path; use NVIDIA's driver in a glibc image.
 

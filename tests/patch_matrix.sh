@@ -1,11 +1,11 @@
 #!/bin/sh
 # patch_matrix.sh: is the NAK lmem fix robust? Runs inside a container on the GPU box (Dan 11/29).
-#   alpine: python:3.12-alpine (musl, gcompat + shim, like tinydocker)   debian: python:3.12-slim-trixie (glibc, + torch CPU)
+#   alpine: python:3.12-alpine (musl, gcompat + shim, like mu-tiny)   debian: python:3.12-slim-trixie (glibc, + torch CPU)
 # Variants on tinygrad master @ TG_COMMIT:  none = upstream as is   A = lmem_size 2 MB floor (the PR)
 #                                           B = skip local-memory setup when lmem_size is 0 (the smaller alternative)
 # Per variant: tests/tg_test.py (matmul vs numpy), test/test_tiny.py; debian adds test/runtime/test_ops.py (torch reference)
 # and test/device/nv/. Host: docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm \
-#   -v ~/tinydocker:/t:ro -v tg_work:/work IMAGE sh /t/tests/patch_matrix.sh alpine|debian
+#   -v ~/mu-tiny:/t:ro -v tg_work:/work IMAGE sh /t/tests/patch_matrix.sh alpine|debian
 set -u
 MODE=${1:-alpine}; C=${TG_COMMIT:-c7e0307261}; mkdir -p /work; cd /work
 say() { echo "### $(date +%T) $*"; }
