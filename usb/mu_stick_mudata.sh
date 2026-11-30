@@ -10,7 +10,7 @@ DISK=${1:-}; [ "${2:-}" = --yes ] || { echo "usage: $0 /dev/sdX --yes   (the boo
 n=${DISK#/dev/}; [ -b "$DISK" ] && [ -d /sys/block/"$n" ] || { echo "not a whole disk: $DISK"; exit 1; }
 [ "$(cat /sys/block/"$n"/removable)" = 1 ] || { echo "refusing: $DISK is not removable"; exit 1; }
 grep -q "^/dev/$n[0-9p]* /media/" /proc/mounts || grep -q "^/dev/$n /media/" /proc/mounts || { echo "refusing: Alpine did not boot from $DISK"; exit 1; }
-blkid -L MUDATA >/dev/null 2>&1 && { echo "MUDATA already exists: $(blkid -L MUDATA)"; exit 0; }
+m=$(blkid -L MUDATA 2>/dev/null || true); [ -n "$m" ] && { echo "MUDATA already exists: $m"; exit 0; }	# busybox blkid -L exits 0 even with no match
 apk add -q sfdisk partx e2fsprogs 2>/dev/null || apk add -q util-linux e2fsprogs
 end=$(sfdisk -d "$DISK" | awk -F'[=,]' '/start=/{s=$2+0; z=$4+0; if (s+z>e) e=s+z} END{print e+0}')
 tot=$(cat /sys/block/"$n"/size)

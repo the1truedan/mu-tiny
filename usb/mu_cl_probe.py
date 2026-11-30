@@ -26,9 +26,17 @@ cl.clEnqueueNDRangeKernel.argtypes = [P, P, C.c_uint, P, C.POINTER(C.c_size_t), 
 cl.clEnqueueReadBuffer.argtypes = [P, P, C.c_uint, C.c_size_t, C.c_size_t, P, C.c_uint, P, P]
 cl.clGetDeviceInfo.argtypes = [P, C.c_uint, C.c_size_t, P, P]
 
-SRC = b"""__kernel void mm(__global const float*a, __global const float*b, __global float*c, int n){
-  int i = get_global_id(0), j = get_global_id(1); float s = 0.0f;
-  for (int k = 0; k < n; k++) s += a[i*n+k] * b[k*n+j];
+# 16x16 local-memory tiles, column index on dim 0 so neighbouring work-items read neighbouring floats (coalesced).
+# 11/30 Asus GT 745M at 0f: the old naive kernel (row index on dim 0) did 1.0 GFLOPS, this one 28.6, same clock.
+SRC = b"""#define T 16
+__kernel void mm(__global const float*a, __global const float*b, __global float*c, int n){
+  __local float As[T][T], Bs[T][T];
+  int tx = get_local_id(0), ty = get_local_id(1), j = get_global_id(0), i = get_global_id(1); float s = 0.0f;
+  for (int t = 0; t < n; t += T) {
+    As[ty][tx] = a[i*n + t + tx]; Bs[ty][tx] = b[(t+ty)*n + j];
+    barrier(CLK_LOCAL_MEM_FENCE);
+    for (int k = 0; k < T; k++) s += As[ty][k] * Bs[k][tx];
+    barrier(CLK_LOCAL_MEM_FENCE); }
   c[i*n+j] = s; }"""
 
 def info(dev, key, kind="str"):
@@ -36,7 +44,7 @@ def info(dev, key, kind="str"):
     cl.clGetDeviceInfo(dev, key, 256, buf, None)
     return buf.value.decode(errors="replace").strip() if kind == "str" else C.cast(buf, C.POINTER(C.c_uint)).contents.value
 
-def run(dev, n=512):
+def run(dev, n=1024):
     err = C.c_int(0); d = P(dev)
     ctx = cl.clCreateContext(None, 1, C.byref(d), None, None, C.byref(err))
     q = cl.clCreateCommandQueue(P(ctx), d, C.c_uint64(0), C.byref(err))
@@ -54,9 +62,9 @@ def run(dev, n=512):
     for i, m in enumerate(bufs):
         mp = P(m); cl.clSetKernelArg(P(k), i, C.sizeof(P), C.byref(mp))
     ni = C.c_int(n); cl.clSetKernelArg(P(k), 3, C.sizeof(ni), C.byref(ni))
-    gs = (C.c_size_t * 2)(n, n)
+    gs = (C.c_size_t * 2)(n, n); ls = (C.c_size_t * 2)(16, 16)
     def go():
-        if cl.clEnqueueNDRangeKernel(P(q), P(k), 2, None, gs, None, 0, None, None) != 0:
+        if cl.clEnqueueNDRangeKernel(P(q), P(k), 2, None, gs, ls, 0, None, None) != 0:
             raise RuntimeError("enqueue failed")
         cl.clFinish(P(q))
     go()

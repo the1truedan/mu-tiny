@@ -44,6 +44,15 @@ for d in /sys/bus/pci/devices/*; do
 done
 [ "$ng" = 0 ] && add "GPU  ..   none found"
 
+# --- nouveau reclock: Kepler/Maxwell1 boot at the slowest level; step each card to its top level before the matmul.
+# Measured 11/30 on the Asus GT 745M (Kepler NVE7): 07 0.5 -> 0a 0.9 -> 0f 1.0 GFLOPS, stable, result still matched numpy.
+# Cards that list one level or none (Pascal and newer on nouveau) are left alone. Worst case is a GPU hang until reboot.
+grep -q ' /sys/kernel/debug ' /proc/mounts || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+for p in /sys/kernel/debug/dri/*/pstate; do
+	[ -f "$p" ] && [ "$(grep -cE '^[0-9a-f]{2}:' "$p")" -gt 1 ] || continue
+	echo "$(grep -oE '^[0-9a-f]{2}:' "$p" | tail -1 | tr -d :)" > "$p" 2>/dev/null
+done
+
 # --- Bonus: real compute per vendor (OpenCL on the card), else Vulkan answer
 if [ "$ng" -gt 0 ] && command -v python3 >/dev/null; then
 	out=$(timeout 120 python3 "$HERE/mu_cl_probe.py" 2>/dev/null)
@@ -59,20 +68,39 @@ if [ "$ng" -gt 0 ] && command -v python3 >/dev/null; then
 			echo "$vk" | grep -qi "^$id" && { bonus="$bonus +$v(VK)"; add "CMPT ..   $v Vulkan only: $(echo "$vk" | grep -i "^$id" | head -1 | cut -d' ' -f2-)"; }
 		done
 	fi
+	# clocks the card ran the matmul at (nouveau pstate "AC" line) + VRAM size from the kernel log
+	for p in /sys/kernel/debug/dri/*/pstate; do
+		[ -f "$p" ] && [ "$(grep -cE '^[0-9a-f]{2}:' "$p")" -gt 1 ] || continue
+		lv=$(sed -nE 's/^([0-9a-f]{2}):.*\*.*/\1/p' "$p"); ac=$(sed -nE 's/^AC: core ([0-9]+) MHz memory ([0-9]+) MHz.*/core \1 MHz, mem \2 MHz/p' "$p")
+		vr=$(dmesg 2>/dev/null | sed -nE 's/.*nouveau.*(fb|FB): ([0-9]+ MiB[^,]*).*/\2/p' | tail -1)
+		l="CLK  OK   NVIDIA level ${lv:-?}: ${ac:-idle}${vr:+, VRAM $vr}"	# one card shows under several dri/ dirs
+		case "$lines" in *"$l"*) ;; *) add "$l" ;; esac
+	done
 fi
 
 # --- Screen: C64 blue, block letters
 B="\033[44m\033[1;96m"; R="\033[0m"
-big() {	# 5-row block font, each pixel two cells wide
-	for row in 1 2 3 4 5; do printf '%b  ' "$B"; for ch in $(echo "$1" | sed 's/./& /g'); do
+# Big console font on the boot screen (Terminus bold: 32 px on 1600+ wide panels, 24 px below), then size the letters
+# to the console: 3 cells x 2 rows per pixel when it fits (1080p: 120x33), else 2 x 1.
+FW=2 FH=1
+if [ "$TTY" = /dev/tty1 ]; then
+	pw=$(cut -d, -f1 /sys/class/graphics/fb0/virtual_size 2>/dev/null)
+	[ "${pw:-0}" -ge 1600 ] && f=ter-v32b || f=ter-v24b
+	setfont -C /dev/tty1 "$f" 2>/dev/null
+	set -- $(stty size < /dev/tty1 2>/dev/null); rows=${1:-25}; cols=${2:-80}
+	[ "$cols" -ge 92 ] && { FW=3; [ "$rows" -ge 32 ] && FH=2; }
+fi
+PX=$(printf "%${FW}s" | sed 's/ /█/g'); SP=$(printf "%${FW}s")
+big() {	# 5-row block font, each pixel FW cells wide and FH rows tall
+	for row in 1 2 3 4 5; do for h in $(seq "$FH"); do printf '%b  ' "$B"; for ch in $(echo "$1" | sed 's/./& /g'); do
 		case "$ch$row" in
 			P1|D1) p="1111 " ;; P2|D2|D3|D4|W1|W2|N1|N5|W5) p="1   1" ;; P3) p="1111 " ;; P4|P5) p="1    " ;;
 			W3|N3) p="1 1 1" ;; W4) p="11 11" ;; N2) p="11  1" ;; N4) p="1  11" ;; D5) p="1111 " ;;
 			E1|E5) p="11111" ;; E2|E4) p="1    " ;; E3) p="1111 " ;; O1|O5) p=" 111 " ;; O2|O3|O4) p="1   1" ;;
 			T1) p="11111" ;; T*) p="  1  " ;; *) p="     " ;;
 		esac
-		printf '%s  ' "$(echo "$p" | sed 's/1/██/g; s/ /  /g')"
-	done; printf '%b\n' "$R"; done
+		printf '%s  ' "$(echo "$p" | sed "s/1/$PX/g; s/ /$SP/g")"
+	done; printf '%b\n' "$R"; done; done
 }
 {
 	printf '\033[2J\033[H%b' "$B"
@@ -83,7 +111,7 @@ big() {	# 5-row block font, each pixel two cells wide
 	if [ -z "$fail" ]; then
 		big PWNED; echo
 		[ -n "$bonus" ] && printf '%b    BONUS PWNED:%s %b\n' "$B" "$bonus" "$R"
-		printf '%b\n    ALL YOUR HARDWARE ARE BELONG TO US.  MOTHBALLED UNIT, NOW NETWORKED YIELD.\n\n    READY.%b\n' "$B" "$R"
+		printf '%b\n    ALL YOUR HARDWARE ARE BELONG TO US.  MOTHBALLED UNIT, NOW NETWORKED YIELD.\n\n    PRESS SHIFT+D FOR THE GPU DEMO.  ESC STOPS IT.\n\n    READY.%b\n' "$B" "$R"
 	else
 		big NOT; echo
 		printf '%b    MISSING:%s   (see lines marked --)\n\n    READY.%b\n' "$B" "$fail" "$R"
@@ -95,6 +123,13 @@ mkdir -p "$HERE/reports" 2>/dev/null && {
 	cat /etc/mu-node 2>/dev/null; date '+%F %T'; printf '%s' "$lines"
 	echo "RESULT $([ -z "$fail" ] && echo PWNED || echo "NOT PWNED:$fail")$bonus"
 } > "$HERE/reports/$(hostname).txt"
+# the boot screen itself as text (/dev/vcsu1 = tty1 in UTF-32, so the block letters survive), next to the report
+if [ "$TTY" = /dev/tty1 ] && [ -r /dev/vcsu1 ] && command -v python3 >/dev/null; then
+	python3 -c 'import sys; s=open("/dev/vcsu1","rb").read().decode("utf-32-le"); w=int(sys.argv[1])
+L=[s[i:i+w].rstrip() for i in range(0,len(s),w)]
+while L and not L[-1]: L.pop()
+print("\n".join(L))' "$(stty size < /dev/tty1 | cut -d' ' -f2)" > "$HERE/reports/$(hostname).screen.txt" 2>/dev/null
+fi
 
 # --- Off-key chiptune on full access (PC speaker; one play per run, nothing scheduled)
 if [ -z "$fail" ] && command -v beep >/dev/null; then

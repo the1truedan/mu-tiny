@@ -1,0 +1,62 @@
+#!/bin/sh
+# mu_cpu_ai_test.sh: can a mothballed laptop CPU run speech-to-text and a small decision LLM? (Dan 11/30)
+# Runs in Docker (glibc images) because the prebuilt wheels and binaries do not run on Alpine's musl.
+#   ASR: Parakeet-TDT-0.6B-v3 int8 (sherpa-onnx export of nvidia/parakeet-tdt-0.6b-v3) on the model's own test WAVs
+#        (public sample audio shipped in the tarball, nothing of ours). Prints RTF = compute s / audio s.
+#   LLM: Qwen3 0.6B and 1.7B Q4_K_M on llama.cpp's CPU server: prompt and generation tokens/s, plus three yes/no
+#        decision prompts with known answers (no thinking, temperature 0).
+# Models are kept on the stick (<usb>/models) so a re-run skips the download. Usage: doas sh mu_cpu_ai_test.sh
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); M=${MU_MODELS:-$HERE/../models}; mkdir -p "$M"; M=$(cd "$M" && pwd)
+T=$(nproc); echo "== $(hostname) $(date '+%F %T') threads=$T governor=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)"
+get() { [ -s "$M/$2" ] || { echo "download $2"; wget -q -O "$M/$2.part" "$1" && mv "$M/$2.part" "$M/$2"; }; }
+
+# --- ASR
+P=sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+if [ "${MU_SKIP_ASR:-0}" = 1 ]; then echo "ASR skipped (MU_SKIP_ASR=1)"
+elif [ ! -d "$M/$P" ]; then
+	get "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$P.tar.bz2" "$P.tar.bz2" &&
+	tar -xjf "$M/$P.tar.bz2" -C "$M" && rm -f "$M/$P.tar.bz2"
+fi
+cat > "$M/asr.py" <<'EOF'
+import sys, time, wave, glob, os, numpy as np, sherpa_onnx
+d = sys.argv[1]; t = int(sys.argv[2])
+t0 = time.time()
+r = sherpa_onnx.OfflineRecognizer.from_transducer(encoder=f"{d}/encoder.int8.onnx", decoder=f"{d}/decoder.int8.onnx",
+    joiner=f"{d}/joiner.int8.onnx", tokens=f"{d}/tokens.txt", model_type="nemo_transducer", num_threads=t)
+print(f"ASR load {time.time()-t0:.1f} s")
+ta = tc = 0.0
+for f in sorted(glob.glob(f"{d}/test_wavs/*.wav")):
+    w = wave.open(f); sr = w.getframerate(); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+    s = r.create_stream(); s.accept_waveform(sr, x); t1 = time.time(); r.decode_stream(s); dt = time.time() - t1
+    dur = len(x) / sr; ta += dur; tc += dt
+    print(f"ASR {os.path.basename(f)} {dur:.1f}s audio in {dt:.2f}s (RTF {dt/dur:.3f}): {s.result.text[:90]}")
+print(f"ASR TOTAL {ta:.1f}s audio in {tc:.2f}s, RTF {tc/ta:.3f} ({ta/tc:.1f}x real time), {t} threads")
+EOF
+[ "${MU_SKIP_ASR:-0}" = 1 ] || docker run --rm -v "$M:/m" python:3.12-slim sh -c "pip install -q --root-user-action=ignore sherpa-onnx numpy 2>&1 | tail -1; python /m/asr.py /m/$P $T" 2>&1 | grep -E "^ASR|rror"
+
+# --- LLM
+get https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf qwen3-0.6b-q4_k_m.gguf
+get https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf qwen3-1.7b-q4_k_m.gguf
+for g in qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf; do
+	[ -s "$M/$g" ] || { echo "LLM $g missing"; continue; }
+	docker rm -f mu-llm >/dev/null 2>&1
+	docker run -d --name mu-llm -p 127.0.0.1:8099:8080 -v "$M:/m" ghcr.io/ggml-org/llama.cpp:server \
+		-m "/m/$g" -t "$T" -c 2048 --host 0.0.0.0 --port 8080 >/dev/null || { echo "LLM server failed"; continue; }
+	for i in $(seq 60); do wget -q -O- 127.0.0.1:8099/health 2>/dev/null | grep -q ok && break; sleep 2; done
+	ok=0
+	for q in "Is 17 a prime number?|yes" "Is a mile shorter than a kilometer?|no" "If the stove is on and nobody is home, should someone be called?|yes"; do
+		want=${q#*|}; ask=${q%|*}
+		body=$(printf '{"messages":[{"role":"user","content":"%s Answer with one word, yes or no. /no_think"}],"temperature":0,"max_tokens":24}' "$ask")
+		out=$(wget -q -O- --header 'Content-Type: application/json' --post-data "$body" 127.0.0.1:8099/v1/chat/completions)
+		a=$(echo "$out" | sed -nE 's/.*"content":"([^"]*)".*/\1/p' | sed 's/<think>.*<\/think>//; s/\\n//g' | tr 'A-Z' 'a-z' | grep -oE 'yes|no' | head -1)
+		[ "$a" = "$want" ] && ok=$((ok+1))
+		echo "LLM $g Q: $ask -> ${a:-?} (want $want)"
+	done
+	body='{"prompt":"Write a short note to a caregiver about checking the front door lock each night.","n_predict":128,"temperature":0}'
+	out=$(wget -q -O- --header 'Content-Type: application/json' --post-data "$body" 127.0.0.1:8099/completion)
+	pp=$(echo "$out" | sed -nE 's/.*"prompt_per_second":([0-9.]+).*/\1/p'); tg=$(echo "$out" | sed -nE 's/.*"predicted_per_second":([0-9.]+).*/\1/p')
+	echo "LLM TOTAL $g decisions $ok/3, prompt ${pp%.*} tok/s, generate $(printf '%.1f' "${tg:-0}") tok/s, $T threads"
+	docker rm -f mu-llm >/dev/null 2>&1
+done
+echo "== done $(date '+%F %T')"

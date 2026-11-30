@@ -49,8 +49,11 @@ apk update
 apk add openssh doas docker chrony e2fsprogs dnsmasq
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
 # rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
-apk add pciutils beep python3 py3-numpy vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau \
-	linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia
+apk add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 py3-numpy vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
+# GPU firmware: diskless /lib/firmware is the read-only modloop (the extended ISO already ships it); add packages only if writable
+if touch /lib/firmware/.mu_w 2>/dev/null; then rm -f /lib/firmware/.mu_w
+	apk add linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia
+else echo "firmware: /lib/firmware is read-only (modloop); using the firmware it ships"; fi
 [ "${MU_LITE:-0}" = 1 ] || apk add opencl mesa-rusticl
 
 # 2. Naming + DHCP every boot (also writes /etc/network/interfaces)
@@ -62,7 +65,7 @@ rc-service mu-name start
 # 3. User, doas, ssh keys only
 id "$U" >/dev/null 2>&1 || adduser -D -s /bin/ash "$U"
 addgroup "$U" wheel; addgroup "$U" docker
-mkdir -p /etc/doas.d; echo "permit persist :wheel" > /etc/doas.d/mu.conf; chmod 0600 /etc/doas.d/mu.conf
+mkdir -p /etc/doas.d; echo "permit persist :wheel" > /etc/doas.d/00-mu.conf; chmod 0600 /etc/doas.d/00-mu.conf	# 00-: doas uses the LAST match, so a later nopass rule still wins
 if [ -f "$HERE/authorized_keys" ]; then
 	install -d -m 0700 -o "$U" -g "$U" /home/"$U"/.ssh
 	install -m 0600 -o "$U" -g "$U" "$HERE/authorized_keys" /home/"$U"/.ssh/authorized_keys
@@ -97,7 +100,9 @@ for i in 1 2 3 4 5 6 7 8 9 10; do docker info >/dev/null 2>&1 && break; sleep 3;
 docker image inspect mu-tiny >/dev/null 2>&1 || docker load -i "\$T" >/dev/null
 EOF
 chmod 0755 /etc/local.d/mu-mu-tiny.start
-printf '#!/bin/sh\nsh %s/mu_pwned.sh --boot >/dev/null 2>&1 &\n' "$HERE" > /etc/local.d/mu-pwned.start
+# force-wake/power max (mu_max.sh) while the stick holds mu/nosleep; created here, delete it to let the node idle
+[ "${MU_SLEEP_OK:-0}" = 1 ] || touch "$HERE/nosleep" 2>/dev/null
+printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
 chmod 0755 /etc/local.d/mu-pwned.start
 rc-update add local default
 /etc/local.d/mu-mu-tiny.start || true

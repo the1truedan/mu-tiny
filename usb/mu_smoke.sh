@@ -10,7 +10,7 @@ ck "DHCP address"                 'ip -4 -o addr show scope global | grep -q ine
 ck "default route + DNS"          'ip route | grep -q default && nslookup dl-cdn.alpinelinux.org'
 ck "clock synced (chrony)"        'chronyc tracking | grep -q "Leap status *: Normal"'
 ck "sshd running, keys only"      'rc-service sshd status && grep -q "^PasswordAuthentication no" /etc/ssh/sshd_config'
-ck "doas for wheel"               'test -s /etc/doas.d/mu.conf'
+ck "doas for wheel"               'test -s /etc/doas.d/00-mu.conf'
 ck "docker daemon"                'docker info'
 ck "docker runs a container"      'docker run --rm alpine true || docker run --rm mu-tiny true'
 ck "mu-tiny image present"     'docker image inspect mu-tiny'

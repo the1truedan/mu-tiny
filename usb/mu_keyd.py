@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# mu_keyd.py: boot-time key listener (Dan 11/30 "render the c64 demo using gpu via mu-tiny if user hits the D key (S.H.I.F.T. D)").
+# Reads every keyboard straight from /dev/input (no tty needed, the login prompt keeps working):
+#   SHIFT+D  start the GPU demo (mu_demo_gl.py); pressed again while it runs, stop it
+#   ESC      stop the demo
+# If the GPU demo fails to start (no GLES driver), the CPU framebuffer intro (mu_intro.py) plays instead.
+import os, select, struct, subprocess, sys, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+EV = struct.Struct("llHHi"); KEY_D, KEY_ESC, SHIFTS = 32, 1, (42, 54)
+
+def keyboards():
+    devs = []
+    for ln in open("/proc/bus/input/devices"):
+        if ln.startswith("H: Handlers="):
+            h = ln.split("=", 1)[1].split()
+            if "kbd" in h: devs += [f"/dev/input/{x}" for x in h if x.startswith("event")]
+    return devs
+
+fds = {}
+for d in keyboards():
+    try: fds[os.open(d, os.O_RDONLY | os.O_NONBLOCK)] = d
+    except OSError: pass
+if not fds: sys.exit("mu_keyd: no keyboard")
+shift = set(); demo = None
+def stop():
+    global demo
+    if demo and demo.poll() is None:
+        demo.terminate()
+        try: demo.wait(5)
+        except subprocess.TimeoutExpired: demo.kill()
+    demo = None
+def start():
+    global demo
+    log = open(f"{HERE}/reports/demo_last.log", "w") if os.path.isdir(f"{HERE}/reports") else subprocess.DEVNULL
+    demo = subprocess.Popen([sys.executable, f"{HERE}/mu_demo_gl.py"], stdout=log, stderr=subprocess.STDOUT)
+    time.sleep(1.5)
+    if demo.poll() not in (None, 0):                      # GPU path died at once: fall back to the CPU intro
+        demo = subprocess.Popen([sys.executable, f"{HERE}/mu_intro.py"], stdout=log, stderr=subprocess.STDOUT)
+while True:
+    r, _, _ = select.select(list(fds), [], [], 1.0)
+    if demo and demo.poll() is not None: demo = None
+    for fd in r:
+        try: data = os.read(fd, EV.size * 64)
+        except OSError: continue
+        for i in range(0, len(data) - EV.size + 1, EV.size):
+            _, _, typ, code, val = EV.unpack_from(data, i)
+            if typ != 1: continue
+            if code in SHIFTS: (shift.add if val else shift.discard)(code); continue
+            if val != 1: continue
+            if code == KEY_D and shift: stop() if demo else start()
+            elif code == KEY_ESC: stop()
