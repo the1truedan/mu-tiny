@@ -1,0 +1,14 @@
+{
+ "dek": 1,
+ "kind": "deck",
+ "name": "FIRST DECK",
+ "version": "0",
+ "license": "MIT",
+ "cite": "mu-tiny",
+ "members": [
+  {
+   "file": "ALPINE.DEKPLT_",
+   "sha256": "e8ae7856a67748be953e20979cc499390cfd990e9b6a75556bd3065e380041d1"
+  }
+ ]
+}

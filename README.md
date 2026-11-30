@@ -76,6 +76,7 @@ musl note: tinygrad finds libc with `LIBC_PATH=/lib/ld-musl-x86_64.so.1` on Alpi
 - **Tested in this image** on an RTX 4060 Ti, Alpine 3.24.4: matmul 2,247-2,260 GFLOPS (matches numpy, three runs), `test_tiny` 20 of 20,
   `custom_kernel` 84 passed (three runs), `dtype_alu` 52 passed, `tests/slm_probe.py` OK. `test_ops` (glibc only, not this image) with both
   fixes: 348 passed, 3 failed, the same 3 as on the CPU. On the 2013 Asus laptop: CPU matmul matches numpy.
+- **Preview: [`.DEK_` decks](usb/dek/README.md)** in the USB kit: `:DEK LIST` and `:DEK CHECK`. They read and check only; nothing is fetched or run.
 - **Not re-run for v0.1.1:** YOLO26, the Quadro P2000, the GT 745M, the full USB smoke test.
 - **Image** 606 MB unpacked, 150 MB gzipped. Grype: the same 41 matches as v0.1.0: 0 critical, no high with a fix listed.
 - **`mu-tiny-0.1.1-gpl-sources.tar.gz`** (136 MB): Alpine's build recipes at the exact commits, with source archives and patches checked

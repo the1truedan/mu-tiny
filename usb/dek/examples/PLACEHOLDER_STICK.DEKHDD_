@@ -1,0 +1,17 @@
+{
+ "dek": 1,
+ "kind": "drive",
+ "name": "WHOLE STICK TO A VM",
+ "version": "0",
+ "license": "MIT",
+ "cite": "mu-tiny",
+ "needs": {
+  "kvm": true
+ },
+ "device": {
+  "by_id": "usb-PLACEHOLDER_0000-0:0",
+  "mode": "ro",
+  "jail": "vm"
+ },
+ "run": "qemu"
+}

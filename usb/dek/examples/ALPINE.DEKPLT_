@@ -1,0 +1,22 @@
+{
+ "dek": 1,
+ "kind": "platter",
+ "name": "ALPINE VIRT 3.24.4",
+ "version": "3.24.4",
+ "license": "mixed, see Alpine packages",
+ "source_code": "https://gitlab.alpinelinux.org/alpine/aports",
+ "cite": "Alpine Linux, alpinelinux.org",
+ "pull": [
+  {
+   "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-virt-3.24.4-x86_64.iso",
+   "sha256": "157d353f8e54252cad2d9812a0d56bb7fa2231fc154a110e1d180d7480ef8b4f",
+   "bytes": 70254592
+  }
+ ],
+ "needs": {
+  "arch": "x86_64",
+  "ram_mb": 1024,
+  "kvm": true
+ },
+ "run": "qemu"
+}

@@ -1,0 +1,23 @@
+{
+ "dek": 1,
+ "kind": "floppy",
+ "name": "CUDA SAMPLE",
+ "version": "0",
+ "license": "NVIDIA container license, pull only",
+ "cite": "NVIDIA, nvcr.io",
+ "pull": [
+  {
+   "url": "oci://nvcr.io/PLACEHOLDER",
+   "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+   "bytes": 1
+  }
+ ],
+ "needs": {
+  "gpu_path": [
+   "cuda"
+  ],
+  "driver": "NVIDIA driver + libcuda"
+ },
+ "run": "oci",
+ "note": "PLACEHOLDER HASH: format example only, not a real image"
+}
