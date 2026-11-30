@@ -32,7 +32,7 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
 ## Solution
 - `python:3.12-alpine` + `gcompat libstdc++ llvm-libs`, the tinymesa wheel forced in, and a 16 KB shim
   (`glibcshim.c`: `fcntl64`, `__res_init`) that gcompat lacks.
-- A one-line tinygrad fix (`patch_nak.sh`): most NAK kernels need no local memory, so tinygrad asked for a 0-byte buffer
+- Two one-line tinygrad fixes (`patch_nak.sh`). The second is Cintu07's, see Known wrong results. The first: most NAK kernels need no local memory, so tinygrad asked for a 0-byte buffer
   ("alloc size must be positive, getting 0"). The patch sets a 2 MB minimum.
 - Only `--device /dev/nvidia0 /dev/nvidiactl /dev/nvidia-uvm`: no nvidia container runtime, no libcuda.
 - `DEV="NV:NAK;CPU:LLVM"`: GPU kernels through NAK, the few CPU-side kernels through the same libLLVM, so no clang in the image.
@@ -40,7 +40,7 @@ the usual way. That blocks a tiny, boot-from-USB or netboot compute image.
   640x384 about 39-40 ms per frame, boxes within 0.1 px of ultralytics. Image 606 MB, models mounted at run time.
 
 ## Known wrong results
-**Some kernels compute wrong answers on the NV + NAK path (found 2026-11-30, affects v0.1.0).** Five of tinygrad's
+**Fixed in v0.1.1. v0.1.0 computes wrong answers in some kernels on the NV + NAK path (found 2026-11-30).** Five of tinygrad's
 `test_custom_kernel.py` tests fail on the 4060 Ti, the same on musl and glibc and with either memory fix: `test_sum_int`
 (8 instead of 15), `test_gemm`, `test_gemm_backward`, `test_gemm_backward_custom`, `test_range_bound_after_outer_range`.
 The CPU passes them.
@@ -50,7 +50,8 @@ The CPU passes them.
 - **Checked here on NAK (RTX 4060 Ti, tinygrad c7e030726, glibc, with the memory fix):** without #18356 5 failed, 79 passed; with its
   one-line change 84 passed, 0 failed, three runs of three. `test_tiny` 20 of 20, `test_ops` 348 passed and the same 3 failed as on the
   CPU, matmul matches numpy at 2,258-2,292 GFLOPS. It is separate from the memory fix.
-- **Not fixed in v0.1.0.** The matmul and YOLO results here were each checked against numpy or ultralytics. Check your own kernels too.
+- **v0.1.1 carries that change** (`patch_nak.sh`). Checked in the released image on Alpine: `custom_kernel` 84 passed, 0 failed, three runs
+  of three; the same tests in the v0.1.0 image give 5 failed. The matmul and YOLO results here were each checked against numpy or ultralytics. Check your own kernels too.
 
 ## Tested
 | Card | Path | Result |
@@ -58,7 +59,7 @@ The CPU passes them.
 | RTX 4060 Ti (Ada) | NVIDIA open module 595, tinygrad NV + NAK | 2048² matmul 2,094-2,293 GFLOPS (matches numpy), YOLO26l 39-40 ms/frame |
 | RTX 4060 Ti, tinygrad's tests | glibc, with the fix | `test_ops`: **348 passed, 3 failed** (the same 3 fail on the CPU); `test_tiny` 20 of 20 |
 | RTX 4060 Ti, tinygrad's tests | Alpine/musl, with the fix | `test_tiny` 20 of 20, `test_dtype_alu` 52 passed; `test_ops` **not run** (it needs PyTorch, no Alpine package found) |
-| RTX 4060 Ti, tinygrad's tests | both, with the fix | `test_custom_kernel`: **79 passed, 5 failed** ([known wrong results](#known-wrong-results)) |
+| RTX 4060 Ti, tinygrad's tests | both, with the fix | `test_custom_kernel`: **79 passed, 5 failed** ([known wrong results](#known-wrong-results)); **84 passed, 0 failed** with v0.1.1's second fix |
 | RTX 4060 Ti | `tests/slm_probe.py`, both | kernels that need local memory (608 and 2,208 bytes) and kernels that need none all match numpy |
 | Quadro P2000 (Pascal GP106) | **no NVIDIA driver**: nouveau + Mesa rusticl 26.3.1 on alpine:edge, tinygrad `DEV=CL` | 2048² matmul **99.5 GFLOPS**, matches numpy (boot clocks: nouveau can't reclock Pascal) |
 | Quadro P2000 | same, `usb/mu_cl_probe.py` | `+NVIDIA` compute bonus OK (512² naive kernel, 4.2 GFLOPS; older kernel; the shipped probe is now a 1024² tiled kernel, not re-run on this card) |
@@ -69,6 +70,16 @@ The CPU passes them.
 | i7-4500U (CPU baseline, same laptop) | Parakeet-TDT-0.6B-v3 int8 (sherpa-onnx); Qwen3 Q4_K_M on llama.cpp | speech 5.3× real time; 0.6B 36.6 tok/s, 1.7B 13.9 tok/s |
 
 musl note: tinygrad finds libc with `LIBC_PATH=/lib/ld-musl-x86_64.so.1` on Alpine without gcompat.
+
+## Release v0.1.1
+- **Fixes wrong answers on the NV + NAK path** with Cintu07's one-line change from tinygrad #18356. Use this instead of v0.1.0 on an RTX card.
+- **Tested in this image** on an RTX 4060 Ti, Alpine 3.24.4: matmul 2,247-2,260 GFLOPS (matches numpy, three runs), `test_tiny` 20 of 20,
+  `custom_kernel` 84 passed (three runs), `dtype_alu` 52 passed, `tests/slm_probe.py` OK. `test_ops` (glibc only, not this image) with both
+  fixes: 348 passed, 3 failed, the same 3 as on the CPU. On the 2013 Asus laptop: CPU matmul matches numpy.
+- **Not re-run for v0.1.1:** YOLO26, the Quadro P2000, the GT 745M, the full USB smoke test.
+- **Image** 606 MB unpacked, 150 MB gzipped. Grype: the same 41 matches as v0.1.0: 0 critical, no high with a fix listed.
+- **`mu-tiny-0.1.1-gpl-sources.tar.gz`** (136 MB): Alpine's build recipes at the exact commits, with source archives and patches checked
+  against their SHA-512, for the image's GPL, LGPL and MPL Alpine packages. Libraries bundled inside the NumPy wheel are not in it.
 
 ## Release v0.1.0 (2026-11-30)
 
@@ -119,10 +130,10 @@ the package cache and Docker data. A second stick can be MUDATA if the first is 
 - USB-boot and netboot images.
 
 ## Use
-Load the released image (150 MB, from the [v0.1.0 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.1.0)):
+Load the released image (150 MB, from the [v0.1.1 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.1.1)):
 ```
-gunzip -c mu-tiny-0.1.0-image.tar.gz | docker load
-docker tag mu-tiny:0.1.0 mu-tiny
+gunzip -c mu-tiny-0.1.1-image.tar.gz | docker load
+docker tag mu-tiny:0.1.1 mu-tiny
 ```
 Or build it: `docker build -t mu-tiny .` (tinygrad is pinned to the commit in the released image). Then:
 ```
