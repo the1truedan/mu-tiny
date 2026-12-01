@@ -8,6 +8,8 @@ import os, select, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 EV = struct.Struct("llHHi"); KEY_D, KEY_ESC, SHIFTS = 32, 1, (42, 54)
 
+PLAY = {2: "nes", 3: "sms", 4: "genesis", 5: "snes", 33: "freedoom", 46: "disc", 50: "menu"}   # 1 2 3 4 F C M
+
 def keyboards():
     devs = []
     for ln in open("/proc/bus/input/devices"):
@@ -52,4 +54,7 @@ while True:
             if code in SHIFTS: (shift.add if val else shift.discard)(code); continue
             if val != 1: continue
             if code == KEY_D and shift: stop() if demo else start()
+            elif shift and code in PLAY and not demo:         # SHIFT+1..4 consoles, SHIFT+F Freedoom, SHIFT+C last disc; SHIFT+M the menu (players grab the keyboard)
+                c = PLAY[code]; cmd = [sys.executable, f"{HERE}/cd/dekcd.py", "RUN", "--last"] if c == "disc" else [sys.executable, f"{HERE}/mu_menu.py"] if c == "menu" else ["sh", f"{HERE}/mu_play.sh", c]
+                demo = subprocess.Popen(cmd, stdout=open(f"{HERE}/reports/play_last.log", "w") if os.path.isdir(f"{HERE}/reports") else subprocess.DEVNULL, stderr=subprocess.STDOUT); shift.clear()
             elif code == KEY_ESC: stop()
