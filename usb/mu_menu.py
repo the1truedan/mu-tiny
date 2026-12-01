@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mu_menu.py: the launcher, on tty1. Arrows or a number pick, LEFT/RIGHT size, M picture mode, ENTER plays, ESC leaves."""
+"""mu_menu.py: the launcher, on tty1. W/S or arrows or a number pick, A/D or LEFT/RIGHT size, M picture mode, ENTER plays, ESC leaves."""
 import array, fcntl, json, os, re, select, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); EV = struct.Struct("llHHi"); SIZES = ["MAX", "1440x1080", "960x720", "640x480", "480x360", "320x240"]
 MODES = [("aug", "SCALE2X + FSR 1"), ("fsr1", "FSR 1"), ("fsr3", "FSR 3.1")]; last = ""
@@ -10,6 +10,11 @@ def items():
             if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}\.DEKCDRW_", f):
                 m = json.load(open(f"{HERE}/dek/cd/{f}")); L.append((f"DISC {f[:-9]}  ({m.get('disc')}{'' if m.get('disc') == 'dos' else ', not built yet'})", "disc:" + f[:-9]))
     except (OSError, ValueError): pass
+    try:   # add-ons: ext/NAME/run.sh, title in ext/NAME/title
+        for d in sorted(os.listdir(f"{HERE}/ext")):
+            if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", d) and os.path.isfile(f"{HERE}/ext/{d}/run.sh"):
+                L.append((re.sub(r"[^ -~]", "", open(f"{HERE}/ext/{d}/title").read().strip())[:50], "ext:" + d))
+    except OSError: pass
     return L[:18]
 def kbds():
     out = []
@@ -29,11 +34,11 @@ def grab(fds, on):
 def draw(tty, L, i, s, m):
     tty.write("\033[0m\033[2J\033[H\033[44;96m\n    **** M.U.T.I.N.Y. LAUNCHER ****\033[K\n\033[K\n")
     for n, (t, _) in enumerate(L): tty.write(("\033[46;97m" if n == i else "\033[44;96m") + f"    {n + 1:>2}  {t:<52}\033[44;96m\033[K\n")
-    tty.write(f"\033[K\n    SIZE  < {SIZES[s]} >     PICTURE (M)  {MODES[m][1]}\033[K\n\033[K\n    ENTER PLAYS   ESC LEAVES\033[K\n    IN A GAME: ESC QUITS (HOLD IT IN FREEDOOM AND DISCS)  F11 MUTES  F9 STATS  CTRL+ALT+Q ALWAYS QUITS\033[K\n    ARROWS  Z X A S  ENTER=START  RIGHT SHIFT=SELECT  Q W=SHOULDERS\033[K\n\033[K\n    {last[:150]}\033[K\n    READY.\033[0m\033[K\n"); tty.flush()
+    tty.write(f"\033[K\n    SIZE  < {SIZES[s]} >     PICTURE (M)  {MODES[m][1]}\033[K\n\033[K\n    ENTER PLAYS   ESC LEAVES\033[K\n    IN A GAME: ESC QUITS (HOLD IT IN FREEDOOM AND DISCS)  F11 MUTES  F9 STATS  CTRL+ALT+Q ALWAYS QUITS\033[K\n    WSAD OR ARROWS MOVE  SPACE=B  L=A  J=Y  I=X  Q E=SHOULDERS  ENTER=START  TAB=SELECT\033[K\n    FREEDOOM: WSAD, ARROWS TURN, CTRL FIRE, SPACE OR E USE, SHIFT RUN, ESC MENU\033[K\n\033[K\n    {last[:150]}\033[K\n    READY.\033[0m\033[K\n"); tty.flush()
 def go(k, s, m):
     global last; env = dict(os.environ)
     if SIZES[s] != "MAX": env["SIZE_W"], env["SIZE_H"] = SIZES[s].split("x")
-    cmd = [sys.executable, "-B", f"{HERE}/mu_demo_gl.py", "--fsr"] if k == "show" else [sys.executable, "-B", f"{HERE}/cd/dekcd.py", "RUN", k[5:]] if k.startswith("disc:") else ["sh", f"{HERE}/mu_play.sh", k, MODES[m][0]]
+    cmd = [sys.executable, "-B", f"{HERE}/mu_demo_gl.py", "--fsr"] if k == "show" else [sys.executable, "-B", f"{HERE}/cd/dekcd.py", "RUN", k[5:]] if k.startswith("disc:") else ["sh", f"{HERE}/ext/{k[4:]}/run.sh", MODES[m][0]] if k.startswith("ext:") else ["sh", f"{HERE}/mu_play.sh", k, MODES[m][0]]
     with open("/tmp/mu_menu_run.log", "w") as f: p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, env=env)
     fds = kbds() if k == "show" else []; grab(fds, 1)
     while p.poll() is None:
@@ -56,12 +61,12 @@ def main():
                 except OSError: continue
                 for j in range(0, len(d) - EV.size + 1, EV.size):
                     _, _, t, c, v = EV.unpack_from(d, j)
-                    if t != 1 or v == 0 or (v == 2 and c not in (103, 108)): continue
+                    if t != 1 or v == 0 or (v == 2 and c not in (103, 108, 17, 31)): continue
                     if c == 1: return
-                    if c == 103: i = (i - 1) % len(L)
-                    elif c == 108: i = (i + 1) % len(L)
-                    elif c == 105: s = (s - 1) % len(SIZES)
-                    elif c == 106: s = (s + 1) % len(SIZES)
+                    if c in (103, 17): i = (i - 1) % len(L)
+                    elif c in (108, 31): i = (i + 1) % len(L)
+                    elif c in (105, 30): s = (s - 1) % len(SIZES)
+                    elif c in (106, 32): s = (s + 1) % len(SIZES)
                     elif c == 50: m = (m + 1) % len(MODES)
                     elif 2 <= c <= 10 and c - 2 < len(L): i = c - 2
                     elif c == 28:
