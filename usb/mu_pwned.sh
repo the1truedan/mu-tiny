@@ -102,6 +102,7 @@ big() {	# 5-row block font, each pixel FW cells wide and FH rows tall
 		printf '%s  ' "$(echo "$p" | sed "s/1/$PX/g; s/ /$SP/g")"
 	done; printf '%b\n' "$R"; done; done
 }
+FSRTAG=""; [ -x "$HERE/fsr/fsrvk" ] && [ -r /sys/class/graphics/fb0/virtual_size ] && FSRTAG=" - FSR 3.1 ON, $(tr , X < /sys/class/graphics/fb0/virtual_size)"
 {
 	printf '\033[2J\033[H%b' "$B"
 	printf '\n    **** M.U.T.I.N.Y. V0.1 ****  µ'"'"'S ¬ Q'"'"'B'"'"'N'"'"'R  ·  NET E8    \n'
@@ -111,7 +112,7 @@ big() {	# 5-row block font, each pixel FW cells wide and FH rows tall
 	if [ -z "$fail" ]; then
 		big PWNED; echo
 		[ -n "$bonus" ] && printf '%b    BONUS PWNED:%s %b\n' "$B" "$bonus" "$R"
-		printf '%b\n    ALL YOUR HARDWARE ARE BELONG TO US.  MOTHBALLED UNIT, NOW NETWORKED YIELD.\n\n    PRESS SHIFT+D FOR THE GPU DEMO.  ESC STOPS IT.\n\n    READY.%b\n' "$B" "$R"
+		printf '%b\n    ALL YOUR HARDWARE ARE BELONG TO US.  MOTHBALLED UNIT, NOW NETWORKED YIELD.\n\n    PRESS SHIFT+D FOR THE GPU DEMO%s.  ESC STOPS IT.\n\n    READY.%b\n' "$B" "$FSRTAG" "$R"
 	else
 		big NOT; echo
 		printf '%b    MISSING:%s   (see lines marked --)\n\n    READY.%b\n' "$B" "$fail" "$R"

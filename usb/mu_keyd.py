@@ -32,6 +32,10 @@ def stop():
 def start():
     global demo
     log = open(f"{HERE}/reports/demo_last.log", "w") if os.path.isdir(f"{HERE}/reports") else subprocess.DEVNULL
+    if os.path.exists(f"{HERE}/fsr/fsrvk"):                 # SHIFT+D with FSR 3.1 when the kit carries it
+        demo = subprocess.Popen([sys.executable, f"{HERE}/mu_demo_gl.py", "--fsr"], stdout=log, stderr=subprocess.STDOUT)
+        time.sleep(4)
+        if demo.poll() in (None, 0): return
     demo = subprocess.Popen([sys.executable, f"{HERE}/mu_demo_gl.py"], stdout=log, stderr=subprocess.STDOUT)
     time.sleep(1.5)
     if demo.poll() not in (None, 0):                      # GPU path died at once: fall back to the CPU intro

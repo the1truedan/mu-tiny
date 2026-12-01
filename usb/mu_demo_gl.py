@@ -14,7 +14,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 A = sys.argv[1:]
 def opt(k, d=None): return A[A.index(k) + 1] if k in A and A.index(k) + 1 < len(A) else d
-GPU = opt("--gpu", "auto"); SECS = float(opt("--seconds", 32)); LOOPS = int(opt("--loops", 1)); MUTE = "--mute" in A; PNG = opt("--png"); REC = "--record" in A
+GPU = opt("--gpu", "auto"); SECS = float(opt("--seconds", 32)); LOOPS = int(opt("--loops", 1)); MUTE = "--mute" in A; PNG = opt("--png"); REC = "--record" in A; FSR = "--fsr" in A
 sys.argv = [sys.argv[0], "--mute"]                 # mu_intro parses argv at import; we only borrow its font/label/tune
 import mu_intro as I
 
@@ -57,6 +57,7 @@ RENDERER = (gl.glGetString(0x1F01) or b"?").decode(); VERSION = (gl.glGetString(
 
 # ---------------- target size = the panel (fb0), render at full resolution
 if REC: FW, FH, STRIDE = 960, 540, 960 * 4                  # --record: raw BGRA frames on stdout, fixed 30 fps steps
+elif FSR: FW, FH, STRIDE = 480, 270, 480 * 4                 # --fsr: native 480x270 frames to fsr/fsrvk, which fills the panel
 elif PNG: FW, FH, STRIDE = 1920, 1080, 1920 * 4
 else:
     g = "/sys/class/graphics/fb0/"
@@ -302,6 +303,51 @@ if REC:                                                   # e.g. | ffmpeg -f raw
     for i in range(int(SECS * 30)):
         render(i / 30.0); gl.glReadPixels(0, 0, FW, FH, 0x1908, 0x1401, buf.ctypes.data_as(P)); out.write(buf.data)
     out.flush(); sys.exit(0)
+
+if FSR:                                                   # FSR 3.1 frame generation at 480x270, then FSR 1 to the panel's full size
+    K = f"{HERE}/fsr"; pw, ph = map(int, open("/sys/class/graphics/fb0/virtual_size").read().split(","))
+    k = min(pw / 480, ph / 270); W, H = int(480 * k) // 2 * 2, int(270 * k) // 2 * 2
+    hz = float(opt("--hz", 30 if W * H <= 1440 * 810 else 22))
+    if not (os.path.exists(f"{K}/fsrvk") and pick[0] == "nvidia"): sys.exit("mu_demo_gl: no FSR kit for this GPU")
+    env = dict(os.environ, VK_DRIVER_FILES="/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json", LD_LIBRARY_PATH=K, SPV=f"{K}/spv", XDG_RUNTIME_DIR="/tmp")
+    log = open("/tmp/mu_fsr.log", "w")
+    v = subprocess.Popen([f"{K}/fsrvk", "NVK", "/tmp", "live", "480", "270", str(W), str(H), str(hz)], stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, env=env)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0)); player = None
+    tty = open("/dev/tty1", "w") if os.path.exists("/dev/tty1") else None
+    if tty: tty.write("\033[?25l"); tty.flush()
+    try:
+        render(0.0); gl.glReadPixels(0, 0, FW, FH, 0x1908, 0x1401, buf.ctypes.data_as(P)); v.stdin.write(buf.data); v.stdin.flush()
+        for _ in range(60):                               # shaders compile first; start the clock and the tune when frames flow
+            if v.poll() is not None: raise OSError("fsrvk stopped")
+            v.stdin.write(buf.data); v.stdin.flush()
+            if _ >= 3: break
+        if not MUTE:
+            wav = "/tmp/mu_intro.wav"; I.tune(wav, SECS)
+            os.system("amixer -q sset Master 85% unmute 2>/dev/null; amixer -q sset Speaker 100% unmute 2>/dev/null; amixer -q sset PCM 100% unmute 2>/dev/null")
+            try: player = subprocess.Popen(["sh", "-c", f"for i in $(seq {LOOPS}); do aplay -q {wav}; done"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError: player = None
+        t0 = time.time(); n = 0
+        while True:
+            t = time.time() - t0
+            if t >= SECS * LOOPS: break
+            render(t % SECS); gl.glReadPixels(0, 0, FW, FH, 0x1908, 0x1401, buf.ctypes.data_as(P)); v.stdin.write(buf.data); v.stdin.flush(); n += 1
+            left = t0 + n / hz - time.time()
+            if left > 0: time.sleep(left)
+    except OSError: pass
+    finally:
+        try: v.stdin.close()
+        except OSError: pass
+        try: v.wait(5)
+        except subprocess.TimeoutExpired: v.kill()
+        if player: player.terminate()
+        if tty: tty.write("\033[?25h"); tty.flush()
+        os.system("chvt 2 2>/dev/null; chvt 1 2>/dev/null")
+        got = [x for x in open("/tmp/mu_fsr.log") if x.startswith("LIVE")]
+        line = f"{time.strftime('%F %T')} DEMO FSR {RENDERER} " + (got[-1].strip() if got else "NO FSR RESULT, see /tmp/mu_fsr.log")
+        print(line)
+        try: open(f"{HERE}/reports/{host}.demo.txt", "a").write(line + "\n")
+        except OSError: pass
+    sys.exit(0 if got else 3)
 
 # ---------------- run
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))

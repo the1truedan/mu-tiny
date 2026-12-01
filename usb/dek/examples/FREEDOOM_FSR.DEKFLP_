@@ -1,0 +1,26 @@
+{
+ "dek": 1,
+ "kind": "floppy",
+ "name": "FREEDOOM FSR 3.1 (DATA ONLY)",
+ "version": "0.1",
+ "license": "Freedoom BSD-3-Clause (COPYING.txt inside)",
+ "cite": "Freedoom project, freedoom.github.io",
+ "source_code": "https://github.com/freedoom/freedoom",
+ "pull": [
+  {
+   "url": "https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip",
+   "sha256": "3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59",
+   "bytes": 24143781,
+   "as": "freedoom-0.13.0.zip"
+  }
+ ],
+ "needs": {
+  "gpu_path": [
+   "cl-nouveau"
+  ],
+  "ram_mb": 1024,
+  "arch": "x86_64"
+ },
+ "run": "emulator",
+ "note": "Game data only. Engine: PrBoom libretro, GPL-2.0, commit ab781e69, not built yet. Not runnable until then."
+}
