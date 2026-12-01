@@ -101,6 +101,7 @@ def run(n):
         for d in ["/dev/fb0"] + [f"/dev/dri/{x}" for x in sorted(os.listdir("/dev/dri")) if x.startswith("renderD")] + (["/dev/snd"] if os.path.isdir("/dev/snd") else []) + [f"/dev/input/{x}" for x in sorted(os.listdir("/dev/input")) if x.startswith("event")]: c += ["--device", d]
         for h, g, o in (("/usr", "/usr", "ro"), ("/lib", "/lib", "ro"), (K, "/k", "ro"), (f"{R}/conf", "/conf", "ro"), (iso, "/disc.iso", "ro"), (f"{R}/game", "/game", "rw")): c += ["-v", f"{h}:{g}:{o}"]
         for k, v in env.items(): c += ["-e", f"{k}={v}"]
+        if os.path.exists(f"{MU}/mu_unmute.sh"): subprocess.run(["sh", f"{MU}/mu_unmute.sh"])
         r = subprocess.run(c + ["alpine:latest", "/k/fsrvk", "NVK", "/tmp", "play", "/k/doom/dosbox_libretro.so", "/conf/game.conf", str(W), str(H), str(secs)], capture_output=True, text=True)
         got = [l for l in (r.stdout + r.stderr).splitlines() if l.startswith("PLAY|")]; print(got[-1] if got else "?PLAYER  " + (r.stdout + r.stderr)[-400:]); open(f"{CD}/.last", "w").write(n)
     except subprocess.CalledProcessError as e: print("?MOUNT", " ".join(map(str, e.cmd))[:120])
