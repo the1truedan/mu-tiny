@@ -1,0 +1,9 @@
+/* c64.dekcss: the DEK base. C64 blue screen, light-blue border and text (kiosk colours, 182ecc70). Boot always uses this. */
+dek {
+  name: "C64";
+  border: #7869c4; screen: #40318d; text: #a59ee6;
+  highlight-bg: #a59ee6; highlight-text: #40318d;
+  title-color: white; dim: #7869c4; accent: yellow;
+  title: "**** M.U.T.I.N.Y. DEK V0.2 ****"; subtitle: "µ'S ¬ Q'B'N'R  FSR 3.1 RENDERED";
+  title-scale: 1; sprite-scale: 3; font-bold: 0; glitch: 2; glitch-sound: 1;
+}

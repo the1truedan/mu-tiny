@@ -1,0 +1,4 @@
+/* augment.dekcss: cyberpunk-conspiracy terminal feel: near-black, amber/gold text. Generic. */
+dek { name: "AUGMENT"; border: #0a0a08; screen: #14120c; text: #d8a84a; highlight-bg: #d8a84a; highlight-text: #14120c;
+  title-color: #f0d080; dim: #6a5428; accent: #f0d080; title: "M.U.T.I.N.Y. // DEK"; subtitle: "THE SWARM KNOWS";
+  title-scale: 1; sprite-scale: 3; glitch: 2; font-bold: 0; glitch-sound: 0; }

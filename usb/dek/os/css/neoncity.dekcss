@@ -1,0 +1,4 @@
+/* neoncity.dekcss: 2001 open-city night menu feel: black, hot pink title, teal pick. Generic. */
+dek { name: "NEONCITY"; border: #101018; screen: black; text: #e0e0e0; highlight-bg: #ff3e9a; highlight-text: black;
+  title-color: #ff3e9a; dim: #606070; accent: #3ee0d0; title: "M.U.T.I.N.Y. CITY"; subtitle: "LIBERTY OF MOTHBALLED UNITS";
+  title-scale: 2; sprite-scale: 3; glitch: 1; font-bold: 0; glitch-sound: 0; }

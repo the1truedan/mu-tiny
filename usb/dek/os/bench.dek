@@ -1,0 +1,7 @@
+# name|core (under fsr/)|content (under fsr/)|EMUOPT
+doom1|doom/prboom_libretro.so|doom/doom1.wad|prboom-resolution=320x200
+freedoom|doom/prboom_libretro.so|doom/freedoom1.wad|prboom-resolution=320x200
+nes|emu/nestopia_libretro.so|emu/MUTINY.NES|
+sms|emu/gearsystem_libretro.so|emu/MUTINY.SMS|
+genesis|emu/clownmdemu_libretro.so|emu/MUTINY.MD|
+snes|emu/bsnes_libretro.so|emu/MUTINY.SFC|

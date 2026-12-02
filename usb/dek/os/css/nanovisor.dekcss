@@ -1,0 +1,4 @@
+/* nanovisor.dekcss: armour-HUD feel: dark slate, ice-cyan text, white pick. Generic. */
+dek { name: "NANOVISOR"; border: #05080c; screen: #0b141c; text: #7fd8ff; highlight-bg: #e8f8ff; highlight-text: #0b141c;
+  title-color: #e8f8ff; dim: #2e5c74; accent: #b8ff6a; title: "M.U.T.I.N.Y. CAN IT RUN"; subtitle: "MAXIMUM UPSCALE";
+  title-scale: 1; sprite-scale: 3; glitch: 1; font-bold: 0; glitch-sound: 0; }

@@ -1,0 +1,37 @@
+doom1 speed off 150.4 136.7 0.34
+doom1 speed fsr1 87.4 65.5 0.37
+doom1 speed fsr3 43.4 43.2 0.36
+doom1 qc off 60.0 58.4 0.34
+doom1 qc fsr1 60.0 56.5 0.35
+doom1 qc fsr3 43.4 43.1 0.36
+freedoom speed off 150.0 137.5 1.43
+freedoom speed fsr1 87.5 61.0 1.46
+freedoom speed fsr3 43.4 43.2 1.45
+freedoom qc off 60.0 58.6 1.41
+freedoom qc fsr1 60.0 57.5 1.42
+freedoom qc fsr3 43.4 43.2 1.43
+nes speed off 135.9 125.4 0.20
+nes speed fsr1 83.1 59.9 0.17
+nes speed fsr3 43.8 43.5 0.24
+nes qc off 60.0 59.0 0.16
+nes qc fsr1 60.0 57.5 0.17
+nes qc fsr3 43.8 43.6 0.24
+sms speed off 137.6 127.5 0.10
+sms speed fsr1 83.5 64.4 0.11
+sms speed fsr3 44.6 44.4 0.13
+sms qc off 59.9 57.4 0.11
+sms qc fsr1 59.9 55.3 0.11
+sms qc fsr3 44.6 44.4 0.13
+genesis speed off 116.7 108.7 0.11
+genesis speed fsr1 75.0 59.7 0.13
+genesis speed fsr3 43.0 42.8 0.17
+genesis qc off 59.9 59.4 0.10
+genesis qc fsr1 59.9 59.4 0.12
+FAIL genesis qc fsr3
+snes speed off 92.6 91.6 0.52
+FAIL snes speed fsr1
+FAIL snes speed fsr3
+FAIL snes qc off
+snes qc fsr1 60.1 59.8 0.44
+snes qc fsr3 43.5 43.3 0.46
+BENCH_DONE /media/mudata/mu/reports/dek_bench_acer-cb-4g.tsv

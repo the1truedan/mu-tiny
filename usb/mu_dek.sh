@@ -1,0 +1,35 @@
+#!/bin/sh
+# mu_dek.sh: the DEK on tty1 (Dan 12/02 "PWN IT c64 style"). The menu is a libretro core (dek/os/dekmenu.so) played by the
+# FSR player, so its C64-size frame (384x272, 50 Hz) is upscaled by FSR 3.1. A pick writes /tmp/dek_choice; this loop runs it,
+# then shows the menu again. First run plays the C64 boot with the sound and FSR tests. Hold ESC in the menu: the text launcher.
+echo $$ > /tmp/mu_dek.pid   # restart: kill $(cat /tmp/mu_dek.pid); pkill -x fsrvk
+M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; D=$M/dek/os; first=${DEK_BOOT:-1}
+if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
+# FSR 3.1 mid size: Intel Broadwell GT1 holds PAL 50 with 576x408 + FSR 1 (50.5 fps vs 43.9 at 768x544, 12/02); others 768x544
+[ "$GPU" = Intel ] && MID=${DEK_MID:-576x408} || MID=${DEK_MID:-768x544}
+# menu scaling (Dan 12/02: crisp C64 text, sharp FSR 1): DEK_UP=1 FSR 1 (default) | aug (Scale2x + FSR 1) | 3 (FSR 3.1 to MID, then FSR 1)
+case ${DEK_UP:-1} in 3) UPV="UP=3 MID=$MID"; MODE="FSR 3.1 + FSR 1" ;; aug) UPV="UP=1 AUG=1"; MODE="SCALE2X + FSR 1" ;; *) UPV="UP=1"; MODE="FSR 1 (RCAS SHARP)" ;; esac
+# crisp 8x8 console font (drdos8x8, Dan 12/02; has µ and ¬) instead of the kit font
+FNT=/usr/share/consolefonts/drdos8x8.psfu.gz; [ -f "$FNT" ] && gzip -dc "$FNT" > /tmp/dek_font.psf 2>/dev/null
+IFS=, read -r PW PH < /sys/class/graphics/fb0/virtual_size
+# output keeps the 384:272 shape: FSR 3.1 to MID, then FSR 1 up to the panel height
+OH=$PH; OW=$((OH * 384 / 272 / 2 * 2)); [ "$OW" -gt "$PW" ] && { OW=$PW; OH=$((OW * 272 / 384 / 2 * 2)); }
+CARD=$(sed -n 's/^defaults.pcm.card //p' /etc/asound.conf 2>/dev/null); CARD=${CARD:-0}   # the card aplay really uses
+AUD=$(aplay -l 2>/dev/null | grep -m1 "^card $CARD:" | sed 's/^card [0-9]*: //; s/, device.*//' | cut -c1-32 | tr a-z A-Z); [ -n "$AUD" ] || AUD="NO SOUND CARD FOUND"
+CSS=$D/css/c64.dekcss:$D/css/hellfire.dekcss:$D/css/neoncity.dekcss:$D/css/augment.dekcss:$D/css/nanovisor.dekcss
+sh "$M/mu_unmute.sh" 2>/dev/null
+stopped=0; trap 'stopped=1; [ -n "$pp" ] && kill $pp 2>/dev/null' TERM INT HUP   # a stop ends the DEK cleanly: no text menu drawn over anything
+while :; do
+	rm -f /tmp/dek_choice
+	env LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin DEKHOME=$M DEKCSS=$CSS DEK_THEME=${DEK_THEME:-1} \
+		DEK_BOOT=$first DEK_OUT="${OW}X${OH}" DEK_AUDIO="AUDIO: $AUD" $UPV DEK_FONT=/tmp/dek_font.psf DEK_MODE="$MODE" NOSTATS=1 ESCHOLD=1 WARM=0 TITLE=DEK \
+		"$K/fsrvk" "$GPU" /tmp play "$D/dekmenu.so" "$D/menu.dek" "$OW" "$OH" 86400 > /tmp/dek_play.log 2>&1 &
+	pp=$!; wait $pp; wait $pp 2>/dev/null; pp=
+	[ $stopped = 1 ] && exit 0
+	first=0; c=$(cat /tmp/dek_choice 2>/dev/null)
+	[ -n "$c" ] || break
+	(cd "$M" && sh -c "$c") > /tmp/dek_last.log 2>&1
+	chvt 2 2>/dev/null; chvt 1 2>/dev/null
+done
+[ $stopped = 1 ] && exit 0
+exec python3 "$M/mu_menu.py"   # only after a held ESC in the menu

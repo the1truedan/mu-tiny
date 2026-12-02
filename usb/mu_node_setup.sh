@@ -103,9 +103,9 @@ EOF
 chmod 0755 /etc/local.d/mu-mu-tiny.start
 # force-wake/power max (mu_max.sh) while the stick holds mu/nosleep; created here, delete it to let the node idle
 [ "${MU_SLEEP_OK:-0}" = 1 ] || touch "$HERE/nosleep" 2>/dev/null
-# <kit>/menu_at_boot present (MU_MENU_BOOT=1 creates it): the launcher opens on tty1 right after the PWNED screen; ESC leaves it for SHIFT+D/M keys
+# <kit>/menu_at_boot present (MU_MENU_BOOT=1 creates it): the DEK (mu_dek.sh, C64 menu core through FSR 3.1; text launcher if no core) opens on tty1 right after the PWNED screen; ESC leaves it for SHIFT+D/M keys
 [ "${MU_MENU_BOOT:-0}" = 1 ] && touch "$HERE/menu_at_boot" 2>/dev/null
-printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; [ -f %s/menu_at_boot ] && python3 %s/mu_menu.py; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
+printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; [ -f %s/menu_at_boot ] && { [ -f %s/dek/os/dekmenu.so ] && sh %s/mu_dek.sh || python3 %s/mu_menu.py; }; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
 chmod 0755 /etc/local.d/mu-pwned.start
 rc-update add local default
 /etc/local.d/mu-mu-tiny.start || true

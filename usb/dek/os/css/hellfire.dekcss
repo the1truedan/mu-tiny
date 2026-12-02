@@ -1,0 +1,11 @@
+/* hellfire.dekcss: main menu in the spirit of a 1993 shareware shooter's menu: dark red, chunky big title, yellow pick.
+   Generic look; no id Software artwork, logo or fonts. */
+dek {
+  name: "HELLFIRE";
+  border: black; screen: #2a0d08; text: #c03a22;
+  highlight-bg: #6b1a10; highlight-text: #ffd84a;
+  title-color: #e8502e; dim: #7a2a1c; accent: #ffd84a;
+  title: "M.U.T.I.N.Y."; subtitle: "SHAREWARE EPISODE ONE OF YOUR HARDWARE";
+  title-scale: 2; sprite-scale: 3; font-bold: 0; glitch: 3; glitch-sound: 1;
+  ticker: "RIP AND TEAR YOUR E-WASTE  ...  KNEE DEEP IN THE DEK";
+}

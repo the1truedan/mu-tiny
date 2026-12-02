@@ -1,0 +1,271 @@
+// dekmenu: the DEK launcher as a libretro core (Dan 12/02 "PWN IT c64 style"). Runs inside the FSR player (fsrvk play),
+// so the C64-size frame (384x272: 40x25 text + border, PAL 50 Hz) is upscaled by FSR 3.1 on the GPU.
+// Content = a .dek list: lines "sprite|LABEL|needs (path under DEKHOME, or -)|command|note". '#' starts a comment.
+// ENV: DEKHOME kit dir, DEKCSS theme file(s) colon-separated (first = default; SELECT/TAB cycles), DEK_BOOT=1 boot show,
+//      DEK_OUT "WxH" (shown in the FSR test), DEK_AUDIO text for the sound test line, FONT 8x8 font (96 glyphs).
+// Pick: writes the command to /tmp/dek_choice and asks the player to quit (RETRO_ENVIRONMENT_SHUTDOWN).
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
+#include <math.h>
+#include <unistd.h>
+#include <ctype.h>
+#include "dek_sprites.h"
+struct retro_game_info { const char* path; const void* data; size_t size; const char* meta; };
+struct retro_system_info { const char* library_name; const char* library_version; const char* valid_extensions; bool need_fullpath; bool block_extract; };
+struct retro_game_geometry { unsigned base_width, base_height, max_width, max_height; float aspect_ratio; };
+struct retro_system_timing { double fps, sample_rate; };
+struct retro_system_av_info { struct retro_game_geometry geometry; struct retro_system_timing timing; };
+typedef bool (*env_t)(unsigned, void*); typedef void (*vid_t)(const void*, unsigned, unsigned, size_t);
+typedef size_t (*abatch_t)(const int16_t*, size_t); typedef void (*poll_t)(void); typedef int16_t (*inst_t)(unsigned, unsigned, unsigned, unsigned);
+typedef void (*kbcb_t)(bool, unsigned, uint32_t, uint16_t); struct kbcb_s { kbcb_t cb; };
+static env_t env; static vid_t vid; static abatch_t ab; static poll_t ip; static inst_t is;
+#define FW 384
+#define FH 272
+#define SX 32
+#define SY 36
+#define RATE 44100
+#define FPS 50
+static uint32_t fb[FW * FH]; static uint8_t font[96][8], f_mu[8], f_not[8]; static int have_mu; static long T;   // frame counter
+static int load_psf(const char* p) {   // PSF2 8x8 console font (e.g. cp850-8x8.psfu, gunzipped): ASCII + µ + ¬ through its Unicode table
+  FILE* f = fopen(p, "rb"); if (!f) return 0; static uint8_t b[65536]; size_t n = fread(b, 1, sizeof b, f); fclose(f);
+  if (n < 32 || b[0] != 0x72 || b[1] != 0xb5 || b[2] != 0x4a || b[3] != 0x86) return 0;
+  uint32_t* h = (uint32_t*)(b + 8); uint32_t hs = h[0], fl = h[1], ng = h[2], bpg = h[3], ht = h[4], wd = h[5]; if (ht != 8 || wd != 8 || bpg != 8 || hs + ng * bpg > n) return 0;
+  int map[256]; for (int i = 0; i < 256; i++) map[i] = -1;
+  if (fl & 1) { size_t i = hs + ng * bpg; for (uint32_t g = 0; g < ng && i < n; g++) { int seq = 0; while (i < n && b[i] != 0xff) { if (b[i] == 0xfe) seq = 1;
+        else if (!seq) { unsigned c = b[i]; if (c >= 0xc2 && c <= 0xc3 && i + 1 < n) { c = ((c & 0x1f) << 6) | (b[i + 1] & 0x3f); i++; } else if (c >= 0xc4) { while (i + 1 < n && (b[i + 1] & 0xc0) == 0x80) i++; c = 0x100; } if (c < 256 && map[c] < 0) map[c] = (int)g; } i++; } i++; } }
+  else for (int i = 0; i < 256; i++) map[i] = i;
+  for (int c = 32; c < 128; c++) if (map[c] >= 0) memcpy(font[c - 32], b + hs + map[c] * 8, 8);
+  if (map[0xb5] >= 0) { memcpy(f_mu, b + hs + map[0xb5] * 8, 8); have_mu |= 1; } if (map[0xac] >= 0) { memcpy(f_not, b + hs + map[0xac] * 8, 8); have_mu |= 2; }
+  return 1;
+}
+static unsigned rng = 1234567; static unsigned rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+
+// ---------- theme (.DEKCSS) ----------
+typedef struct { char name[32], title[48], sub[48], ticker[200]; uint32_t border, screen, text, hibg, hitext, titlec, dim, accent; int glitch, bold, tscale, sscale, gsnd; } Theme;
+static Theme th[8]; static int nth, cur;
+static uint32_t col(const char* v) {
+  static const char* nm[] = {"black","white","red","cyan","purple","green","blue","yellow","orange","brown","lightred","darkgrey","grey","lightgreen","lightblue","lightgrey"};
+  while (*v == ' ') v++; if (*v == '#') return (uint32_t)strtoul(v + 1, 0, 16);
+  for (int i = 0; i < 16; i++) if (!strncmp(v, nm[i], strlen(nm[i])) && !isalpha((unsigned char)v[strlen(nm[i])])) return dek_pal[i];
+  return 0xffffff;
+}
+static void tdef(Theme* t) { memset(t, 0, sizeof *t); strcpy(t->name, "C64"); strcpy(t->title, "**** M.U.T.I.N.Y. DEK V0.2 ****"); strcpy(t->sub, "µ'S ¬ Q'B'N'R  FSR 3.1 RENDERED");
+  t->border = 0x7869c4; t->screen = 0x40318d; t->text = 0xa59ee6; t->hibg = 0xa59ee6; t->hitext = 0x40318d; t->titlec = 0xffffff; t->dim = 0x7869c4; t->accent = 0xb8c76f;
+  t->glitch = 2; t->bold = 1; t->tscale = 1; t->sscale = 4; t->gsnd = 1; strcpy(t->ticker, "M.U.T.I.N.Y.  MOTHBALLED UNITS TURNED INTO NETWORKED YIELD  ...  ALL YOUR HARDWARE ARE BELONG TO US  ...  "); }
+static void tload(Theme* t, const char* path) {
+  tdef(t); FILE* f = fopen(path, "r"); if (!f) return; static char all[8192]; size_t n = fread(all, 1, sizeof all - 1, f); all[n] = 0;
+  const char* b = strrchr(path, '/'); snprintf(t->name, sizeof t->name, "%s", b ? b + 1 : path); char* d = strchr(t->name, '.'); if (d) *d = 0;
+  for (char* c; (c = strstr(all, "/*")); ) { char* e = strstr(c + 2, "*/"); if (!e) { *c = 0; break; } memset(c, ' ', (size_t)(e + 2 - c)); }   // comments out
+  for (char* p = all; *p; p++) if (*p == '{' || *p == '}' || *p == '\n' || *p == '\r') *p = ';';
+  for (char* l = strtok(all, ";"); l; l = strtok(0, ";")) {   // one declaration "key: value" per ';'
+    char* k = l; while (*k == ' ' || *k == '\t') k++; char* v = strchr(k, ':'); if (!v) continue; *v++ = 0; while (*v == ' ') v++;
+    char* ve = v + strlen(v); while (ve > v && (ve[-1] == ' ' || ve[-1] == '\t')) *--ve = 0; char* ke = k + strlen(k); while (ke > k && (ke[-1] == ' ' || ke[-1] == '\t')) *--ke = 0;
+    char* q = v; if (*q == '"') { q++; char* z = strrchr(q, '"'); if (z) *z = 0; }
+    if (!strcmp(k, "border")) t->border = col(v); else if (!strcmp(k, "screen")) t->screen = col(v); else if (!strcmp(k, "text")) t->text = col(v);
+    else if (!strcmp(k, "highlight-bg")) t->hibg = col(v); else if (!strcmp(k, "highlight-text")) t->hitext = col(v); else if (!strcmp(k, "title-color")) t->titlec = col(v);
+    else if (!strcmp(k, "dim")) t->dim = col(v); else if (!strcmp(k, "accent")) t->accent = col(v); else if (!strcmp(k, "glitch")) t->glitch = atoi(v);
+    else if (!strcmp(k, "font-bold")) t->bold = atoi(v); else if (!strcmp(k, "title-scale")) t->tscale = atoi(v); else if (!strcmp(k, "sprite-scale")) t->sscale = atoi(v);
+    else if (!strcmp(k, "glitch-sound")) t->gsnd = atoi(v); else if (!strcmp(k, "name")) snprintf(t->name, sizeof t->name, "%s", q);
+    else if (!strcmp(k, "title")) snprintf(t->title, sizeof t->title, "%s", q); else if (!strcmp(k, "subtitle")) snprintf(t->sub, sizeof t->sub, "%s", q);
+    else if (!strcmp(k, "ticker")) snprintf(t->ticker, sizeof t->ticker, "%s   ...   ", q);
+  }
+  fclose(f); if (t->tscale < 1) t->tscale = 1; if (t->tscale > 2) t->tscale = 2; if (t->sscale < 2) t->sscale = 2; if (t->sscale > 5) t->sscale = 5;
+}
+static double lum(uint32_t c) { double v[3]; for (int i = 0; i < 3; i++) { double x = ((c >> (16 - 8 * i)) & 255) / 255.0; v[i] = x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4); } return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+static double cratio(uint32_t a, uint32_t b) { double x = lum(a), y = lum(b); return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05); }
+static uint32_t mix(uint32_t c, uint32_t t, double k) { uint32_t o = 0; for (int i = 0; i < 3; i++) { int sh = 16 - 8 * i; double a = (c >> sh) & 255, b = (t >> sh) & 255; o |= (uint32_t)(a + (b - a) * k + 0.5) << sh; } return o; }
+static uint32_t fixc(uint32_t fg, uint32_t bg, double want) {   // move fg toward white or black (whichever contrasts more) until it passes
+  uint32_t to = cratio(0xffffff, bg) >= cratio(0x000000, bg) ? 0xffffff : 0x000000; for (int k = 0; k <= 20 && cratio(fg, bg) < want; k++) fg = mix(fg, to, 0.1); return fg; }
+static void tfix(Theme* t) {   // low vision (Dan 12/02 "near ADA compliant"): every text pair >= 4.5:1
+  double w = getenv("DEK_CONTRAST") ? atof(getenv("DEK_CONTRAST")) : 4.5;
+  t->text = fixc(t->text, t->screen, w); t->dim = fixc(t->dim, t->screen, w); t->accent = fixc(t->accent, t->screen, w); t->titlec = fixc(t->titlec, t->screen, w); t->hitext = fixc(t->hitext, t->hibg, w);
+  fprintf(stderr, "DEKCSS %s contrast text %.1f dim %.1f accent %.1f title %.1f pick %.1f\n", t->name, cratio(t->text, t->screen), cratio(t->dim, t->screen), cratio(t->accent, t->screen), cratio(t->titlec, t->screen), cratio(t->hitext, t->hibg)); }
+#define TH (th[cur])
+
+// ---------- drawing ----------
+static void px(int x, int y, uint32_t c) { if ((unsigned)x < FW && (unsigned)y < FH) fb[y * FW + x] = c; }
+static void rect(int x, int y, int w, int h, uint32_t c) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) px(x + i, y + j, c); }
+static const uint8_t g_mu[8] = {0x00, 0x66, 0x66, 0x66, 0x66, 0x7c, 0x60, 0xc0}, g_not[8] = {0, 0, 0, 0x7e, 0x06, 0x06, 0, 0};
+static const uint8_t* glyph(unsigned c) { static uint8_t z[8]; if (c == 0xb5) return have_mu & 1 ? f_mu : g_mu; if (c == 0xac) return have_mu & 2 ? f_not : g_not; if (c >= 'a' && c <= 'z') c -= 32; if (c < 32 || c > 127) return z; return font[c - 32]; }
+static int chr(int x, int y, unsigned c, uint32_t fg, int s, int inv, uint32_t bg) {
+  const uint8_t* g = glyph(c);
+  for (int j = 0; j < 8; j++) { uint8_t r = g[j]; if (TH.bold) r |= r >> 1; if (inv) r = ~r; for (int i = 0; i < 8; i++) { if (r >> (7 - i) & 1) rect(x + i * s, y + j * s, s, s, fg); else if (inv) rect(x + i * s, y + j * s, s, s, bg); } }
+  return 8 * s;
+}
+static int text(int x, int y, const char* t, uint32_t fg, int s) {   // UTF-8 aware for µ (C2 B5) and ¬ (C2 AC)
+  for (const unsigned char* p = (const unsigned char*)t; *p; p++) { unsigned c = *p; if (c == 0xc2 && p[1]) c = *++p; else if (c >= 0x80) continue; x += chr(x, y, c, fg, s, 0, 0); }
+  return x;
+}
+static int tlen(const char* t) { int n = 0; for (const unsigned char* p = (const unsigned char*)t; *p; p++) if (*p != 0xc2) n++; return n; }
+static void ctext(int y, const char* t, uint32_t fg, int s) { text(SX + (320 - tlen(t) * 8 * s) / 2, y, t, fg, s); }
+static void at(int cx, int cy, const char* t, uint32_t fg) { text(SX + cx * 8, SY + cy * 8, t, fg, 1); }
+static void sprite(int k, int x, int y, int s) {   // multicolour: each sprite pixel is 2 wide
+  for (int j = 0; j < 21; j++) for (int i = 0; i < 12; i++) { int v = dek_spr[k][j][i]; if (v) rect(x + i * 2 * s, y + j * s, 2 * s, s, dek_pal[dek_spr_col[k][v - 1]]); }
+}
+static int sprk(const char* n) { for (int i = 0; i < DEK_NSPR; i++) if (!strcmp(dek_spr_name[i], n)) return i; return -1; }
+static void line(int x0, int y0, int x1, int y1, uint32_t c) { int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1, e = dx + dy; for (;;) { px(x0, y0, c); px(x0 + 1, y0, c); if (x0 == x1 && y0 == y1) break; int e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+static void frame_bg(void) { for (int i = 0; i < FW * FH; i++) fb[i] = TH.border; rect(SX, SY, 320, 200, TH.screen); }
+static void cursor(int cx, int cy) { if ((T / 16) & 1) rect(SX + cx * 8, SY + cy * 8, 8, 8, TH.text); }
+
+// ---------- SID-ish synth: 3 voices, pulse / triangle / noise ----------
+typedef struct { double f, ph, vol, dec; int wave, left; unsigned lfsr; } Voice; static Voice vo[3]; static int16_t abuf[RATE / FPS * 2];
+static void note(int v, double f, double ms, int wave, double vol) { vo[v].f = f; vo[v].ph = 0; vo[v].wave = wave; vo[v].vol = vol; vo[v].left = (int)(ms * RATE / 1000); vo[v].dec = pow(0.001, 1.0 / (vo[v].left + 1)); if (!vo[v].lfsr) vo[v].lfsr = 0x7ffff8; }
+static void audio(void) {
+  int n = RATE / FPS;
+  for (int i = 0; i < n; i++) { double m = 0;
+    for (int v = 0; v < 3; v++) { Voice* o = &vo[v]; if (o->left <= 0) continue; o->left--; o->ph += o->f / RATE; if (o->ph >= 1) { o->ph -= 1; if (o->wave == 2) { unsigned b = ((o->lfsr >> 22) ^ (o->lfsr >> 17)) & 1; o->lfsr = (o->lfsr << 1) | b; } }
+      double s = o->wave == 0 ? (o->ph < 0.42 ? 1 : -1) : o->wave == 1 ? 4 * fabs(o->ph - 0.5) - 1 : ((o->lfsr >> 3) & 255) / 127.5 - 1; m += s * o->vol; o->vol *= o->dec; }
+    int x = (int)(m * 9000); if (x > 32767) x = 32767; if (x < -32768) x = -32768; abuf[2 * i] = abuf[2 * i + 1] = (int16_t)x; }
+  if (ab) ab(abuf, n);
+}
+static void click(void) { note(2, 3000, 18, 2, 0.35); }
+static void blip(void) { note(1, 880, 40, 0, 0.30); }
+static void buzz(void) { note(1, 110, 220, 0, 0.45); }
+static void gsound(void) { if (TH.gsnd) note(2, 900 + rnd() % 2500, 70, 2, 0.18); }
+
+// ---------- items ----------
+typedef struct { int spr; char label[40], need[160], cmd[400], note[60]; int ok; } Item; static Item it[24]; static int nit, sel;
+static const char* home(void) { const char* h = getenv("DEKHOME"); return h ? h : "/media/mudata/mu"; }
+static void load_items(const char* p) {
+  FILE* f = fopen(p, "r"); char l[800]; if (!f) return;
+  while (nit < 24 && fgets(l, sizeof l, f)) { if (l[0] == '#' || l[0] == '\n') continue; l[strcspn(l, "\r\n")] = 0; char* fl[5] = {0}; int k = 0; char* s = l; fl[k++] = s; while (k < 5 && (s = strchr(s, '|'))) { *s++ = 0; fl[k++] = s; }
+    if (k < 4) continue; Item* x = &it[nit++]; x->spr = sprk(fl[0]); snprintf(x->label, 40, "%s", fl[1]); snprintf(x->need, 160, "%s", fl[2]); snprintf(x->cmd, 400, "%s", fl[3]); snprintf(x->note, 60, "%s", k > 4 ? fl[4] : "");
+    char pth[400]; snprintf(pth, 400, "%s/%s", home(), x->need); x->ok = !strcmp(x->need, "-") || access(x->need[0] == '/' ? x->need : pth, R_OK) == 0; }
+  fclose(f);
+}
+
+// ---------- glitch ----------
+static int gleft, gkind; static long gnext = 150;
+static void glitch_maybe(void) {
+  if (!TH.glitch) return;
+  if (!gleft && T >= gnext) { gleft = 3 + rnd() % (4 * TH.glitch + 4); gkind = rnd() % 4; gnext = T + FPS * (6 - TH.glitch) + rnd() % (FPS * 5); gsound(); }
+  if (!gleft) return;   // low vision (Dan 12/02): text never wobbles or gets corrupted; glitches stay in the border and the sprite box
+  gleft--;
+  if (gkind == 0 || gkind == 3) { int x0 = SX + 228, y0 = SY + 44 + rnd() % 56, h = 3 + rnd() % 12, sh = (int)(rnd() % 13) - 6; uint32_t tmp[96]; for (int y = y0; y < y0 + h && y < SY + 108; y++) { memcpy(tmp, fb + y * FW + x0, sizeof tmp); for (int x = 0; x < 80; x++) fb[y * FW + x0 + x] = tmp[(x - sh + 80) % 80]; } }
+  if (gkind == 1 || gkind == 3) for (int k = 0; k < 6 * TH.glitch; k++) { int x = SX + 230 + rnd() % 74, y = SY + 44 + rnd() % 62; rect(x, y, 2 + rnd() % 6, 1 + rnd() % 2, dek_pal[rnd() % 16]); }
+  if (gkind == 2) for (int y = 0; y < FH; y += 2 + rnd() % 6) { uint32_t c = dek_pal[rnd() % 16]; for (int x = 0; x < FW; x++) if (x < SX || x >= SX + 320 || y < SY || y >= SY + 200) fb[y * FW + x] = c; }
+}
+static void stripes(void) { for (int y = 0; y < FH; y++) { uint32_t c = dek_pal[(rnd() >> 3) % 16]; int run = 1 + rnd() % 6; for (int r = 0; r < run && y < FH; r++, y++) for (int x = 0; x < FW; x++) if (x < SX || x >= SX + 320 || y < SY || y >= SY + 200) fb[y * FW + x] = c; } }
+
+// ---------- pages ----------
+enum { BOOT, MENU, SHOW, READY, PICK }; static int page = MENU; static long pt0, idle0; static char status[64]; static long statusT;
+static int pad[16], pad0[16], kbq[16], nkb;
+static void kb(bool down, unsigned k, uint32_t ch, uint16_t m) { (void)ch; (void)m; if (down && nkb < 16) kbq[nkb++] = (int)k; }
+static int pressed(int id) { return pad[id] && !pad0[id]; }
+static const double DBAC[4] = {587.33, 493.88, 440.0, 523.25};
+static void boot_page(void) {
+  long t = T - pt0; char ram[64] = "64K RAM SYSTEM"; static long memkb = -1;
+  if (memkb < 0) { FILE* f = fopen("/proc/meminfo", "r"); memkb = 0; if (f) { if (fscanf(f, "MemTotal: %ld", &memkb) != 1) memkb = 0; fclose(f); } }
+  static long freekb = -1; if (freekb < 0) { FILE* f = fopen("/proc/meminfo", "r"); char l[128]; freekb = 0; if (f) { while (fgets(l, sizeof l, f)) if (sscanf(l, "MemAvailable: %ld", &freekb) == 1) break; fclose(f); } }
+  if (memkb) snprintf(ram, sizeof ram, "%ldMB RAM SYSTEM  %ldMB FREE", memkb / 1024, freekb / 1024);   // fits 40 columns
+  if (t < 20) { for (int i = 0; i < FW * FH; i++) fb[i] = 0; return; }
+  frame_bg();
+  ctext(SY + 8, "**** M.U.T.I.N.Y. DEK V0.2 ****", TH.text, 1); ctext(SY + 24, ram, TH.text, 1); at(0, 5, "READY.", TH.text);
+  const char* cmd = "LOAD\"DEK\",8,1"; int typed = (int)((t - 70) / 6); if (typed < 0) typed = 0; if (typed > 13) typed = 13;
+  if (t >= 70 && t < 70 + 13 * 6 && (t - 70) % 6 == 0) click();
+  char b[20]; memcpy(b, cmd, typed); b[typed] = 0; at(0, 6, b, TH.text);
+  if (t < 150) { cursor(typed, 6); return; }
+  at(0, 8, "SEARCHING FOR DEK", TH.text);
+  if (t >= 175) { at(0, 9, "LOADING", TH.text); if (t < 280) { stripes(); if (t % 3 == 0) note(2, 400 + rnd() % 3000, 40, 2, 0.12); } }
+  if (t < 280) return;
+  at(0, 10, "READY.", TH.text); at(0, 11, "RUN", TH.text);
+  long s = t - 300; if (s < 0) { cursor(3, 11); return; }
+  // sound test: D B A C, one note each half second
+  char l[64]; const char* aud = getenv("DEK_AUDIO"); at(0, 13, "SOUND TEST:", TH.accent); { static const char* nn[4] = {"D", "B", "A", "C"}; int pl = (int)((T - pt0 - 300) / 25); for (int q = 0; q < 4; q++) at(12 + q * 3, 13, nn[q], q == pl ? TH.accent : TH.text); } at(0, 14, aud ? aud : "", TH.dim);
+  int ni = (int)(s / 25); if (ni < 4) { if (s % 25 == 0) { note(0, DBAC[ni], 420, 0, 0.32); note(1, DBAC[ni] / 2, 420, 1, 0.25); } }
+  // FSR 3.1 render test: a spinning wireframe µ cube
+  const char* o = getenv("DEK_OUT"); const char* md = getenv("DEK_MODE"); snprintf(l, 64, "%s TEST: %dX%d > %s", md ? md : "FSR", FW, FH, o ? o : "PANEL"); at(0, 16, l, TH.accent);
+  double a = s * 0.06, c = cos(a), sn = sin(a), cb = cos(0.5), sb = sin(0.5); int P[8][2];
+  for (int i = 0; i < 8; i++) { double x = (i & 1) ? 1 : -1, y = (i & 2) ? 1 : -1, z = (i & 4) ? 1 : -1; double x1 = x * c + z * sn, z1 = -x * sn + z * c; double y1 = y * cb - z1 * sb, z2 = y * sb + z1 * cb; double k = 34 / (3.2 - z2 * 0.6); P[i][0] = SX + 250 + (int)(x1 * k); P[i][1] = SY + 150 + (int)(y1 * k); }
+  static const int E[12][2] = {{0,1},{2,3},{4,5},{6,7},{0,2},{1,3},{4,6},{5,7},{0,4},{1,5},{2,6},{3,7}};
+  for (int e = 0; e < 12; e++) line(P[E[e][0]][0], P[E[e][0]][1], P[E[e][1]][0], P[E[e][1]][1], e < 4 ? TH.accent : TH.text);
+  chr(SX + 242, SY + 142, 0xb5, 0xffffff, 2, 0, 0);
+  if (s >= 150) { page = MENU; pt0 = idle0 = T; note(0, 523.25, 120, 0, 0.3); note(1, 659.25, 160, 0, 0.25); note(2, 783.99, 220, 1, 0.3); }
+}
+static void menu_page(void) {
+  frame_bg(); int s = TH.tscale;
+  ctext(SY + 4, TH.title, TH.titlec, s); ctext(SY + 6 + 9 * s, TH.sub, TH.dim, 1);
+  int y0 = (4 + (s == 2 ? 1 : 0)) * 8 + 2;
+  for (int i = 0; i < nit && i < 16; i++) { char l[48]; snprintf(l, 48, "%2d %-24.24s", i + 1, it[i].label); int y = SY + y0 + i * 9;
+    if (i == sel) { rect(SX + 8, y - 1, 27 * 8, 10, TH.hibg); text(SX + 8, y, l, TH.hitext, 1); }
+    else text(SX + 8, y, l, it[i].ok ? TH.text : TH.dim, 1); }
+  // the picked item's sprite, big, in a frame on the right
+  int ss = TH.sscale, bx = SX + 320 - 24 * (ss > 3 ? 3 : ss) - 14, by = SY + 44;   // below the subtitle
+  int sw = 24 * (ss > 3 ? 3 : ss), sh = 21 * (ss > 3 ? 3 : ss); rect(bx - 4, by - 4, sw + 8, sh + 8, TH.dim); rect(bx - 2, by - 2, sw + 4, sh + 4, TH.screen);
+  if (nit && it[sel].spr >= 0) sprite(it[sel].spr, bx, by + (int)(sin(T * 0.08) * 2), ss > 3 ? 3 : ss);
+  if (nit) {   // note under the box, wrapped to the space left of the screen edge (2 lines)
+    const char* nt = it[sel].note[0] ? it[sel].note : (it[sel].ok ? "READY" : "NOT ON THIS NODE"); int w = (SX + 320 - (bx - 4)) / 8, n = (int)strlen(nt); char l[64];
+    int cut = n <= w ? n : w; if (n > w) for (int k = w; k > 0; k--) if (nt[k] == ' ') { cut = k; break; }
+    snprintf(l, 64, "%.*s", cut, nt); text(bx - 4, by + sh + 8, l, it[sel].ok ? TH.accent : TH.dim, 1);
+    if (cut < n) { const char* r = nt + cut; while (*r == ' ') r++; snprintf(l, 64, "%.*s", w, r); text(bx - 4, by + sh + 17, l, it[sel].ok ? TH.accent : TH.dim, 1); } }
+  at(1, 21, "ENTER PLAYS  TAB THEME  HOLD ESC: SHELL", TH.dim);
+  char l[64]; snprintf(l, 64, "THEME: %.16s", TH.name); at(1, 22, l, TH.dim);
+  if (status[0] && T - statusT < FPS * 4) at(1, 23, status, TH.accent); else cursor(1, 23);
+  int tl = tlen(TH.ticker) * 8, off = (int)((T * 2) % (tl ? tl : 1)); for (int k = 0; k < 2; k++) text(SX - off + k * tl, FH - 22, TH.ticker, TH.accent, 1);
+  for (int y = FH - 24; y < FH - 12; y++) for (int x = 0; x < SX; x++) fb[y * FW + x] = TH.border;   // keep the ticker inside the screen width
+  for (int y = FH - 24; y < FH - 12; y++) for (int x = SX + 320; x < FW; x++) fb[y * FW + x] = TH.border;
+}
+static void show_page(void) {   // the sprite show: every sprite, no glitches
+  frame_bg(); ctext(SY + 4, "SPRITE SHOW", TH.titlec, 1); ctext(SY + 14, "C64 MULTICOLOUR, 24X21, FSR 3.1", TH.dim, 1);
+  for (int i = 0; i < DEK_NSPR; i++) { int cx = i % 5, cy = i / 5; int x = SX + 12 + cx * 62, y = SY + 30 + cy * 56 + (int)(sin((T + i * 9) * 0.1) * 2);
+    sprite(i, x, y, 2); char n[16]; snprintf(n, 16, "%.7s", dek_spr_name[i]); text(x, y + 44, n, TH.text, 1); }
+}
+static void ready_page(void) { frame_bg(); ctext(SY + 8, TH.title, TH.text, 1); at(0, 4, "READY.", TH.text); long t = T - pt0; if (t > 40) at(0, 5, "RUN", TH.text); cursor(t > 40 ? 3 : 0, 5); }
+
+static void pick(void) {
+  Item* x = &it[sel]; if (!x->ok) { snprintf(status, 64, "?NOT ON THIS NODE: %.20s", x->note[0] ? x->note : x->need); statusT = T; buzz(); return; }
+  FILE* f = fopen("/tmp/dek_choice", "w"); if (f) { fprintf(f, "%s\n", x->cmd); fclose(f); }
+  note(0, 523.25, 90, 0, 0.3); note(1, 783.99, 140, 0, 0.25); note(2, 1046.5, 200, 1, 0.3); page = PICK; pt0 = T;
+}
+static void save_theme(void) { char p[300]; snprintf(p, 300, "%s/dek/os/theme.cur", home()); FILE* f = fopen(p, "w"); if (f) { fprintf(f, "%d\n", cur); fclose(f); } }
+
+// ---------- libretro ----------
+void retro_set_environment(env_t e) { env = e; }
+void retro_set_video_refresh(vid_t v) { vid = v; }
+void retro_set_audio_sample(void* a) { (void)a; } void retro_set_audio_sample_batch(abatch_t a) { ab = a; }
+void retro_set_input_poll(poll_t p) { ip = p; } void retro_set_input_state(inst_t s) { is = s; }
+void retro_init(void) {} void retro_deinit(void) {} unsigned retro_api_version(void) { return 1; }
+void retro_get_system_info(struct retro_system_info* i) { memset(i, 0, sizeof *i); i->library_name = "dekmenu"; i->library_version = "0.2"; i->valid_extensions = "dek"; i->need_fullpath = true; }
+void retro_get_system_av_info(struct retro_system_av_info* a) { memset(a, 0, sizeof *a); a->geometry.base_width = a->geometry.max_width = FW; a->geometry.base_height = a->geometry.max_height = FH; a->geometry.aspect_ratio = (float)FW / FH; a->timing.fps = FPS; a->timing.sample_rate = RATE; }
+bool retro_load_game(const struct retro_game_info* g) {
+  int fmt = 1; env(10, &fmt); struct kbcb_s k = {kb}; env(12, &k);
+  const char* fp = getenv("FONT"); FILE* f = fopen(fp ? fp : "/media/mudata/mu/fsr/font8x8.bin", "rb"); if (f) { if (fread(font, 1, 768, f) != 768) memset(font, 0, sizeof font); fclose(f); }
+  if (getenv("DEK_FONT")) load_psf(getenv("DEK_FONT"));   // crisp console 8x8 (cp850) over the kit font
+  const char* css = getenv("DEKCSS"); if (css) { char b[1024]; snprintf(b, sizeof b, "%s", css); char* sv = 0; for (char* p = strtok_r(b, ":", &sv); p && nth < 8; p = strtok_r(0, ":", &sv)) tload(&th[nth++], p); }
+  if (!nth) tdef(&th[nth++]);
+  for (int i = 0; i < nth; i++) tfix(&th[i]);
+  cur = getenv("DEK_THEME") ? atoi(getenv("DEK_THEME")) : 0; if (cur < 0 || cur >= nth) cur = 0;   // default theme index; theme.cur (last TAB pick) wins
+  char p[300]; snprintf(p, 300, "%s/dek/os/theme.cur", home()); if ((f = fopen(p, "r"))) { if (fscanf(f, "%d", &cur) != 1 || cur < 0 || cur >= nth) cur = 0; fclose(f); }
+  load_items(g->path); rng ^= (unsigned)getpid() * 2654435761u;
+  if (getenv("DEK_BOOT") && atoi(getenv("DEK_BOOT"))) page = BOOT; pt0 = idle0 = 0; return nit > 0;
+}
+void retro_run(void) {
+  if (ip) ip(); memcpy(pad0, pad, sizeof pad); for (int i = 0; i < 12; i++) pad[i] = is ? is(0, 1, 0, (unsigned)i) : 0;
+  int any = 0; for (int i = 0; i < 12; i++) if (pressed(i)) any = 1; if (nkb) any = 1;
+  if (page == BOOT) { int c0 = cur; cur = 0; if (any && T - pt0 > 30) { cur = c0; page = MENU; pt0 = idle0 = T; } else { boot_page(); if (page == BOOT) { cur = c0; vid(fb, FW, FH, FW * 4); audio(); T++; return; } cur = c0; } }   // boot is always C64 (theme 0)
+  if (page == SHOW || page == READY) { if (any) { page = MENU; idle0 = T; blip(); any = 0; nkb = 0; } }
+  if (page == MENU) {
+    if (pressed(4)) { sel = (sel + nit - 1) % nit; blip(); } if (pressed(5)) { sel = (sel + 1) % nit; blip(); }
+    if (pressed(2) || pressed(6) || pressed(7)) { int d = pressed(6) ? -1 : 1; cur = (cur + nth + d) % nth; save_theme(); note(0, 330 + cur * 60, 90, 1, 0.3); gnext = T + 20; }
+    for (int i = 0; i < nkb; i++) { int k = kbq[i]; if (k >= '1' && k <= '9' && k - '1' < nit) { sel = k - '1'; blip(); } if (k == 't') { cur = (cur + 1) % nth; save_theme(); } if (k == 's') { page = SHOW; pt0 = T; } }
+    if (pressed(3) || pressed(8)) pick();
+    if (any) idle0 = T; if (page == MENU && T - idle0 > FPS * 30) { page = SHOW; pt0 = T; }
+  }
+  nkb = 0;
+  if (page == SHOW && T - pt0 > FPS * 12) { page = READY; pt0 = T; }
+  if (page == READY && T - pt0 > FPS * 3) { page = MENU; pt0 = idle0 = T; }
+  if (page == MENU) { menu_page(); glitch_maybe(); } else if (page == SHOW) show_page(); else if (page == READY) { ready_page(); glitch_maybe(); }
+  else if (page == PICK) { menu_page(); stripes(); char l[48]; snprintf(l, 48, "LOADING %.24s", it[sel].label); rect(SX + 8, SY + 23 * 8, 36 * 8, 8, TH.screen); at(1, 23, l, TH.accent);
+    if (T - pt0 == 1 || (T - pt0) % 4 == 0) note(2, 300 + rnd() % 2000, 40, 2, 0.1); if (T - pt0 > 30) { bool b = true; env(7, &b); } }
+  vid(fb, FW, FH, FW * 4); audio(); T++;
+}
+void retro_unload_game(void) {}
+void retro_reset(void) {} unsigned retro_get_region(void) { return 1; }
+void* retro_get_memory_data(unsigned i) { (void)i; return 0; } size_t retro_get_memory_size(unsigned i) { (void)i; return 0; }
+size_t retro_serialize_size(void) { return 0; } bool retro_serialize(void* d, size_t s) { (void)d; (void)s; return false; } bool retro_unserialize(const void* d, size_t s) { (void)d; (void)s; return false; }
+void retro_cheat_reset(void) {} void retro_cheat_set(unsigned i, bool e, const char* c) { (void)i; (void)e; (void)c; }
+bool retro_load_game_special(unsigned t, const struct retro_game_info* g, size_t n_) { (void)t; (void)g; (void)n_; return false; }
+void retro_set_controller_port_device(unsigned p, unsigned d) { (void)p; (void)d; }
