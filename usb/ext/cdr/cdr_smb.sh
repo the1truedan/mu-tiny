@@ -10,8 +10,9 @@ S=${MU_CDR_SHARE:-/mnt/ai-data/games/cdr}; mode=${2:-fsr1}; secs=${3:-86400}; R=
 DIR=.; ARGS=; SIZE=640x480; BOXENV=; . "$E/game.conf"; TITLE=${TITLE:-$IMG}
 grep -q " ${S%/games/cdr} " /proc/mounts || mount "${S%/games/cdr}" 2>/dev/null
 [ -f "$S/$IMG" ] && [ -f "$S/wine-gl.sqsh" ] || { echo "?DEVICE NOT PRESENT  $S/$IMG (share not mounted?)"; exit 1; }
-end() { docker logs mu_cdr > /tmp/mu_cdr.log 2>&1; docker rm -f mu_cdr >/dev/null 2>&1; for m in game lo root; do umount $R/$m 2>/dev/null; done; umount $R 2>/dev/null; rmdir $R 2>/dev/null; chvt 2 2>/dev/null; chvt 1 2>/dev/null; }
-end; trap end EXIT; trap 'exit 130' INT TERM HUP; modprobe -q squashfs; modprobe -q loop; modprobe -q overlay
+end() { [ -n "${OTHER:-}" ] && kill -CONT $OTHER 2>/dev/null; docker logs mu_cdr > /tmp/mu_cdr.log 2>&1; docker rm -f mu_cdr >/dev/null 2>&1; for m in game lo root; do umount $R/$m 2>/dev/null; done; umount $R 2>/dev/null; rmdir $R 2>/dev/null; chvt 2 2>/dev/null; chvt 1 2>/dev/null; }
+end; OTHER=$(pgrep -x fsrvk | tr "\n" " "); [ -n "$OTHER" ] && kill -STOP $OTHER  # pause the menu demo player: two players on one screen double-render and skew the numbers (Dan 12/02)
+trap end EXIT; trap 'exit 130' INT TERM HUP; modprobe -q squashfs; modprobe -q loop; modprobe -q overlay
 mkdir -p $R && mount -t tmpfs -o size=${RAMLAYER:-640m},mode=755 tmpfs $R && mkdir -p $R/root $R/lo $R/game $R/u/up $R/u/wk $R/x $R/bin && chmod 777 $R/x || exit 1
 mount -t squashfs -o loop,ro,nodev,nosuid "$S/wine-gl.sqsh" $R/root && mount -t squashfs -o loop,ro,nodev,nosuid "$S/$IMG" $R/lo || { echo "?MOUNT"; exit 1; }
 mount -t overlay overlay -o lowerdir=$R/lo,upperdir=$R/u/up,workdir=$R/u/wk $R/game || { echo "?MOUNT overlay"; exit 1; }
