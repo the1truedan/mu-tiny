@@ -1,0 +1,3 @@
+# SNES (bsnes). Values checked against the core's own list (fsrvk OPTLIST=1, 12/02). Fast PPU and fast DSP are already the
+# defaults, so speed has to come from the upscale mode (auto-tune), not from here.
+bsnes_ppu_no_sprite_limit=ON

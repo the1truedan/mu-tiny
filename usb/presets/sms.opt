@@ -1,0 +1,3 @@
+# SMS (Gearsystem). Values checked against the core's own list (fsrvk OPTLIST=1, 12/02).
+gearsystem_hide_left_bar=Auto    # hide the blank 8 px column SMS games scroll behind
+gearsystem_no_sprite_limit=Enabled

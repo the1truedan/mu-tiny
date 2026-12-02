@@ -1,0 +1,2 @@
+# NES (Nestopia). Values checked against the core's own list (fsrvk OPTLIST=1, 12/02). Defaults already crop 8 px top and bottom.
+nestopia_nospritelimit=enabled   # no 8-per-line sprite flicker; a few games use the limit on purpose, set disabled for those

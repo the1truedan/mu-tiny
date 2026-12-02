@@ -5,6 +5,7 @@ genesis|GENESIS|fsr/emu/MUTINY.MD|sh mu_play.sh genesis|CLOWNMDEMU CORE
 snes|SNES|fsr/emu/MUTINY.SFC|sh mu_play.sh snes|BSNES CORE
 doom|DOOM SHAREWARE E1|fsr/doom/doom1.wad|sh mu_play.sh doom1|DOOM1.WAD V1.9
 freedoom|FREEDOOM|fsr/doom/freedoom1.wad|sh mu_play.sh freedoom|PRBOOM CORE
+doom|DOOM (DOS, SMB3)|/mnt/ai-data/games/dos/doom_sw.conf|sh mu_play.sh doomdos|DOSBOX OFF TOWER SHARE
 gta|GTA III|ext/gta3/run.sh|sh ext/gta3/run.sh|ASUS NODE: WINE BOX
 gta|GTA 1997 (GTA6/0)|ext/gta60/run.sh|sh ext/gta60/run.sh|YOUR OWN COPY, WINE
 deusex|DEUS EX|ext/deusex/run.sh|sh ext/deusex/run.sh|ASUS NODE: WINE BOX
