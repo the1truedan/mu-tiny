@@ -49,7 +49,7 @@ apk update
 apk add openssh doas docker chrony e2fsprogs dnsmasq
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
 # rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
-apk add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 py3-numpy vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
+apk add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 py3-numpy vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
 # GPU firmware: diskless /lib/firmware is the read-only modloop (the extended ISO already ships it); add packages only if writable
 if touch /lib/firmware/.mu_w 2>/dev/null; then rm -f /lib/firmware/.mu_w
 	apk add linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia
@@ -57,10 +57,11 @@ else echo "firmware: /lib/firmware is read-only (modloop); using the firmware it
 [ "${MU_LITE:-0}" = 1 ] || apk add opencl mesa-rusticl
 
 # 2. Naming + DHCP every boot (also writes /etc/network/interfaces)
+# MU_KEEP_NET=1: a disk install with its own name and static address (e.g. the Acer at .6) keeps them; mu-name not enabled
 install -m 0755 "$HERE/mu-name" /etc/init.d/mu-name
-rc-update add mu-name boot
+if [ "${MU_KEEP_NET:-0}" = 1 ]; then echo "MU_KEEP_NET=1: hostname $(hostname) and /etc/network/interfaces kept"
+else rc-update add mu-name boot; rc-service mu-name start; fi
 rc-update add networking boot
-rc-service mu-name start
 
 # 3. User, doas, ssh keys only
 id "$U" >/dev/null 2>&1 || adduser -D -s /bin/ash "$U"
@@ -102,7 +103,9 @@ EOF
 chmod 0755 /etc/local.d/mu-mu-tiny.start
 # force-wake/power max (mu_max.sh) while the stick holds mu/nosleep; created here, delete it to let the node idle
 [ "${MU_SLEEP_OK:-0}" = 1 ] || touch "$HERE/nosleep" 2>/dev/null
-printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
+# <kit>/menu_at_boot present (MU_MENU_BOOT=1 creates it): the launcher opens on tty1 right after the PWNED screen; ESC leaves it for SHIFT+D/M keys
+[ "${MU_MENU_BOOT:-0}" = 1 ] && touch "$HERE/menu_at_boot" 2>/dev/null
+printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; [ -f %s/menu_at_boot ] && python3 %s/mu_menu.py; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
 chmod 0755 /etc/local.d/mu-pwned.start
 rc-update add local default
 /etc/local.d/mu-mu-tiny.start || true
