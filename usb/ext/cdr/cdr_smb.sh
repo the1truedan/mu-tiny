@@ -1,0 +1,30 @@
+#!/bin/sh
+# cdr_smb.sh GAMEDIR [fsr1|fsr3|fsr3ag] [seconds]: YOUR copy of a Windows game, packed as squashfs on the LAN share, played on this node's GPU.
+# The image is mounted read-only straight off SMB3; a small RAM layer takes the game's writes (logs, settings), dropped at exit.
+# 32-bit Wine box: no network, no capabilities, read-only root. Screen goes through the FSR player. Root (doas). Dan 12/02.
+# GAMEDIR/game.conf sets: IMG (squashfs on the share), DIR, EXE, ARGS, SIZE, TITLE, BOXENV, optional prep() run in the game folder.
+# Env: MU_CDR_SHARE (default /mnt/ai-data/games/cdr), MEM (box memory cap, default 3g). Hold ESC 1 s to quit, F9 stats, F11 mute.
+E=$(cd "$1" 2>/dev/null && pwd) || { echo "?FILE NOT FOUND  $1"; exit 1; }; C=$(cd "$(dirname "$0")" && pwd); M=$(cd "$C/../.." && pwd); K=$M/fsr
+S=${MU_CDR_SHARE:-/mnt/ai-data/games/cdr}; mode=${2:-fsr1}; secs=${3:-86400}; R=/run/mu_cdr; T0=$(date +%s)
+[ "$(id -u)" = 0 ] || { echo "?NOT OWNER  run with doas"; exit 1; }
+DIR=.; ARGS=; SIZE=640x480; BOXENV=; . "$E/game.conf"; TITLE=${TITLE:-$IMG}
+grep -q " ${S%/games/cdr} " /proc/mounts || mount "${S%/games/cdr}" 2>/dev/null
+[ -f "$S/$IMG" ] && [ -f "$S/wine-gl.sqsh" ] || { echo "?DEVICE NOT PRESENT  $S/$IMG (share not mounted?)"; exit 1; }
+end() { docker logs mu_cdr > /tmp/mu_cdr.log 2>&1; docker rm -f mu_cdr >/dev/null 2>&1; for m in game lo root; do umount $R/$m 2>/dev/null; done; umount $R 2>/dev/null; rmdir $R 2>/dev/null; chvt 2 2>/dev/null; chvt 1 2>/dev/null; }
+end; trap end EXIT; trap 'exit 130' INT TERM HUP; modprobe -q squashfs; modprobe -q loop; modprobe -q overlay
+mkdir -p $R && mount -t tmpfs -o size=${RAMLAYER:-640m},mode=755 tmpfs $R && mkdir -p $R/root $R/lo $R/game $R/u/up $R/u/wk $R/x $R/bin && chmod 777 $R/x || exit 1
+mount -t squashfs -o loop,ro,nodev,nosuid "$S/wine-gl.sqsh" $R/root && mount -t squashfs -o loop,ro,nodev,nosuid "$S/$IMG" $R/lo || { echo "?MOUNT"; exit 1; }
+mount -t overlay overlay -o lowerdir=$R/lo,upperdir=$R/u/up,workdir=$R/u/wk $R/game || { echo "?MOUNT overlay"; exit 1; }
+cp "$S/xgrab" "$S/xkeys" "$C/winegl" $R/bin/ && chmod 755 $R/bin/*; (cd "$R/game/$DIR" 2>/dev/null && command -v prep >/dev/null && prep)
+G=$(ls /dev/dri/renderD* | head -1); A=$(awk -F: '$1=="audio"{print $3}' /etc/group)
+V=""; for d in usr usr/lib:lib usr/bin:bin etc opt; do V="$V -v $R/root/${d%%:*}:/${d##*:}:ro"; done
+V="$V -v $R/bin/winegl:/usr/local/bin/winegl:ro -v $R/bin/xgrab:/usr/local/bin/xgrab:ro -v $R/bin/xkeys:/usr/local/bin/xkeys:ro"
+T1=$(date +%s); docker run -d --name mu_cdr --init --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory ${MEM:-3g} -u 0 --device $G $([ -d /dev/snd ] && echo "--device /dev/snd") --tmpfs /tmp:mode=1777,exec --shm-size 256m $V -v $R/x:/x -v $R/game:/game -e SIZE=$SIZE -e DIR="$DIR" -e EXE="$EXE" -e ARGS="$ARGS" $BOXENV --entrypoint /usr/local/bin/winegl alpine:latest >/dev/null || { echo "?BOX"; exit 1; }
+printf %s $R/x > $R/c
+if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
+export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin TITLE UP=1 ESCHOLD=1 WARM=1 CANVAS=$SIZE MUTECMD="amixer -q sset Master"
+case $mode in fsr3) export UP=3;; fsr3ag) export UP=3 REACT=${REACT:-4};; esac
+IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=$((H * 4 / 3 / 2 * 2))
+for i in $(seq 300); do [ -s $R/x/Xvfb_screen0 ] && break; sleep .1; done; T2=$(date +%s)
+echo "LOAD|$TITLE|$mode|mount+box $((T1 - T0)) s|screen up $((T2 - T0)) s|from $S" | tee -a /tmp/mu_cdr_load.log; MUTE= sh "$M/mu_unmute.sh" 2>/dev/null
+"$K/fsrvk" "$GPU" /tmp play "$M/ext/gta60/x11_libretro.so" $R/c "$W" "$H" "$secs"; echo "DRAWN|$TITLE|game frames/s per 5 s: $(cat $R/x/*.fps 2>/dev/null)"; cp $R/x/Xvfb_screen0 /tmp/mu_cdr_last.xwd 2>/dev/null; [ -f $R/game/Game.log ] && cp $R/game/Game.log /tmp/mu_cdr_game.log

@@ -6,10 +6,10 @@ snes|SNES|fsr/emu/MUTINY.SFC|sh mu_play.sh snes|BSNES CORE
 doom|DOOM SHAREWARE E1|fsr/doom/doom1.wad|sh mu_play.sh doom1|DOOM1.WAD V1.9
 freedoom|FREEDOOM|fsr/doom/freedoom1.wad|sh mu_play.sh freedoom|PRBOOM CORE
 doom|DOOM (DOS, SMB3)|/mnt/ai-data/games/dos/doom_sw.conf|sh mu_play.sh doomdos|DOSBOX OFF TOWER SHARE
-gta|GTA III|ext/gta3/run.sh|sh ext/gta3/run.sh|ASUS NODE: WINE BOX
+gta|GTA III|ext/gta3/run.sh|sh ext/gta3/run.sh|WINE BOX OFF TOWER SHARE (SMB3)
 gta|GTA 1997 (GTA6/0)|ext/gta60/run.sh|sh ext/gta60/run.sh|YOUR OWN COPY, WINE
 deusex|DEUS EX|ext/deusex/run.sh|sh ext/deusex/run.sh|ASUS NODE: WINE BOX
-crysis|CRYSIS|ext/crysis/run.sh|sh ext/crysis/run.sh|ASUS NODE: CAN IT RUN
+crysis|CRYSIS|ext/crysis/run.sh|sh ext/crysis/run.sh|CAN IT RUN? OFF TOWER SHARE (SMB3)
 freddy|FRANTIC FREDDY (C64)|dek/c64/frantic.d64|sh mu_play.sh c64 dek/c64/frantic.d64|NEEDS YOUR D64 + VICE
 show|SHIFT+D SHOW (FSR 3.1 FG)|fsr/fsrvk|python3 mu_demo_gl.py|FRAME GENERATION
 shell|TEXT MENU / SHELL|-|python3 mu_menu.py|THE OLD LAUNCHER

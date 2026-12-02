@@ -1,0 +1,15 @@
+#!/bin/sh
+# Inside the box. Sway with no screen draws on the one GPU passed in, a rooted Xwayland sits on it, Wine draws through the GPU, xgrab copies the screen to /x.
+export HOME=/tmp/h WINEPREFIX=/tmp/h/w XDG_RUNTIME_DIR=/tmp/r WINEDEBUG=${WINEDEBUG:--all} WINEDLLOVERRIDES="mscoree,mshtml=$OVR" WINEARCH=win32
+mkdir -p -m 700 $HOME $XDG_RUNTIME_DIR; rm -f /x/keys /x/Xvfb_screen0; mkfifo -m 666 /x/keys; S=${SIZE:-640x480}
+G=$(ls /dev/dri/renderD* 2>/dev/null | head -1)
+if [ -n "$G" ] && [ -z "$SOFT" ]; then export WLR_RENDER_DRM_DEVICE=$G WLR_RENDERER=gles2; else export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1; fi
+printf "output HEADLESS-1 mode %s@60Hz\nxwayland disable\ndefault_border none\nexec Xwayland :7 -geometry %s -fullscreen -nolisten tcp -ac\n" $S $S > /tmp/sway.conf
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c /tmp/sway.conf > /x/sway.log 2>&1 &
+i=0; until [ -S /tmp/.X11-unix/X7 ]; do sleep .2; i=$((i+1)); [ $i = 100 ] && { cat /x/sway.log; exit 1; }; done
+export DISPLAY=:7; glxinfo -B 2>&1 | grep -E "renderer string|core profile version" | tee /x/gl.txt
+xkeys :7 /x/keys & xgrab :7 /x/Xvfb_screen0 &
+cp -r /opt/prefix $WINEPREFIX; wine reg delete "HKCU\\Software\\Wine\\Direct3D" /v renderer /f >/dev/null 2>&1
+[ -d /cd ] && { ln -sfn /cd $WINEPREFIX/dosdevices/d:; wine reg add "HKLM\\Software\\Wine\\Drives" /v d: /d cdrom /f >/dev/null 2>&1; wineserver -k; }
+[ -f /game.reg ] && wine regedit /S Z:\\game.reg
+cd "/game/${DIR:-.}" && wine ${EXE:?} $ARGS; echo "exit $?"; wineserver -w
