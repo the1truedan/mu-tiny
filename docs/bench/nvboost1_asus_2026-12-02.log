@@ -1,0 +1,37 @@
+# NvBoost=1 on the Asus GT 745M (Kepler NVE7), nouveau reload, Dan 12/02. NES 1440x1080 uncapped, no panel. Script: boost1.sh
+== BASELINE (config (null))
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 836 MHz memory 1800 MHz
+temp=48C
+{"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 28.61, "ms": 75.1}
+{"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 28.59, "ms": 75.1}
+FSR 1|fps 77.4|low1 74.7|gpu_ms 9.87|gpu_busy 76
+FSR 3.1|fps 28.1|low1 27.3|gpu_ms 31.51|gpu_busy 89
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 836 MHz memory 1800 MHz
+temp=53C
+== RELOAD NvBoost=1
+RELOAD_OK
+07: core 405 MHz memory 810 MHz
+0a: core 405-1045 MHz memory 1600 MHz
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+temp=52C
+run 1: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.3, "ms": 68.6}
+run 2: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.3, "ms": 68.6}
+run 3: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.33, "ms": 68.5}
+run 4: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.31, "ms": 68.6}
+run 5: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.3, "ms": 68.6}
+run 6: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.3, "ms": 68.6}
+WRONG_OR_MISSING 0/6
+FSR 1|fps 79.8|low1 77.7|gpu_ms 9.39|gpu_busy 75
+FSR 3.1|fps 29.9|low1 29.1|gpu_ms 29.32|gpu_busy 88
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+temp=56C
+[17023.624441] nouveau 0000:04:00.0: fifo: fault 00 [READ] at 000000000125e000 engine 08 [HOST1] client 06 [HUB/HOST] reason 02 [PTE] on cha
+[58553.442613] nouveau 0000:04:00.0: bus: MMIO write of ffff8b1f FAULT at 6013d4 [ PRIVRING ]
+[58553.452036] nouveau 0000:04:00.0: bus: MMIO write of ffffffff FAULT at 10ecc0 [ PRIVRING ]
+ALLDONE

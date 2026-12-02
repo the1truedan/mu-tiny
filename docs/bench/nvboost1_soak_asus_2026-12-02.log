@@ -1,0 +1,61 @@
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+1 UP3 FSR 3.1|fps 29.8|gpu_ms 29.39
+1 UP1 FSR 1|fps 80.1|gpu_ms 9.39
+1 temp 56C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+2 UP3 FSR 3.1|fps 29.9|gpu_ms 29.32
+2 UP1 FSR 1|fps 80.1|gpu_ms 9.39
+2 temp 57C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+3 UP3 FSR 3.1|fps 29.9|gpu_ms 29.33
+3 UP1 FSR 1|fps 80.3|gpu_ms 9.39
+3 temp 54C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+4 UP3 FSR 3.1|fps 29.9|gpu_ms 29.36
+4 UP1 FSR 1|fps 80.4|gpu_ms 9.39
+4 temp 53C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+5 UP3 FSR 3.1|fps 29.9|gpu_ms 29.34
+5 UP1 FSR 1|fps 80.4|gpu_ms 9.39
+5 temp 55C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+6 UP3 FSR 3.1|fps 29.9|gpu_ms 29.36
+6 UP1 FSR 1|fps 80.4|gpu_ms 9.39
+6 temp 58C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+7 UP3 FSR 3.1|fps 29.9|gpu_ms 29.33
+7 UP1 FSR 1|fps 80.4|gpu_ms 9.39
+7 temp 55C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+8 UP3 FSR 3.1|fps 29.9|gpu_ms 29.34
+8 UP1 FSR 1|fps 79.9|gpu_ms 9.39
+8 temp 54C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+9 UP3 FSR 3.1|fps 30.0|gpu_ms 29.32
+9 UP1 FSR 1|fps 80.5|gpu_ms 9.39
+9 temp 53C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+10 UP3 FSR 3.1|fps 30.0|gpu_ms 29.32
+10 UP1 FSR 1|fps 80.3|gpu_ms 9.39
+10 temp 55C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+11 UP3 FSR 3.1|fps 29.8|gpu_ms 29.37
+11 UP1 FSR 1|fps 80.6|gpu_ms 9.39
+11 temp 57C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+12 UP3 FSR 3.1|fps 29.8|gpu_ms 29.34
+12 UP1 FSR 1|fps 80.2|gpu_ms 9.39
+12 temp 55C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+13 UP3 FSR 3.1|fps 29.9|gpu_ms 29.37
+13 UP1 FSR 1|fps 80.4|gpu_ms 9.39
+13 temp 54C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+14 UP3 FSR 3.1|fps 29.9|gpu_ms 29.35
+14 UP1 FSR 1|fps 80.6|gpu_ms 9.39
+14 temp 55C 0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+SOAK loops 14 bad 0 tmax 58C
+new nouveau dmesg lines:
+SOAKDONE
