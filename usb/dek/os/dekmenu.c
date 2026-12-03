@@ -167,7 +167,7 @@ static void tape(int x, int y, uint32_t c) {   // the little VHS tape, 22x8: she
   rect(x, y, 22, 8, c); rect(x + 2, y + 1, 18, 2, dek_pal[1]); rect(x + 4, y + 4, 4, 3, dek_pal[15]); rect(x + 14, y + 4, 4, 3, dek_pal[15]);
 }
 static void lan_badge(void) {   // bottom right of the menu: flashing tape + DAYS LATE = N
-  int on = (T / 25) & 1; char l[24]; snprintf(l, 24, "DAYS LATE = %d", npeer > 99 ? 99 : npeer);
+  int on = (T / 25) & 1; char l[24]; int nn = npeer > 99 ? 99 : npeer; snprintf(l, 24, nn < 10 ? "DAYS LATE = %d" : "DAYS LATE=%d", nn);
   if (on) tape(SX + 23 * 8 + 1, SY + 22 * 8, dek_pal[0]); at(26, 22, l, on ? TH.accent : TH.text);
 }
 static void lan_page(void) {
@@ -296,7 +296,9 @@ static void menu_page(void) {
   int y0 = (4 + (s == 2 ? 1 : 0)) * 8 + 2;
   // the list scrolls inside the rows above the footer (row 21), so items never print over the footer (Dan 12/02 "two layers")
   int vis = (21 * 8 - 2 - y0) / 9, top = sel >= vis ? sel - vis + 1 : 0; if (vis < 1) vis = 1;
-  if (top > 0) text(SX, SY + y0, "\x5e", TH.dim, 1); if (top + vis < nit) text(SX, SY + y0 + (vis - 1) * 9, "v", TH.dim, 1);
+  for (int k = 0; k < 3; k++) {   // small triangles in the left margin: more items above / below
+    if (top > 0) rect(SX + 3 - k, SY + y0 + 1 + k, 1 + 2 * k, 1, TH.dim);
+    if (top + vis < nit) rect(SX + 3 - k, SY + y0 + (vis - 1) * 9 + 5 - k, 1 + 2 * k, 1, TH.dim); }
   for (int i = top; i < nit && i < top + vis; i++) { char l[48]; snprintf(l, 48, "%2d %-24.24s", i + 1, it[i].label); int y = SY + y0 + (i - top) * 9;
     if (i == sel) { rect(SX + 8, y - 1, 27 * 8, 10, TH.hibg); text(SX + 8, y, l, TH.hitext, 1); }
     else text(SX + 8, y, l, it[i].ok ? TH.text : TH.dim, 1); }
@@ -304,12 +306,10 @@ static void menu_page(void) {
   int ss = TH.sscale, bx = SX + 320 - 24 * (ss > 3 ? 3 : ss) - 14, by = SY + 44;   // below the subtitle
   int sw = 24 * (ss > 3 ? 3 : ss), sh = 21 * (ss > 3 ? 3 : ss); rect(bx - 4, by - 4, sw + 8, sh + 8, TH.dim); rect(bx - 2, by - 2, sw + 4, sh + 4, TH.screen);
   if (nit && it[sel].spr >= 0) sprite(it[sel].spr, bx, by + (int)(sin(T * 0.08) * 2), ss > 3 ? 3 : ss);
-  if (nit) {   // note under the box, wrapped to the space left of the screen edge (2 lines)
-    char ln[24]; snprintf(ln, 24, "DAYS LATE = %d", npeer);
-    const char* nt = !strcmp(it[sel].cmd, "@lan") ? ln : it[sel].note[0] ? it[sel].note : (it[sel].ok ? "READY" : "NOT ON THIS NODE"); int w = (SX + 320 - (bx - 4)) / 8, n = (int)strlen(nt); char l[64];
-    int cut = n <= w ? n : w; if (n > w) for (int k = w; k > 0; k--) if (nt[k] == ' ') { cut = k; break; }
-    snprintf(l, 64, "%.*s", cut, nt); text(bx - 4, by + sh + 8, l, it[sel].ok ? TH.accent : TH.dim, 1);
-    if (cut < n) { const char* r = nt + cut; while (*r == ' ') r++; snprintf(l, 64, "%.*s", w, r); text(bx - 4, by + sh + 17, l, it[sel].ok ? TH.accent : TH.dim, 1); } }
+  if (nit) {   // note under the box: ONE line, never wrapped (Dan 12/02 "no line wrap, shorten words"); menu.dek notes are written to fit (11 chars)
+    char ln[16]; int n = npeer > 99 ? 99 : npeer; snprintf(ln, 16, n < 10 ? "%d DAYS LATE" : "%d LATE", n);
+    const char* nt = !strcmp(it[sel].cmd, "@lan") ? ln : it[sel].note[0] ? it[sel].note : (it[sel].ok ? "READY" : "NOT HERE");
+    int w = (SX + 320 - (bx - 4)) / 8; char l[64]; snprintf(l, 64, "%.*s", w < 63 ? w : 63, nt); text(bx - 4, by + sh + 8, l, it[sel].ok ? TH.accent : TH.dim, 1); }
   at(1, 21, "ENTER PLAYS  TAB THEME  HOLD ESC: SHELL", TH.dim);
   char l[64]; snprintf(l, 64, "THEME: %.12s", TH.name); at(1, 22, l, TH.dim); lan_badge();
   if (status[0] && T - statusT < FPS * 4) at(1, 23, status, TH.accent); else cursor(1, 23);
