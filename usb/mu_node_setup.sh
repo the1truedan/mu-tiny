@@ -66,7 +66,9 @@ rc-update add networking boot
 # 3. User, doas, ssh keys only
 id "$U" >/dev/null 2>&1 || adduser -D -s /bin/ash "$U"
 addgroup "$U" wheel; addgroup "$U" docker
-mkdir -p /etc/doas.d; echo "permit persist :wheel" > /etc/doas.d/00-mu.conf; chmod 0600 /etc/doas.d/00-mu.conf	# 00-: doas uses the LAST match, so a later nopass rule still wins
+mkdir -p /etc/doas.d; echo "permit persist :wheel" > /etc/doas.d/00-mu.conf; chmod 0600 /etc/doas.d/00-mu.conf
+addgroup "$U" audio; addgroup "$U" input; addgroup "$U" video; addgroup "$U" netdev	# same groups on every µ node (Dan 12/03)
+[ -f "$HERE/mu_fetch.sh" ] && { install -m 0755 "$HERE/mu_fetch.sh" /usr/local/bin/mu-fetch; echo "[ -x /usr/local/bin/mu-fetch ] && /usr/local/bin/mu-fetch" > /etc/profile.d/mu_fetch.sh; [ -f /etc/motd.alpine ] || cp /etc/motd /etc/motd.alpine 2>/dev/null; : > /etc/motd; }	# µ PETSCII login banner (Dan 12/03)	# 00-: doas uses the LAST match, so a later nopass rule still wins
 if [ -f "$HERE/authorized_keys" ]; then
 	install -d -m 0700 -o "$U" -g "$U" /home/"$U"/.ssh
 	install -m 0600 -o "$U" -g "$U" "$HERE/authorized_keys" /home/"$U"/.ssh/authorized_keys
@@ -116,7 +118,7 @@ sh "$HERE/mu_stats.sh" || true
 if [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ]; then
 	sed -i -E "s|^#? *LBU_MEDIA=.*|LBU_MEDIA=$(basename "$MEDIA")|" /etc/lbu/lbu.conf
 	grep -q '^LBU_MEDIA=' /etc/lbu/lbu.conf || echo "LBU_MEDIA=$(basename "$MEDIA")" >> /etc/lbu/lbu.conf
-	lbu include /etc/init.d/mu-name /etc/local.d /etc/doas.d /home/"$U"
+	lbu include /etc/init.d/mu-name /etc/local.d /etc/doas.d /usr/local/bin/mu-fetch /etc/profile.d/mu_fetch.sh /etc/motd /home/"$U"
 	lbu commit -d
 	echo "saved with lbu to $(ls "$MEDIA"/*.apkovl.tar.gz 2>/dev/null | head -1)"
 fi
