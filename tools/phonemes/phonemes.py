@@ -64,6 +64,51 @@ class FB:
 BLACK, GREY, WHITE = b"\x00\x00\x00\x00", b"\x40\x40\x40\x00", b"\xff\xff\xff\x00"
 AMBER, BLUE = b"\x00\xc0\xff\x00", b"\xc4\x69\x78\x00"   # C64 light blue-ish (BGRX)
 
+# ---------- grandfather clock, glitch version, over the whole grid ----------
+# Dan 12/03: "can the grandfather clock glitch still happen hourly over the 9 window grid from nuc's output hdmi screen?"
+# Same strike as mu_tui.py (11/29): at :00 a µ-colour tear sweeps all 9 windows, then one 8-bit bong per hour
+# (12-hour clock) from ~dtm/mu_bong.wav. Tiles and stats repaint themselves within a frame / 2 s afterwards.
+# Test without waiting: touch /tmp/phonemes_strike (the next second strikes with the current hour).
+STRIKE_NOW = "/tmp/phonemes_strike"
+MU_COLS = (b"\xff\xe7\x6e\x00", b"\x29\xb4\xf0\x00", b"\xff\x7d\xc7\x00", WHITE, BLACK)   # cyan, gold, violet
+
+def bongs(n):
+    import subprocess
+    wav = os.path.expanduser("~dtm/mu_bong.wav")
+    if not os.path.exists(wav): return
+    for _ in range(n):
+        for dev in ("default", "hdmi:0", "plughw:0,3"):
+            try:
+                if subprocess.run(["aplay", "-q", "-D", dev, wav], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=5).returncode == 0: break
+            except Exception: pass
+        time.sleep(0.15)
+
+def strike(fb, n):
+    import random
+    rnd = random.Random()
+    threading.Thread(target=bongs, args=(n,), daemon=True).start()
+    for f in range(14):                       # ~1 s of tear frames across the full screen
+        for _ in range(6 + f % 4):
+            y = rnd.randrange(0, fb.h); h = rnd.choice((2, 4, 8, 16, 24)); x = rnd.randrange(0, fb.w // 3)
+            fb.fill(x, min(y, fb.h - h), fb.w - x, h, rnd.choice(MU_COLS))
+        time.sleep(0.07)
+    fb.fill(0, 0, fb.w, fb.h, BLACK)           # clean slate; tiles and stats squares redraw on their own
+
+def clock(fb):
+    last = None
+    while True:
+        lt = time.localtime(); key = (lt.tm_yday, lt.tm_hour)
+        now = os.path.exists(STRIKE_NOW)
+        if now or (lt.tm_min == 0 and key != last):
+            if now:
+                try: os.remove(STRIKE_NOW)
+                except OSError: pass
+            else: last = key
+            try: strike(fb, lt.tm_hour % 12 or 12)
+            except Exception: pass
+        time.sleep(1)
+
 def console_take():   # VT 8 in graphics mode: the text console stops drawing; returns an undo
     VT_ACTIVATE, VT_WAITACTIVE, KDSETMODE = 0x5606, 0x5607, 0x4B3A
     try:
@@ -231,6 +276,7 @@ def main_fb():
     def bye(*_): undo(); os._exit(0)
     signal.signal(signal.SIGTERM, bye); signal.signal(signal.SIGHUP, bye)
     threading.Thread(target=poll, daemon=True).start()
+    threading.Thread(target=clock, args=(fb,), daemon=True).start()
     mode, pfps, tiles, shown = "grid", 5, [], None
     try:
         while True:
