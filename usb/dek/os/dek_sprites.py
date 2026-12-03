@@ -147,6 +147,18 @@ abbbbbbbbbba
 aaaaaaaaaaaa
 ....aaaa....
 ..aaaaaaaa.."""),
+ "vhs": (0, 1, 15, """
+aaaaaaaaaaaa
+abbbbbbbbbba
+abbbbbbbbbba
+aaaaaaaaaaaa
+aaccaaaaccaa
+acaacaacaaca
+acaacaacaaca
+aaccaaaaccaa
+aaaaaaaaaaaa
+a.aaaaaaaa.a
+aaaaaaaaaaaa"""),
  "theme": (13, 4, 1, """
 ..aaaaaaaa..
 .abbbbbbbba.

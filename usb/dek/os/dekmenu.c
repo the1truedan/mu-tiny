@@ -150,8 +150,41 @@ static void glitch_maybe(void) {
 }
 static void stripes(void) { for (int y = 0; y < FH; y++) { uint32_t c = dek_pal[(rnd() >> 3) % 16]; int run = 1 + rnd() % 6; for (int r = 0; r < run && y < FH; r++, y++) for (int x = 0; x < FW; x++) if (x < SX || x >= SX + 320 || y < SY || y >= SY + 200) fb[y * FW + x] = c; } }
 
+// ---------- LAN (mu_lan.py writes /tmp/mu_lan.txt; Dan 12/02 VHS tape "DAYS LATE = nodes seen") ----------
+typedef struct { char host[25], ip[16]; int age; } Peer; static Peer peer[16]; static int npeer;
+typedef struct { char hp[33], nodes[8]; } Clu; static Clu clu[8]; static int nclu; static char myhost[25];
+static void lan_read(void) {
+  static long next; if (T < next) return; next = T + FPS;
+  const char* p = getenv("MU_LAN_OUT"); FILE* f = fopen(p ? p : "/tmp/mu_lan.txt", "r"); char l[128]; npeer = nclu = 0; if (!f) return;
+  while (fgets(l, sizeof l, f)) {
+    if (l[0] == 'P' && npeer < 16 && sscanf(l, "P %24s %15s %d", peer[npeer].host, peer[npeer].ip, &peer[npeer].age) == 3) npeer++;
+    else if (l[0] == 'T' && nclu < 8 && sscanf(l, "T %32s %7s", clu[nclu].hp, clu[nclu].nodes) == 2) nclu++; }
+  fclose(f);
+}
+static void tape(int x, int y, uint32_t c) {   // the little VHS tape, 22x8: shell, label, two reels
+  rect(x, y, 22, 8, c); rect(x + 2, y + 1, 18, 2, dek_pal[1]); rect(x + 4, y + 4, 4, 3, dek_pal[15]); rect(x + 14, y + 4, 4, 3, dek_pal[15]);
+}
+static void lan_badge(void) {   // bottom right of the menu: flashing tape + DAYS LATE = N
+  int on = (T / 25) & 1; char l[24]; snprintf(l, 24, "DAYS LATE = %d", npeer > 99 ? 99 : npeer);
+  if (on) tape(SX + 23 * 8 + 1, SY + 22 * 8, dek_pal[0]); at(26, 22, l, on ? TH.accent : TH.text);
+}
+static void lan_page(void) {
+  frame_bg(); int on = (T / 25) & 1; char l[48];
+  ctext(SY + 4, "DANPARTY: BE KIND, REWIND", TH.titlec, 1);
+  if (on) sprite(sprk("vhs"), SX + 320 - 60, SY + 18, 2);
+  snprintf(l, 48, "DAYS LATE = %d", npeer); at(1, 3, l, on ? TH.accent : TH.text);
+  snprintf(l, 48, "THIS NODE: %.24s", myhost); at(1, 4, l, TH.dim);
+  at(1, 6, "NODES ON THE LAN:", TH.text);
+  if (!npeer) at(2, 7, "NONE HEARD YET", TH.dim);
+  for (int i = 0; i < npeer && i < 7; i++) { snprintf(l, 48, "%-18.18s %-15.15s", peer[i].host, peer[i].ip); at(2, 7 + i, l, peer[i].age > 10 ? TH.dim : TH.text); }
+  at(1, 15, "TDARR CLUSTERS:", TH.text);
+  if (!nclu) at(2, 16, "NONE FOUND (NO SERVER ON :8266)", TH.dim);
+  for (int i = 0; i < nclu && i < 5; i++) { snprintf(l, 48, "%-24.24s NODES %.7s", clu[i].hp, clu[i].nodes); at(2, 16 + i, l, TH.text); }
+  at(1, 23, "ANY KEY: BACK TO THE MENU", TH.dim);
+}
+
 // ---------- pages ----------
-enum { BOOT, MENU, SHOW, READY, PICK }; static int page = MENU; static long pt0, idle0; static int attract; static char status[64]; static long statusT;
+enum { BOOT, MENU, SHOW, READY, PICK, LAN }; static int page = MENU; static long pt0, idle0; static int attract; static char status[64]; static long statusT;
 static int pad[16], pad0[16], kbq[16], nkb;
 static void kb(bool down, unsigned k, uint32_t ch, uint16_t m) { (void)ch; (void)m; if (down && nkb < 16) kbq[nkb++] = (int)k; }
 static int pressed(int id) { return pad[id] && !pad0[id]; }
@@ -197,12 +230,13 @@ static void menu_page(void) {
   int sw = 24 * (ss > 3 ? 3 : ss), sh = 21 * (ss > 3 ? 3 : ss); rect(bx - 4, by - 4, sw + 8, sh + 8, TH.dim); rect(bx - 2, by - 2, sw + 4, sh + 4, TH.screen);
   if (nit && it[sel].spr >= 0) sprite(it[sel].spr, bx, by + (int)(sin(T * 0.08) * 2), ss > 3 ? 3 : ss);
   if (nit) {   // note under the box, wrapped to the space left of the screen edge (2 lines)
-    const char* nt = it[sel].note[0] ? it[sel].note : (it[sel].ok ? "READY" : "NOT ON THIS NODE"); int w = (SX + 320 - (bx - 4)) / 8, n = (int)strlen(nt); char l[64];
+    char ln[24]; snprintf(ln, 24, "DAYS LATE = %d", npeer);
+    const char* nt = !strcmp(it[sel].cmd, "@lan") ? ln : it[sel].note[0] ? it[sel].note : (it[sel].ok ? "READY" : "NOT ON THIS NODE"); int w = (SX + 320 - (bx - 4)) / 8, n = (int)strlen(nt); char l[64];
     int cut = n <= w ? n : w; if (n > w) for (int k = w; k > 0; k--) if (nt[k] == ' ') { cut = k; break; }
     snprintf(l, 64, "%.*s", cut, nt); text(bx - 4, by + sh + 8, l, it[sel].ok ? TH.accent : TH.dim, 1);
     if (cut < n) { const char* r = nt + cut; while (*r == ' ') r++; snprintf(l, 64, "%.*s", w, r); text(bx - 4, by + sh + 17, l, it[sel].ok ? TH.accent : TH.dim, 1); } }
   at(1, 21, "ENTER PLAYS  TAB THEME  HOLD ESC: SHELL", TH.dim);
-  char l[64]; snprintf(l, 64, "THEME: %.16s", TH.name); at(1, 22, l, TH.dim);
+  char l[64]; snprintf(l, 64, "THEME: %.12s", TH.name); at(1, 22, l, TH.dim); lan_badge();
   if (status[0] && T - statusT < FPS * 4) at(1, 23, status, TH.accent); else cursor(1, 23);
   int tl = tlen(TH.ticker) * 8, off = (int)((T * 2) % (tl ? tl : 1)); for (int k = 0; k < 2; k++) text(SX - off + k * tl, FH - 22, TH.ticker, TH.accent, 1);
   for (int y = FH - 24; y < FH - 12; y++) for (int x = 0; x < SX; x++) fb[y * FW + x] = TH.border;   // keep the ticker inside the screen width
@@ -217,6 +251,7 @@ static void ready_page(void) { frame_bg(); ctext(SY + 8, TH.title, TH.text, 1); 
 
 static void pick(void) {
   Item* x = &it[sel]; if (!x->ok) { snprintf(status, 64, "?NOT ON THIS NODE: %.20s", x->note[0] ? x->note : x->need); statusT = T; buzz(); return; }
+  if (!strcmp(x->cmd, "@lan")) { page = LAN; pt0 = T; blip(); return; }
   FILE* f = fopen("/tmp/dek_choice", "w"); if (f) { fprintf(f, "%s\n", x->cmd); fclose(f); }
   note(0, 523.25, 90, 0, 0.3); note(1, 783.99, 140, 0, 0.25); note(2, 1046.5, 200, 1, 0.3); page = PICK; pt0 = T;
 }
@@ -239,14 +274,15 @@ bool retro_load_game(const struct retro_game_info* g) {
   for (int i = 0; i < nth; i++) tfix(&th[i]);
   cur = getenv("DEK_THEME") ? atoi(getenv("DEK_THEME")) : 0; if (cur < 0 || cur >= nth) cur = 0;   // default theme index; theme.cur (last TAB pick) wins
   char p[300]; snprintf(p, 300, "%s/dek/os/theme.cur", home()); if ((f = fopen(p, "r"))) { if (fscanf(f, "%d", &cur) != 1 || cur < 0 || cur >= nth) cur = 0; fclose(f); }
-  attract = getenv("DEK_ATTRACT") && atoi(getenv("DEK_ATTRACT")); load_items(g->path); rng ^= (unsigned)getpid() * 2654435761u;
+  attract = getenv("DEK_ATTRACT") && atoi(getenv("DEK_ATTRACT")); load_items(g->path); gethostname(myhost, sizeof myhost - 1); rng ^= (unsigned)getpid() * 2654435761u;
   if (getenv("DEK_BOOT") && atoi(getenv("DEK_BOOT"))) page = BOOT; pt0 = idle0 = 0; return nit > 0;
 }
 void retro_run(void) {
   if (ip) ip(); memcpy(pad0, pad, sizeof pad); for (int i = 0; i < 12; i++) pad[i] = is ? is(0, 1, 0, (unsigned)i) : 0;
   int any = 0; for (int i = 0; i < 12; i++) if (pressed(i)) any = 1; if (nkb) any = 1;
   if (page == BOOT) { int c0 = cur; cur = 0; if (any && T - pt0 > 30) { cur = c0; page = MENU; pt0 = idle0 = T; } else { boot_page(); if (page == BOOT) { cur = c0; vid(fb, FW, FH, FW * 4); audio(); T++; return; } cur = c0; } }   // boot is always C64 (theme 0)
-  if (page == SHOW || page == READY) { if (any) { page = MENU; idle0 = T; blip(); any = 0; nkb = 0; } }
+  lan_read();
+  if (page == SHOW || page == READY || (page == LAN && T - pt0 > 10)) { if (any) { page = MENU; idle0 = T; blip(); any = 0; nkb = 0; } }
   if (page == MENU) {
     if (pressed(4)) { sel = (sel + nit - 1) % nit; blip(); } if (pressed(5)) { sel = (sel + 1) % nit; blip(); }
     if (pressed(2) || pressed(6) || pressed(7)) { int d = pressed(6) ? -1 : 1; cur = (cur + nth + d) % nth; save_theme(); note(0, 330 + cur * 60, 90, 1, 0.3); gnext = T + 20; }
@@ -257,7 +293,7 @@ void retro_run(void) {
   nkb = 0;
   if (page == SHOW && T - pt0 > FPS * 12) { page = READY; pt0 = T; }
   if (page == READY && T - pt0 > FPS * 3) { page = MENU; pt0 = idle0 = T; }
-  if (page == MENU) { menu_page(); glitch_maybe(); } else if (page == SHOW) show_page(); else if (page == READY) { ready_page(); glitch_maybe(); }
+  if (page == MENU) { menu_page(); glitch_maybe(); } else if (page == SHOW) show_page(); else if (page == LAN) lan_page(); else if (page == READY) { ready_page(); glitch_maybe(); }
   else if (page == PICK) { menu_page(); stripes(); char l[48]; snprintf(l, 48, "LOADING %.24s", it[sel].label); rect(SX + 8, SY + 23 * 8, 36 * 8, 8, TH.screen); at(1, 23, l, TH.accent);
     if (T - pt0 == 1 || (T - pt0) % 4 == 0) note(2, 300 + rnd() % 2000, 40, 2, 0.1); if (T - pt0 > 30) { bool b = true; env(7, &b); } }
   vid(fb, FW, FH, FW * 4); audio(); T++;

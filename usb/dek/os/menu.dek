@@ -13,3 +13,4 @@ crysis|CRYSIS|ext/crysis/run.sh|sh ext/crysis/run.sh|CAN IT RUN? OFF TOWER SHARE
 freddy|FRANTIC FREDDY (C64)|dek/c64/frantic.d64|sh mu_play.sh c64 dek/c64/frantic.d64|NEEDS YOUR D64 + VICE
 show|SHIFT+D SHOW (FSR 3.1 FG)|fsr/fsrvk|python3 mu_demo_gl.py|FRAME GENERATION
 shell|TEXT MENU / SHELL|-|python3 mu_menu.py|THE OLD LAUNCHER
+vhs|DANPARTY + TDARR NODES|-|@lan|DAYS LATE = NODES SEEN

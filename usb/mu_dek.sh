@@ -19,6 +19,8 @@ CARD=$(sed -n 's/^defaults.pcm.card //p' /etc/asound.conf 2>/dev/null); CARD=${C
 AUD=$(aplay -l 2>/dev/null | grep -m1 "^card $CARD:" | sed 's/^card [0-9]*: //; s/, device.*//' | cut -c1-32 | tr a-z A-Z); [ -n "$AUD" ] || AUD="NO SOUND CARD FOUND"
 CSS=$D/css/c64.dekcss:$D/css/hellfire.dekcss:$D/css/neoncity.dekcss:$D/css/augment.dekcss:$D/css/nanovisor.dekcss
 sh "$M/mu_unmute.sh" 2>/dev/null
+# LAN beacon for the menu's VHS tape + DANPARTY page (Dan 12/02): one tiny process, single-instance via /tmp/mu_lan.pid
+(setsid python3 -I "$M/mu_lan.py" > /tmp/mu_lan.log 2>&1 < /dev/null &)
 stopped=0; trap 'stopped=1; [ -n "$pp" ] && kill $pp 2>/dev/null' TERM INT HUP   # a stop ends the DEK cleanly: no text menu drawn over anything
 # boot timer (Dan 12/02): on a real boot (first menu, uptime < 600 s) the player appends date, kernel uptime at its first frame, title
 mkdir -p "$M/reports"; BLV=; [ "${first:-1}" != 0 ] && [ "$(cut -d. -f1 /proc/uptime)" -lt 600 ] && BLV="BOOTLOG=$M/reports/boot_$(hostname).tsv"
