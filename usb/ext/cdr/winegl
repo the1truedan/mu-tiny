@@ -12,4 +12,6 @@ xkeys :7 /x/keys & xgrab :7 /x/Xvfb_screen0 &
 cp -r /opt/prefix $WINEPREFIX; wine reg delete "HKCU\\Software\\Wine\\Direct3D" /v renderer /f >/dev/null 2>&1
 [ -d /cd ] && { ln -sfn /cd $WINEPREFIX/dosdevices/d:; wine reg add "HKLM\\Software\\Wine\\Drives" /v d: /d cdrom /f >/dev/null 2>&1; wineserver -k; }
 [ -f /game.reg ] && wine regedit /S Z:\\game.reg
+# game settings files the game keeps in My Documents (GTA III: gta3.set with the frame limiter off), from the game folder's _userdocs (Dan 12/02)
+[ -d "/game/${DIR:-.}/_userdocs" ] && { U="$WINEPREFIX/drive_c/users/$(id -un)/Documents"; mkdir -p "$U"; cp -r "/game/${DIR:-.}/_userdocs/." "$U/"; }
 cd "/game/${DIR:-.}" && wine ${EXE:?} $ARGS; echo "exit $?"; wineserver -w

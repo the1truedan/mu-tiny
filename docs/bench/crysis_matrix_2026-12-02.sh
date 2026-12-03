@@ -24,11 +24,14 @@ player() {
     sweep 8 2 0
   done
 }
+mkdir -p /tmp/mxclips
+grab() { sleep $1; d=/tmp/mxc_$2; mkdir -p $d; n=0; while [ $n -lt 360 ] && [ -p $KP ]; do cp $R/x/Xvfb_screen0 $d/f$(printf %03d $n).xwd 2>/dev/null; n=$((n + 1)); sleep .07; done   # 30 s clip (Dan 12/02)
+  tar cf - -C /tmp mxc_$2 | gzip -1 > /tmp/mxclips/$2.tgz.part && mv /tmp/mxclips/$2.tgz.part /tmp/mxclips/$2.tgz; rm -rf $d; echo "CLIP $2 $n frames" >> /tmp/mxgrabs.log; }
 for r in "$@"; do
   set -- $r; lab=$1; m=$2; shift 2
-  player & P=$!
+  player & P=$!; grab 165 $lab & G=$!
   env "$@" timeout 360 sh ext/crysis/run.sh $m 240 > /tmp/mx_${TAG}_$lab.txt 2>&1
-  kill $P 2>/dev/null
-  { echo "== $lab $m $*"; grep -aE "^(PLAY|DRAWN|ANTIGHOST|ZOMBIE|\?)" /tmp/mx_${TAG}_$lab.txt | cut -c1-900; grep -a "loading time" /tmp/mu_cdr_game.log | cut -c1-80; } >> $L
+  kill $P 2>/dev/null; wait $G 2>/dev/null
+  { echo "== $lab $m $*"; grep -aE "^(PLAY|DRAWN|ANTIGHOST|ZOMBIE|\?)" /tmp/mx_${TAG}_$lab.txt | cut -c1-900; grep "CLIP $lab " /tmp/mxgrabs.log; grep -a "loading time" /tmp/mu_cdr_game.log | cut -c1-80; } >> $L
   sleep 4
 done; echo MATRIXDONE >> $L; [ -f menu_at_boot ] && ! pidof fsrvk >/dev/null && DEK_BOOT=0 nohup sh mu_dek.sh >/dev/null 2>&1 </dev/null &

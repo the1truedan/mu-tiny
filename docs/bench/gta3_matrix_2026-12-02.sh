@@ -25,11 +25,11 @@ player() {
     [ $((n % 2)) = 0 ] && { tap 70; sleep 1.5; }                                     # hop out again
   done
 }
-grab() { sleep $1; d=/tmp/g3c_$2; mkdir -p $d; n=0; while [ $n -lt 120 ] && [ -p $KP ]; do cp $R/x/Xvfb_screen0 $d/f$(printf %03d $n).xwd 2>/dev/null; n=$((n + 1)); sleep .08; done
-  tar cf - -C /tmp g3c_$2 | gzip -1 > /tmp/g3clips/$2.tgz; rm -rf $d; echo "CLIP $2 $n frames $(du -k /tmp/g3clips/$2.tgz | cut -f1) KB" >> /tmp/g3grabs.log; }
+grab() { sleep $1; d=/tmp/g3c_$2; mkdir -p $d; n=0; while [ $n -lt 360 ] && [ -p $KP ]; do cp $R/x/Xvfb_screen0 $d/f$(printf %03d $n).xwd 2>/dev/null; n=$((n + 1)); sleep .07; done   # 30 s clip (Dan 12/02)
+  tar cf - -C /tmp g3c_$2 | gzip -1 > /tmp/g3clips/$2.tgz.part && mv /tmp/g3clips/$2.tgz.part /tmp/g3clips/$2.tgz; rm -rf $d; echo "CLIP $2 $n frames $(du -k /tmp/g3clips/$2.tgz | cut -f1) KB" >> /tmp/g3grabs.log; }
 for r in "$@"; do
   set -- $r; lab=$1; m=$2; shift 2
-  player & P=$!; grab 150 $lab & G=$!
+  player & P=$!; grab 120 $lab & G=$!
   env "$@" timeout 300 sh ext/gta3/run.sh $m 210 > /tmp/g3_$lab.txt 2>&1
   kill $P 2>/dev/null; wait $G 2>/dev/null
   { echo "== $lab $m $*"; grep -aE "^(PLAY|DRAWN|ANTIGHOST|ZOMBIE|\?)" /tmp/g3_$lab.txt | cut -c1-900; grep "CLIP $lab " /tmp/g3grabs.log; } >> $L
