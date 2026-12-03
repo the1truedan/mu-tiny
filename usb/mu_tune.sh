@@ -8,7 +8,7 @@
 # Genesis over 1% on the Acer, while the 900-frame bench held 60), LATE=1 (max % late), FORCE=1.
 M=$(cd "$(dirname "$0")" && pwd); R=$M/reports; mkdir -p "$R"; C=$R/tune_$(hostname).conf; N=$C.new
 TITLES=${*:-nes sms genesis snes freedoom doom1 doomdos}
-dek=0; for p in $(pgrep -x fsrvk); do if grep -q dekmenu /proc/$p/cmdline 2>/dev/null; then dek=1; elif [ -z "${FORCE:-}" ]; then echo "BUSY: a game is on screen (pid $p); FORCE=1 to override"; exit 2; fi; done
+dek=0; for p in $(pidof fsrvk); do if grep -q dekmenu /proc/$p/cmdline 2>/dev/null; then dek=1; elif [ -z "${FORCE:-}" ]; then echo "BUSY: a game is on screen (pid $p); FORCE=1 to override"; exit 2; fi; done
 [ $dek = 1 ] && { kill "$(cat /tmp/mu_dek.pid 2>/dev/null)" 2>/dev/null; sleep 2; }
 echo "# mu_tune $(date +%FT%T) $(hostname): title mode fps late% target (paced, max ${LATE:-1}% late)" > "$N"
 for t in $TITLES; do

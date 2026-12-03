@@ -11,7 +11,9 @@ DIR=.; ARGS=; SIZE=640x480; BOXENV=; . "$E/game.conf"; TITLE=${TITLE:-$IMG}
 grep -q " ${S%/games/cdr} " /proc/mounts || mount "${S%/games/cdr}" 2>/dev/null
 [ -f "$S/$IMG" ] && [ -f "$S/wine-gl.sqsh" ] || { echo "?DEVICE NOT PRESENT  $S/$IMG (share not mounted?)"; exit 1; }
 end() { [ -n "${OTHER:-}" ] && kill -CONT $OTHER 2>/dev/null; docker logs mu_cdr > /tmp/mu_cdr.log 2>&1; docker rm -f mu_cdr >/dev/null 2>&1; for m in game lo root; do umount $R/$m 2>/dev/null; done; umount $R 2>/dev/null; rmdir $R 2>/dev/null; chvt 2 2>/dev/null; chvt 1 2>/dev/null; }
-end; OTHER=$(pgrep -x fsrvk | tr "\n" " "); [ -n "$OTHER" ] && kill -STOP $OTHER  # pause the menu demo player: two players on one screen double-render and skew the numbers (Dan 12/02)
+end; zomb() { for p in $(pidof fsrvk | tr " " "\n"); do grep -qa x11_libretro /proc/$p/cmdline 2>/dev/null && echo $p; done; }   # stale game players left by a killed run
+for t in 1 2; do Z=$(zomb); [ -z "$Z" ] && break; echo "ZOMBIE players $Z: double-tap" >&2; kill -9 $Z 2>/dev/null; sleep 1; done; [ -n "$(zomb)" ] && { echo "ZOMBIE survived, not starting: a glitched test is no test (Dan 12/02)" >&2; exit 3; }
+OTHER=$(pidof fsrvk | tr " " "\n" | tr "\n" " "); [ -n "$OTHER" ] && kill -STOP $OTHER; [ -n "$OTHER" ] && [ -f "$M/mu_cube.fb" ] && [ "$(cat /sys/class/graphics/fb0/stride 2>/dev/null)" = 5504 ] && cat "$M/mu_cube.fb" > /dev/fb0 2>/dev/null   # menu paused -> the µ cube until the game draws (Dan 12/02)  # pause the menu player: two players on one screen double-render and skew the numbers (Dan 12/02)
 trap end EXIT; trap 'exit 130' INT TERM HUP; modprobe -q squashfs; modprobe -q loop; modprobe -q overlay
 mkdir -p $R && mount -t tmpfs -o size=${RAMLAYER:-640m},mode=755 tmpfs $R && mkdir -p $R/root $R/lo $R/game $R/u/up $R/u/wk $R/x $R/bin && chmod 777 $R/x || exit 1
 mount -t squashfs -o loop,ro,nodev,nosuid "$S/wine-gl.sqsh" $R/root && mount -t squashfs -o loop,ro,nodev,nosuid "$S/$IMG" $R/lo || { echo "?MOUNT"; exit 1; }
@@ -28,4 +30,5 @@ case $mode in fsr2) export UP=2;; fsr3) export UP=3;; fsr3ag) export UP=3 REACT=
 IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=$((H * 4 / 3 / 2 * 2)); [ -n "${FILL:-}" ] && { IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; W=$((W / 2 * 2)); }   # FILL=1: edge to edge on the panel (use a widescreen RES, e.g. 640x360) (Dan 12/02)
 for i in $(seq 300); do [ -s $R/x/Xvfb_screen0 ] && break; sleep .1; done; T2=$(date +%s)
 echo "LOAD|$TITLE|$mode|mount+box $((T1 - T0)) s|screen up $((T2 - T0)) s|from $S" | tee -a /tmp/mu_cdr_load.log; MUTE= sh "$M/mu_unmute.sh" 2>/dev/null
-"$K/fsrvk" "$GPU" /tmp play "$M/ext/gta60/x11_libretro.so" $R/c "$W" "$H" "$secs"; echo "DRAWN|$TITLE|game frames/s per 5 s: $(cat $R/x/*.fps 2>/dev/null)"; cp $R/x/Xvfb_screen0 /tmp/mu_cdr_last.xwd 2>/dev/null; [ -f $R/game/Game.log ] && cp $R/game/Game.log /tmp/mu_cdr_game.log
+"$K/fsrvk" "$GPU" /tmp play "$M/ext/gta60/x11_libretro.so" $R/c "$W" "$H" "$secs" & FP=$!; ( docker wait mu_cdr >/dev/null 2>&1; sleep 2; kill $FP 2>/dev/null ) & WP=$!; wait $FP; kill $WP 2>/dev/null   # game quits -> player closes, menu comes back (Dan 12/02)
+ echo "DRAWN|$TITLE|game frames/s per 5 s: $(cat $R/x/*.fps 2>/dev/null)"; cp $R/x/Xvfb_screen0 /tmp/mu_cdr_last.xwd 2>/dev/null; [ -f $R/game/Game.log ] && cp $R/game/Game.log /tmp/mu_cdr_game.log

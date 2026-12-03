@@ -14,6 +14,7 @@ FNT=/usr/share/consolefonts/drdos8x8.psfu.gz; [ -f "$FNT" ] && gzip -dc "$FNT" >
 IFS=, read -r PW PH < /sys/class/graphics/fb0/virtual_size
 # output keeps the 384:272 shape: FSR 3.1 to MID, then FSR 1 up to the panel height
 OH=$PH; OW=$((OH * 384 / 272 / 2 * 2)); [ "$OW" -gt "$PW" ] && { OW=$PW; OH=$((OW * 272 / 384 / 2 * 2)); }
+[ "${DEK_FILL:-1}" = 0 ] || { OW=$((PW / 2 * 2)); OH=$((PH / 2 * 2)); }   # fill the panel edge to edge, no side bars (Dan 12/02); DEK_FILL=0 keeps the C64 shape
 CARD=$(sed -n 's/^defaults.pcm.card //p' /etc/asound.conf 2>/dev/null); CARD=${CARD:-0}   # the card aplay really uses
 AUD=$(aplay -l 2>/dev/null | grep -m1 "^card $CARD:" | sed 's/^card [0-9]*: //; s/, device.*//' | cut -c1-32 | tr a-z A-Z); [ -n "$AUD" ] || AUD="NO SOUND CARD FOUND"
 CSS=$D/css/c64.dekcss:$D/css/hellfire.dekcss:$D/css/neoncity.dekcss:$D/css/augment.dekcss:$D/css/nanovisor.dekcss
