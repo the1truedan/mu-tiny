@@ -1,9 +1,9 @@
 #!/bin/sh
-# cdr_smb.sh GAMEDIR [fsr1|fsr3|fsr3ag] [seconds]: YOUR copy of a Windows game, packed as squashfs on the LAN share, played on this node's GPU.
+# cdr_smb.sh GAMEDIR [fsr1|fsr2|fsr3|fsr3mid|fsr3ag] [seconds]: YOUR copy of a Windows game, packed as squashfs on the LAN share, played on this node's GPU.
 # The image is mounted read-only straight off SMB3; a small RAM layer takes the game's writes (logs, settings), dropped at exit.
 # 32-bit Wine box: no network, no capabilities, read-only root. Screen goes through the FSR player. Root (doas). Dan 12/02.
 # GAMEDIR/game.conf sets: IMG (squashfs on the share), DIR, EXE, ARGS, SIZE, TITLE, BOXENV, optional prep() run in the game folder.
-# Env: MU_CDR_SHARE (default /mnt/ai-data/games/cdr), MEM (box memory cap, default 3g). Hold ESC 1 s to quit, F9 stats, F11 mute.
+# Env: FILL=1 full panel instead of 4:3. MU_CDR_SHARE (default /mnt/ai-data/games/cdr), MEM (box memory cap, default 3g). Hold ESC 1 s to quit, F9 stats, F11 mute.
 E=$(cd "$1" 2>/dev/null && pwd) || { echo "?FILE NOT FOUND  $1"; exit 1; }; C=$(cd "$(dirname "$0")" && pwd); M=$(cd "$C/../.." && pwd); K=$M/fsr
 S=${MU_CDR_SHARE:-/mnt/ai-data/games/cdr}; mode=${2:-fsr1}; secs=${3:-86400}; R=/run/mu_cdr; T0=$(date +%s)
 [ "$(id -u)" = 0 ] || { echo "?NOT OWNER  run with doas"; exit 1; }
@@ -24,8 +24,8 @@ T1=$(date +%s); docker run -d --name mu_cdr --init --network none --read-only --
 printf %s $R/x > $R/c
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
 export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin TITLE UP=1 ESCHOLD=1 WARM=1 CANVAS=$SIZE MUTECMD="amixer -q sset Master"
-case $mode in fsr3) export UP=3;; fsr3ag) export UP=3 REACT=${REACT:-4};; esac
-IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=$((H * 4 / 3 / 2 * 2))
+case $mode in fsr2) export UP=2;; fsr3) export UP=3;; fsr3ag) export UP=3 REACT=${REACT:-4};; fsr3mid) export UP=3 MID=${MID:-800x600};; esac  # fsr2 = FSR 2.2 (lighter than 3.1); fsr3mid = FSR 3.1 only up to MID, FSR 1 the rest of the way (Dan 12/02 happy medium)
+IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=$((H * 4 / 3 / 2 * 2)); [ -n "${FILL:-}" ] && { IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; W=$((W / 2 * 2)); }   # FILL=1: edge to edge on the panel (use a widescreen RES, e.g. 640x360) (Dan 12/02)
 for i in $(seq 300); do [ -s $R/x/Xvfb_screen0 ] && break; sleep .1; done; T2=$(date +%s)
 echo "LOAD|$TITLE|$mode|mount+box $((T1 - T0)) s|screen up $((T2 - T0)) s|from $S" | tee -a /tmp/mu_cdr_load.log; MUTE= sh "$M/mu_unmute.sh" 2>/dev/null
 "$K/fsrvk" "$GPU" /tmp play "$M/ext/gta60/x11_libretro.so" $R/c "$W" "$H" "$secs"; echo "DRAWN|$TITLE|game frames/s per 5 s: $(cat $R/x/*.fps 2>/dev/null)"; cp $R/x/Xvfb_screen0 /tmp/mu_cdr_last.xwd 2>/dev/null; [ -f $R/game/Game.log ] && cp $R/game/Game.log /tmp/mu_cdr_game.log

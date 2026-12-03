@@ -1,7 +1,7 @@
 // dekmenu: the DEK launcher as a libretro core (Dan 12/02 "PWN IT c64 style"). Runs inside the FSR player (fsrvk play),
 // so the C64-size frame (384x272: 40x25 text + border, PAL 50 Hz) is upscaled by FSR 3.1 on the GPU.
 // Content = a .dek list: lines "sprite|LABEL|needs (path under DEKHOME, or -)|command|note". '#' starts a comment.
-// ENV: DEKHOME kit dir, DEKCSS theme file(s) colon-separated (first = default; SELECT/TAB cycles), DEK_BOOT=1 boot show,
+// ENV: DEKHOME kit dir, DEKCSS theme file(s) colon-separated (first = default; SELECT/TAB cycles), DEK_BOOT=1 boot show, DEK_ATTRACT=1 idle sprite show after 30 s (off by default),
 //      DEK_OUT "WxH" (shown in the FSR test), DEK_AUDIO text for the sound test line, FONT 8x8 font (96 glyphs).
 // Pick: writes the command to /tmp/dek_choice and asks the player to quit (RETRO_ENVIRONMENT_SHUTDOWN).
 #include <stdint.h>
@@ -151,7 +151,7 @@ static void glitch_maybe(void) {
 static void stripes(void) { for (int y = 0; y < FH; y++) { uint32_t c = dek_pal[(rnd() >> 3) % 16]; int run = 1 + rnd() % 6; for (int r = 0; r < run && y < FH; r++, y++) for (int x = 0; x < FW; x++) if (x < SX || x >= SX + 320 || y < SY || y >= SY + 200) fb[y * FW + x] = c; } }
 
 // ---------- pages ----------
-enum { BOOT, MENU, SHOW, READY, PICK }; static int page = MENU; static long pt0, idle0; static char status[64]; static long statusT;
+enum { BOOT, MENU, SHOW, READY, PICK }; static int page = MENU; static long pt0, idle0; static int attract; static char status[64]; static long statusT;
 static int pad[16], pad0[16], kbq[16], nkb;
 static void kb(bool down, unsigned k, uint32_t ch, uint16_t m) { (void)ch; (void)m; if (down && nkb < 16) kbq[nkb++] = (int)k; }
 static int pressed(int id) { return pad[id] && !pad0[id]; }
@@ -239,7 +239,7 @@ bool retro_load_game(const struct retro_game_info* g) {
   for (int i = 0; i < nth; i++) tfix(&th[i]);
   cur = getenv("DEK_THEME") ? atoi(getenv("DEK_THEME")) : 0; if (cur < 0 || cur >= nth) cur = 0;   // default theme index; theme.cur (last TAB pick) wins
   char p[300]; snprintf(p, 300, "%s/dek/os/theme.cur", home()); if ((f = fopen(p, "r"))) { if (fscanf(f, "%d", &cur) != 1 || cur < 0 || cur >= nth) cur = 0; fclose(f); }
-  load_items(g->path); rng ^= (unsigned)getpid() * 2654435761u;
+  attract = getenv("DEK_ATTRACT") && atoi(getenv("DEK_ATTRACT")); load_items(g->path); rng ^= (unsigned)getpid() * 2654435761u;
   if (getenv("DEK_BOOT") && atoi(getenv("DEK_BOOT"))) page = BOOT; pt0 = idle0 = 0; return nit > 0;
 }
 void retro_run(void) {
@@ -252,7 +252,7 @@ void retro_run(void) {
     if (pressed(2) || pressed(6) || pressed(7)) { int d = pressed(6) ? -1 : 1; cur = (cur + nth + d) % nth; save_theme(); note(0, 330 + cur * 60, 90, 1, 0.3); gnext = T + 20; }
     for (int i = 0; i < nkb; i++) { int k = kbq[i]; if (k >= '1' && k <= '9' && k - '1' < nit) { sel = k - '1'; blip(); } if (k == 't') { cur = (cur + 1) % nth; save_theme(); } if (k == 's') { page = SHOW; pt0 = T; } }
     if (pressed(3) || pressed(8)) pick();
-    if (any) idle0 = T; if (page == MENU && T - idle0 > FPS * 30) { page = SHOW; pt0 = T; }
+    if (any) idle0 = T; if (attract && page == MENU && T - idle0 > FPS * 30) { page = SHOW; pt0 = T; }   // idle attract show only with DEK_ATTRACT=1: it overlaid and flickered on its own (Dan 12/02 CVE)
   }
   nkb = 0;
   if (page == SHOW && T - pt0 > FPS * 12) { page = READY; pt0 = T; }
