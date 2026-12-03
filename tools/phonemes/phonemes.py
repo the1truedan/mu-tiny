@@ -116,6 +116,8 @@ SLOTS = [   # name, screen ip (mu node) or None, node-exporter instance, (gpu ki
     ("NUC", None, "192.168.1.3:9100", ("igpu", "192.168.1.3:9836")),
     ("TOWER", None, "192.168.1.2:9100", ("nv", "192.168.1.2:9835")),
     ("MRGPU", None, "192.168.1.5:9100", ("nv", "192.168.1.5:9835")),
+    ("ACER", None, "192.168.1.6:9100", None),    # Dan 12/03: system stats for the mu nodes too (screens stay in 1-2)
+    ("ASUS", None, "192.168.1.75:9100", None),
 ]
 PROM = os.environ.get("PROM", "http://192.168.1.2:9090")
 stats = {}
@@ -132,7 +134,8 @@ def poll():   # every 2 s, a handful of queries for all stats slots at once
         try:
             for key, q in (("cpu", f'100*(1-avg by(instance)(rate(node_cpu_seconds_total{{mode="idle",instance=~"{rx}"}}[1m])))'),
                            ("load", f'node_load1{{instance=~"{rx}"}}'), ("avail", f'node_memory_MemAvailable_bytes{{instance=~"{rx}"}}'),
-                           ("total", f'node_memory_MemTotal_bytes{{instance=~"{rx}"}}'), ("temp", f'max by(instance)(node_hwmon_temp_celsius{{instance=~"{rx}"}})')):
+                           ("total", f'node_memory_MemTotal_bytes{{instance=~"{rx}"}}'), ("temp", f'max by(instance)(node_hwmon_temp_celsius{{instance=~"{rx}"}}) or max by(instance)(node_thermal_zone_temp{{instance=~"{rx}",type=~"x86_pkg_temp|B0D4"}})'),
+                           ("watts", f'sum by(instance)(rate(node_rapl_package_joules_total{{instance=~"{rx}"}}[1m]))')):
                 for r in prom(q): d.setdefault(r["metric"]["instance"], {})[key] = float(r["value"][1])
             for r in prom(f'100*(1-rate(node_cpu_seconds_total{{mode="idle",instance=~"{rx}"}}[1m]))'):
                 d.setdefault(r["metric"]["instance"], {}).setdefault("cores", {})[int(r["metric"]["cpu"])] = float(r["value"][1])
@@ -180,6 +183,7 @@ def stats_canvas(name, inst, w, h):
     cv.text(10, y, "CPU %3.0f%%  LOAD %.1f" % (st.get("cpu", 0), st.get("load", 0)), heat(st.get("cpu", 0)), sc); y += lh
     if "total" in st: cv.text(10, y, "RAM %.1f/%.0f GB" % ((st["total"] - st.get("avail", 0)) / 1e9, st["total"] / 1e9), C64["text"], sc); y += lh
     if "temp" in st: cv.text(10, y, "TEMP %.0fC" % st["temp"], heat(st["temp"]), sc); y += lh
+    if "watts" in st: cv.text(10, y, "PWR %.1fW" % st["watts"], heat(st["watts"] * 4), sc); y += lh   # 25 W reads red
     g = st.get("gpu"); cv.text(10, y, ("GPU %3.0f%%" % g) if g is not None else "GPU NO DATA", heat(g) if g is not None else C64["dim"], sc)
     r1 = min(h // 3, w // 6); cx, cy = w - r1 - 16, 16 + r1 + 4
     cv.ring(cx, cy, r1 - max(4, r1 // 6), r1, g, time.monotonic())

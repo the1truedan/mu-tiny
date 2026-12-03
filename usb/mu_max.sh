@@ -11,6 +11,7 @@
 #   SCREEN console never blanks (the PWNED screen stays up)
 # Alpine has no lid/suspend handler (acpid only maps the power button to poweroff), so the box never sleeps by itself.
 HERE=$(cd "$(dirname "$0")" && pwd)
+[ -f "$HERE/mu_stats.sh" ] && sh "$HERE/mu_stats.sh"   # fleet stats exporter, every boot, even without nosleep
 [ -f "$HERE/nosleep" ] || [ "${1:-}" = --force ] || exit 0
 w() { [ -w "$1" ] && { echo "$2" > "$1"; } 2>/dev/null; }
 
