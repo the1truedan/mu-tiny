@@ -27,10 +27,13 @@ cp "$S/xgrab" "$S/xkeys" "$C/winegl" $R/bin/ && chmod 755 $R/bin/*; (cd "$R/game
 G=$(ls /dev/dri/renderD* | head -1); A=$(awk -F: '$1=="audio"{print $3}' /etc/group)
 V=""; for d in usr usr/lib:lib usr/bin:bin etc opt; do V="$V -v $R/root/${d%%:*}:/${d##*:}:ro"; done
 V="$V -v $R/bin/winegl:/usr/local/bin/winegl:ro -v $R/bin/xgrab:/usr/local/bin/xgrab:ro -v $R/bin/xkeys:/usr/local/bin/xkeys:ro"
-T1=$(date +%s); docker run -d --name mu_cdr --init --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory ${MEM:-3g} -u 0 --device $G $([ -d /dev/snd ] && echo "--device /dev/snd") --tmpfs /tmp:mode=1777,exec --shm-size 256m $V -v $R/x:/x -v $R/game:/game -e SIZE=$SIZE -e DIR="$DIR" -e EXE="$EXE" -e ARGS="$ARGS" $BOXENV --entrypoint /usr/local/bin/winegl alpine:latest >/dev/null || { echo "?BOX"; exit 1; }
+T1=$(date +%s); # Sound: Wine plays to ALSA "default", which is card 0, the HDMI out on the Acer. Point it at the first non-HDMI card
+# (Acer: PCH = the speakers). ALSA_CARD overrides (Dan 12/02 "unmute").
+AC=${ALSA_CARD:-$(awk '!/HDMI/ && /^ *[0-9]+ \[/ {gsub(/[][]/,"",$2); print $2; exit}' /proc/asound/cards 2>/dev/null)}
+docker run -d --name mu_cdr --init -e ALSA_CARD=${AC:-0} --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory ${MEM:-3g} -u 0 --device $G $([ -d /dev/snd ] && echo "--device /dev/snd") --tmpfs /tmp:mode=1777,exec --shm-size 256m $V -v $R/x:/x -v $R/game:/game -e SIZE=$SIZE -e DIR="$DIR" -e EXE="$EXE" -e ARGS="$ARGS" $BOXENV --entrypoint /usr/local/bin/winegl alpine:latest >/dev/null || { echo "?BOX"; exit 1; }
 printf %s $R/x > $R/c
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
-export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin TITLE UP=1 ESCHOLD=1 WARM=1 CANVAS=$SIZE MUTECMD="amixer -q sset Master"
+export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin TITLE UP=1 MUTE=1 ESCHOLD=1 WARM=1 CANVAS=$SIZE MUTECMD="amixer -q sset Master"
 case $mode in fsr2) export UP=2;; fsr3) export UP=3;; fsr3ag) export UP=3 REACT=${REACT:-4};; fsr3mid) export UP=3 MID=${MID:-800x600};; esac  # fsr2 = FSR 2.2 (lighter than 3.1); fsr3mid = FSR 3.1 only up to MID, FSR 1 the rest of the way (Dan 12/02 happy medium)
 IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=$((H * 4 / 3 / 2 * 2)); [ -n "${FILL:-}" ] && { IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; W=$((W / 2 * 2)); }   # FILL=1: edge to edge on the panel (use a widescreen RES, e.g. 640x360) (Dan 12/02)
 for i in $(seq 300); do [ -s $R/x/Xvfb_screen0 ] && break; sleep .1; done; T2=$(date +%s)
