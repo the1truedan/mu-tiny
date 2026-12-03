@@ -27,7 +27,7 @@ mkdir -p "$M/reports"; BLV=; [ "${first:-1}" != 0 ] && [ "$(cut -d. -f1 /proc/up
 while :; do
 	rm -f /tmp/dek_choice
 	env LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin DEKHOME=$M DEKCSS=$CSS DEK_THEME=${DEK_THEME:-1} \
-		DEK_BOOT=$first DEK_OUT="${OW}X${OH}" DEK_AUDIO="AUDIO: $AUD" $UPV DEK_FONT=/tmp/dek_font.psf DEK_MODE="$MODE" NOSTATS=1 ESCHOLD=1 WARM=0 TITLE=DEK $BLV \
+		DEK_BOOT=$first DEK_OUT="${OW}X${OH}" DEK_AUDIO="AUDIO: $AUD" $UPV DEK_FONT=/tmp/dek_font.psf DEK_MODE="$MODE" DEK_GPU="$GPU" NOSTATS=1 ESCHOLD=1 WARM=0 TITLE=DEK $BLV \
 		"$K/fsrvk" "$GPU" /tmp play "$D/dekmenu.so" "$D/menu.dek" "$OW" "$OH" 86400 > /tmp/dek_play.log 2>&1 &
 	pp=$!; wait $pp; wait $pp 2>/dev/null; pp=
 	[ $stopped = 1 ] && exit 0

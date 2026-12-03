@@ -12,6 +12,8 @@
 #include <math.h>
 #include <unistd.h>
 #include <ctype.h>
+#include <time.h>
+#include <fcntl.h>
 #include "dek_sprites.h"
 struct retro_game_info { const char* path; const void* data; size_t size; const char* meta; };
 struct retro_system_info { const char* library_name; const char* library_version; const char* valid_extensions; bool need_fullpath; bool block_extract; };
@@ -183,8 +185,78 @@ static void lan_page(void) {
   at(1, 23, "ANY KEY: BACK TO THE MENU", TH.dim);
 }
 
+// ---------- PWNED live meter (Dan 12/02): flashing PWNED, GPU ring, CPU bars per core, spinning vector cube bottom right ----------
+// Reads /proc and the GPU's own counters twice a second. GPU load: NVIDIA driver = nvidia-smi streaming (-lms 500, started once);
+// amdgpu = gpu_busy_percent; i915 = 100 - RC6 (idle) share. nouveau has no load sensor: the ring shows core clock / top level
+// (debugfs pstate) and says CLOCK (earmarked fix: the player's own GPU time per frame).
+static int ncpu; static double cpub[32], cpu_all; static long long cpu_t[33][2]; static double ram_used, ram_tot;
+static double gpu_v = -1, gpu_disp; static char gpu_lbl[40], gpu_kind[8]; static int gcard = -1, gdrv; static double rc6_last, rc6_t; static FILE* smi;
+static int rdl(const char* p, char* b, int n) { FILE* f = fopen(p, "r"); if (!f) return 0; int k = (int)fread(b, 1, n - 1, f); fclose(f); b[k > 0 ? k : 0] = 0; return k > 0; }
+static void gpu_pick(void) {   // 1 amdgpu, 2 i915, 3 nouveau, 4 nvidia; DEK_GPU=NVK means the player draws on the NVIDIA card
+  const char* g = getenv("DEK_GPU"); int want = g && strstr(g, "NVK") ? 3 : 0; char p[96], l[256];
+  for (int pass = 0; pass < 2 && gcard < 0; pass++) for (int c = 0; c < 4; c++) {
+    snprintf(p, 96, "/sys/class/drm/card%d/device/driver", c); ssize_t n = readlink(p, l, sizeof l - 1); if (n <= 0) continue; l[n] = 0;
+    const char* b = strrchr(l, '/'); b = b ? b + 1 : l; int d = !strcmp(b, "amdgpu") ? 1 : !strcmp(b, "i915") ? 2 : !strcmp(b, "nouveau") ? 3 : !strcmp(b, "nvidia") ? 4 : 0;
+    if (d && (pass || !want || d == want || (want == 3 && d == 4))) { gcard = c; gdrv = d; snprintf(gpu_lbl, 40, "%s", d == 1 ? "AMDGPU" : d == 2 ? "INTEL I915" : d == 3 ? "NVIDIA NOUVEAU" : "NVIDIA"); break; } }
+  if (gdrv == 4 && (smi = popen("exec nvidia-smi -i 0 --query-gpu=utilization.gpu,clocks.gr --format=csv,noheader,nounits -lms 500 2>/dev/null", "r")))
+    fcntl(fileno(smi), F_SETFL, fcntl(fileno(smi), F_GETFL) | O_NONBLOCK);
+}
+static void pw_read(void) {
+  static long next; if (T < next) return; next = T + FPS / 2; char b[4096], p[128];
+  FILE* f = fopen("/proc/stat", "r"); int i = 0;
+  if (f) { char l[256]; while (fgets(l, sizeof l, f) && i < 33) { if (strncmp(l, "cpu", 3)) break; char* q = l + 3; while (*q && *q != ' ') q++;
+      long long v[8] = {0}; sscanf(q, "%lld %lld %lld %lld %lld %lld %lld %lld", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7);
+      long long idle = v[3] + v[4], tot = 0; for (int k = 0; k < 8; k++) tot += v[k];
+      long long dt = tot - cpu_t[i][0], di = idle - cpu_t[i][1]; double u = dt > 0 ? 100.0 * (dt - di) / dt : 0; cpu_t[i][0] = tot; cpu_t[i][1] = idle;
+      if (i == 0) cpu_all = u; else cpub[i - 1] = u; i++; } fclose(f); ncpu = i > 1 ? i - 1 : 0; }
+  if (rdl("/proc/meminfo", b, sizeof b)) { long t = 0, a = 0; char* q = strstr(b, "MemTotal:"); if (q) t = atol(q + 9); q = strstr(b, "MemAvailable:"); if (q) a = atol(q + 13); ram_tot = t / 1048576.0; ram_used = (t - a) / 1048576.0; }
+  if (gcard < 0) gpu_pick();
+  gpu_v = -1;
+  if (gdrv == 4 && smi) { char l[128]; int u = -1, mhz = 0; while (fgets(l, sizeof l, smi)) sscanf(l, "%d, %d", &u, &mhz); clearerr(smi);   // keep the newest line
+    static double last = -1; if (u >= 0) { last = u; snprintf(gpu_lbl, 40, "NVIDIA %d MHZ", mhz); } if (last >= 0) { gpu_v = last; strcpy(gpu_kind, "BUSY"); } }
+  else if (gdrv == 1) { snprintf(p, 128, "/sys/class/drm/card%d/device/gpu_busy_percent", gcard); if (rdl(p, b, 64)) { gpu_v = atof(b); strcpy(gpu_kind, "BUSY"); } }
+  else if (gdrv == 2) { snprintf(p, 128, "/sys/class/drm/card%d/gt/gt0/rc6_residency_ms", gcard); if (!rdl(p, b, 64)) { snprintf(p, 128, "/sys/class/drm/card%d/power/rc6_residency_ms", gcard); if (!rdl(p, b, 64)) b[0] = 0; }
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double now = ts.tv_sec * 1e3 + ts.tv_nsec / 1e6, r = atof(b);
+    static double held = -1; if (b[0] && rc6_t > 0 && now > rc6_t) { double idle = (r - rc6_last) / (now - rc6_t); held = 100.0 * (1 - (idle < 0 ? 0 : idle > 1 ? 1 : idle)); }
+    if (held >= 0) { gpu_v = held; strcpy(gpu_kind, "BUSY"); } rc6_last = r; rc6_t = now;
+    char f1[64]; snprintf(p, 128, "/sys/class/drm/card%d/gt_act_freq_mhz", gcard); if (rdl(p, f1, 64)) snprintf(gpu_lbl, 40, "INTEL %d MHZ", atoi(f1)); }
+  else if (gdrv == 3) { snprintf(p, 128, "/sys/kernel/debug/dri/%d/pstate", gcard);
+    if (rdl(p, b, sizeof b)) { int top = 0, cur = 0; char* q = b; while ((q = strstr(q, "core "))) { q += 5; int v = atoi(q); char* dash = strchr(q, '-'); char* nl = strchr(q, '\n'); if (dash && (!nl || dash < nl)) v = atoi(dash + 1); if (v > top) top = v; }
+      q = strstr(b, "AC: core "); if (q) cur = atoi(q + 9); if (top > 0 && cur > 0) { gpu_v = 100.0 * cur / top; strcpy(gpu_kind, "CLOCK"); snprintf(gpu_lbl, 40, "NOUVEAU %d/%d MHZ", cur, top); } } }
+}
+static uint32_t heat(double v) { return v < 50 ? dek_pal[13] : v < 80 ? dek_pal[7] : dek_pal[10]; }   // light green, yellow, light red
+static void ring(int cx, int cy, int r0, int r1, double v) {   // ticked ring; fills clockwise from the top; a bright tick runs round the filled part
+  double fill = v < 0 ? 0 : v > 100 ? 360 : v * 3.6; int run = v > 0 ? (int)(T * 4) % (int)(fill > 6 ? fill : 6) : -99;
+  for (int d = 0; d < 360; d++) { if (d % 6 > 3) continue; double a = (d - 90) * M_PI / 180, c = cos(a), sn = sin(a);
+    uint32_t col = v < 0 ? ((d + (int)(T * 6)) % 360 < 40 ? TH.dim : TH.border) : d < fill ? (abs(d - run) < 4 ? dek_pal[1] : heat(v)) : TH.border;
+    for (int r = r0; r <= r1; r++) px(cx + (int)(c * r), cy + (int)(sn * r), col); }
+}
+static void cube(int cx, int cy, double sz, uint32_t c) {   // wireframe vector cube, perspective
+  static const signed char V[8][3] = {{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+  static const unsigned char E[12][2] = {{0,1},{1,2},{2,3},{3,0},{4,5},{5,6},{6,7},{7,4},{0,4},{1,5},{2,6},{3,7}};
+  double a = T * 0.035, b = T * 0.022, ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b); int X[8], Y[8];
+  for (int i = 0; i < 8; i++) { double x = V[i][0], y = V[i][1], z = V[i][2]; double x1 = x * ca - z * sa, z1 = x * sa + z * ca; double y1 = y * cb - z1 * sb, z2 = y * sb + z1 * cb;
+    double k = sz * 3.2 / (z2 + 4.5); X[i] = cx + (int)(x1 * k); Y[i] = cy + (int)(y1 * k); }
+  for (int e = 0; e < 12; e++) line(X[E[e][0]], Y[E[e][0]], X[E[e][1]], Y[E[e][1]], c);
+}
+static void pwned_page(void) {
+  pw_read(); frame_bg(); char l[48]; gpu_disp += ((gpu_v < 0 ? 0 : gpu_v) - gpu_disp) * 0.12;   // eases up from 0 when the page opens: the ring draws itself round
+  snprintf(l, 48, "%.24s", myhost); at(1, 0, l, TH.dim);
+  snprintf(l, 48, "CPU %3.0f%%  RAM %.1f/%.1f GB", cpu_all, ram_used, ram_tot); at(1, 1, l, TH.text);
+  if (gpu_v < 0) snprintf(l, 48, "GPU %.20s: NO LOAD SENSOR", gpu_lbl[0] ? gpu_lbl : "NONE"); else snprintf(l, 48, "GPU %3.0f%% %s  %.20s", gpu_disp, gpu_kind, gpu_lbl);
+  at(1, 2, l, gpu_v < 0 ? TH.dim : heat(gpu_disp));
+  int cx = SX + 164, cy = SY + 106; ring(cx, cy, 66, 74, gpu_v < 0 ? -1 : gpu_disp);
+  uint32_t fc = (T / 12) & 1 ? TH.accent : TH.titlec; text(cx - 60, cy - 14, "PWNED", fc, 3);
+  if (gpu_v >= 0) { snprintf(l, 16, "%s %.0f%%", gpu_kind, gpu_disp); text(cx - tlen(l) * 4, cy + 22, l, heat(gpu_disp), 1); }
+  int bh = ncpu > 12 ? 6 : 8;   // one bar per core, left column beside the ring
+  snprintf(l, 24, "%d CORES", ncpu); text(SX + 8, SY + 40, l, TH.dim, 1);
+  for (int i = 0; i < ncpu && i < 16; i++) { int y = SY + 52 + i * (bh + 2), w = (int)(cpub[i] * 0.64); rect(SX + 8, y, 64, bh, TH.border); rect(SX + 8, y, w, bh, heat(cpub[i])); }
+  cube(SX + 292, SY + 172, 16, TH.accent);   // the vector cube spins bottom right (Dan 12/02)
+  text(SX + 292 - 4, SY + 168, "\xc2\xb5", TH.titlec, 1);
+}
+
 // ---------- pages ----------
-enum { BOOT, MENU, SHOW, READY, PICK, LAN }; static int page = MENU; static long pt0, idle0; static int attract; static char status[64]; static long statusT;
+enum { BOOT, MENU, SHOW, READY, PICK, LAN, PWN }; static int page = MENU; static long pt0, idle0; static int attract; static char status[64]; static long statusT;
 static int pad[16], pad0[16], kbq[16], nkb;
 static void kb(bool down, unsigned k, uint32_t ch, uint16_t m) { (void)ch; (void)m; if (down && nkb < 16) kbq[nkb++] = (int)k; }
 static int pressed(int id) { return pad[id] && !pad0[id]; }
@@ -252,6 +324,7 @@ static void ready_page(void) { frame_bg(); ctext(SY + 8, TH.title, TH.text, 1); 
 static void pick(void) {
   Item* x = &it[sel]; if (!x->ok) { snprintf(status, 64, "?NOT ON THIS NODE: %.20s", x->note[0] ? x->note : x->need); statusT = T; buzz(); return; }
   if (!strcmp(x->cmd, "@lan")) { page = LAN; pt0 = T; blip(); return; }
+  if (!strcmp(x->cmd, "@pwned")) { page = PWN; pt0 = T; gpu_disp = 0; blip(); return; }
   FILE* f = fopen("/tmp/dek_choice", "w"); if (f) { fprintf(f, "%s\n", x->cmd); fclose(f); }
   note(0, 523.25, 90, 0, 0.3); note(1, 783.99, 140, 0, 0.25); note(2, 1046.5, 200, 1, 0.3); page = PICK; pt0 = T;
 }
@@ -282,18 +355,18 @@ void retro_run(void) {
   int any = 0; for (int i = 0; i < 12; i++) if (pressed(i)) any = 1; if (nkb) any = 1;
   if (page == BOOT) { int c0 = cur; cur = 0; if (any && T - pt0 > 30) { cur = c0; page = MENU; pt0 = idle0 = T; } else { boot_page(); if (page == BOOT) { cur = c0; vid(fb, FW, FH, FW * 4); audio(); T++; return; } cur = c0; } }   // boot is always C64 (theme 0)
   lan_read();
-  if (page == SHOW || page == READY || (page == LAN && T - pt0 > 10)) { if (any) { page = MENU; idle0 = T; blip(); any = 0; nkb = 0; } }
+  if (page == SHOW || page == READY || ((page == LAN || page == PWN) && T - pt0 > 10)) { if (any) { page = MENU; idle0 = T; blip(); any = 0; nkb = 0; } }
   if (page == MENU) {
     if (pressed(4)) { sel = (sel + nit - 1) % nit; blip(); } if (pressed(5)) { sel = (sel + 1) % nit; blip(); }
     if (pressed(2) || pressed(6) || pressed(7)) { int d = pressed(6) ? -1 : 1; cur = (cur + nth + d) % nth; save_theme(); note(0, 330 + cur * 60, 90, 1, 0.3); gnext = T + 20; }
-    for (int i = 0; i < nkb; i++) { int k = kbq[i]; if (k >= '1' && k <= '9' && k - '1' < nit) { sel = k - '1'; blip(); } if (k == 't') { cur = (cur + 1) % nth; save_theme(); } if (k == 's') { page = SHOW; pt0 = T; } }
+    for (int i = 0; i < nkb; i++) { int k = kbq[i]; if (k >= '1' && k <= '9' && k - '1' < nit) { sel = k - '1'; blip(); } if (k == 't') { cur = (cur + 1) % nth; save_theme(); } if (k == 's') { page = SHOW; pt0 = T; } if (k == 'p') { page = PWN; pt0 = T; gpu_disp = 0; } }
     if (pressed(3) || pressed(8)) pick();
     if (any) idle0 = T; if (attract && page == MENU && T - idle0 > FPS * 30) { page = SHOW; pt0 = T; }   // idle attract show only with DEK_ATTRACT=1: it overlaid and flickered on its own (Dan 12/02 CVE)
   }
   nkb = 0;
   if (page == SHOW && T - pt0 > FPS * 12) { page = READY; pt0 = T; }
   if (page == READY && T - pt0 > FPS * 3) { page = MENU; pt0 = idle0 = T; }
-  if (page == MENU) { menu_page(); glitch_maybe(); } else if (page == SHOW) show_page(); else if (page == LAN) lan_page(); else if (page == READY) { ready_page(); glitch_maybe(); }
+  if (page == MENU) { menu_page(); glitch_maybe(); } else if (page == SHOW) show_page(); else if (page == LAN) lan_page(); else if (page == PWN) pwned_page(); else if (page == READY) { ready_page(); glitch_maybe(); }
   else if (page == PICK) { menu_page(); stripes(); char l[48]; snprintf(l, 48, "LOADING %.24s", it[sel].label); rect(SX + 8, SY + 23 * 8, 36 * 8, 8, TH.screen); at(1, 23, l, TH.accent);
     if (T - pt0 == 1 || (T - pt0) % 4 == 0) note(2, 300 + rnd() % 2000, 40, 2, 0.1); if (T - pt0 > 30) { bool b = true; env(7, &b); } }
   vid(fb, FW, FH, FW * 4); audio(); T++;
