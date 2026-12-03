@@ -294,7 +294,10 @@ static void menu_page(void) {
   frame_bg(); int s = TH.tscale;
   ctext(SY + 4, TH.title, TH.titlec, s); ctext(SY + 6 + 9 * s, TH.sub, TH.dim, 1);
   int y0 = (4 + (s == 2 ? 1 : 0)) * 8 + 2;
-  for (int i = 0; i < nit && i < 16; i++) { char l[48]; snprintf(l, 48, "%2d %-24.24s", i + 1, it[i].label); int y = SY + y0 + i * 9;
+  // the list scrolls inside the rows above the footer (row 21), so items never print over the footer (Dan 12/02 "two layers")
+  int vis = (21 * 8 - 2 - y0) / 9, top = sel >= vis ? sel - vis + 1 : 0; if (vis < 1) vis = 1;
+  if (top > 0) text(SX, SY + y0, "\x5e", TH.dim, 1); if (top + vis < nit) text(SX, SY + y0 + (vis - 1) * 9, "v", TH.dim, 1);
+  for (int i = top; i < nit && i < top + vis; i++) { char l[48]; snprintf(l, 48, "%2d %-24.24s", i + 1, it[i].label); int y = SY + y0 + (i - top) * 9;
     if (i == sel) { rect(SX + 8, y - 1, 27 * 8, 10, TH.hibg); text(SX + 8, y, l, TH.hitext, 1); }
     else text(SX + 8, y, l, it[i].ok ? TH.text : TH.dim, 1); }
   // the picked item's sprite, big, in a frame on the right
