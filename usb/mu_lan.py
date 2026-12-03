@@ -7,8 +7,18 @@ Writes /tmp/mu_lan.txt (atomic) every 2 s, read by dekmenu once a second:
   T <host:port> <nodes or ?>
 One process, stdlib only, sleeps in select(): no measurable CPU. Peer names are untrusted: A-Z 0-9 - . only, 24 chars.
 Env: MU_LAN_PORT=47474  TDARR="192.168.1.2:8266 other:8266"  MU_LAN_OUT=/tmp/mu_lan.txt
-Run: python3 -I mu_lan.py   (mu_dek.sh starts it once; /tmp/mu_lan.pid keeps it single)"""
-import json, os, re, select, socket, sys, time, urllib.request
+Run: python3 -I mu_lan.py   (mu_dek.sh starts it once; /tmp/mu_lan.pid keeps it single)
+
+P.H.O.N.E.M.E.S. (Dan 12/02): the node also "phones home" its screen, view only, on HTTP :47475, for the grid viewer
+(tools/phonemes/phonemes.py, on the NUC's monitor and in a browser). Nothing runs until someone asks: each request starts
+one ffmpeg that reads the frame the display already shows (kmsgrab) and shrinks it on the Intel/AMD video engine (VA-API).
+  /shot.jpg|png|raw?w=&h=     one frame (raw = BGRX bytes, the NUC framebuffer's own format: no decode on the viewer)
+  /stream.raw?w=&h=&fps=      raw frames back to back until the viewer hangs up
+  /font                       the kit's 8x8 font (96 glyphs) for the viewer's labels
+Refuses (503 BENCH) while a benchmark runs, so watching never skews the numbers. At most 2 streams at once.
+Needs root (kmsgrab): mu_dek.sh runs as root. LAN only, read only, no input."""
+import glob, json, os, re, select, socket, subprocess, sys, threading, time, urllib.parse, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("MU_LAN_PORT", "47474"))
 OUT = os.environ.get("MU_LAN_OUT", "/tmp/mu_lan.txt")
@@ -27,6 +37,87 @@ def tdarr(hp):
             n = json.loads(r.read(1 << 20)); return str(len(n)) if isinstance(n, (dict, list)) else "?"
     except Exception: return "?"
 
+HPORT = int(os.environ.get("PHONEMES_PORT", "47475"))
+KIT = os.path.dirname(os.path.abspath(__file__))
+STREAMS = threading.BoundedSemaphore(2)
+
+def grab_dev():   # the card that drives a connected panel, with a VA-API driver
+    for c in range(4):
+        d = f"/sys/class/drm/card{c}"
+        try: drv = os.path.basename(os.path.realpath(d + "/device/driver"))
+        except OSError: continue
+        if drv not in ("i915", "amdgpu"): continue
+        for st in glob.glob(d + "-*/status"):
+            try:
+                if open(st).read().strip() == "connected": return f"/dev/dri/card{c}"
+            except OSError: pass
+    return None
+
+def bench_on():
+    if os.path.exists("/tmp/phonemes.hold"): return True
+    for p in os.listdir("/proc"):
+        if not p.isdigit(): continue
+        try: cl = open(f"/proc/{p}/cmdline", "rb").read()
+        except OSError: continue
+        if any(k in cl for k in (b"dek_bench.sh", b"mu_tune.sh", b"matrix.sh", b"doombench.sh")): return True
+    return False
+
+def ffmpeg(dev, w, h, fps, fmt, frames):
+    # -probesize 32 -analyzeduration 0: input probing held the first frame ~10 s at low fps; -r on streams paces output (Acer 12/03)
+    vf = f"hwmap=derive_device=vaapi,scale_vaapi=w={w}:h={h}:format=nv12,hwdownload,format=nv12"
+    out = {"raw": ["-f", "rawvideo", "-pix_fmt", "bgr0"], "jpg": ["-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4"],
+           "png": ["-f", "image2pipe", "-c:v", "png"]}[fmt]
+    cmd = ["ffmpeg", "-loglevel", "error", "-nostdin", "-device", dev, "-probesize", "32", "-analyzeduration", "0", "-f", "kmsgrab"] + ([] if frames else ["-framerate", str(fps)]) + ["-i", "-",
+           "-vf", vf] + (["-frames:v", str(frames)] if frames else ["-r", str(fps)]) + out + ["-"]
+    return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+
+class Phone(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def no(self, code, msg):
+        self.send_response(code); self.send_header("Content-Type", "text/plain"); self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(msg.encode())
+    def do_GET(self):
+        u = urllib.parse.urlsplit(self.path); q = urllib.parse.parse_qs(u.query)
+        def num(k, d, lo, hi):
+            try: v = int(q.get(k, [d])[0])
+            except ValueError: v = d
+            return max(lo, min(hi, v))
+        w, h, fps = num("w", 640, 64, 1920) // 2 * 2, num("h", 360, 64, 1080) // 2 * 2, num("fps", 1, 1, 15)
+        if u.path == "/font":
+            try: b = open(os.path.join(KIT, "fsr", "font8x8.bin"), "rb").read(768)
+            except OSError: return self.no(404, "NO FONT")
+            self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); return self.wfile.write(b)
+        m = re.fullmatch(r"/(shot|stream)\.(jpg|png|raw)", u.path)
+        if not m or (m.group(1) == "stream" and m.group(2) != "raw"): return self.no(404, "?")
+        dev = grab_dev()
+        if not dev: return self.no(503, "NO PANEL")
+        if bench_on(): return self.no(503, "BENCH")
+        if m.group(1) == "shot":
+            p = ffmpeg(dev, w, h, 1, m.group(2), 1)
+            try: b, _ = p.communicate(timeout=20)
+            except subprocess.TimeoutExpired: p.kill(); p.wait(); b = b""
+            if not b: return self.no(503, "NO FRAME")
+            self.send_response(200); self.send_header("Content-Type", {"jpg": "image/jpeg", "png": "image/png", "raw": "application/octet-stream"}[m.group(2)])
+            self.send_header("X-Frame", f"{w} {h}"); self.send_header("Content-Length", str(len(b))); self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers(); return self.wfile.write(b)
+        if not STREAMS.acquire(blocking=False): return self.no(503, "BUSY")
+        p = ffmpeg(dev, w, h, fps, "raw", 0); n = w * h * 4; t_check = time.monotonic() + 5
+        try:
+            self.send_response(200); self.send_header("Content-Type", "application/octet-stream"); self.send_header("X-Frame", f"{w} {h}"); self.end_headers()
+            while True:
+                b = p.stdout.read(n)
+                if len(b) < n: break
+                self.wfile.write(b)
+                if time.monotonic() > t_check:
+                    if bench_on(): break
+                    t_check = time.monotonic() + 5
+        except (BrokenPipeError, ConnectionResetError, OSError): pass
+        finally:
+            p.kill(); p.wait(); STREAMS.release()
+
+def serve():
+    try: ThreadingHTTPServer(("", HPORT), Phone).serve_forever()
+    except OSError: pass     # port taken: the beacon keeps working without the screen
+
 def main():
     pid = "/tmp/mu_lan.pid"
     try:
@@ -35,6 +126,7 @@ def main():
     except (OSError, ValueError): pass
     open(pid, "w").write(str(os.getpid()))
     me = clean(socket.gethostname())
+    threading.Thread(target=serve, daemon=True).start()
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     s.bind(("", PORT))
