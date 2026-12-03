@@ -8,7 +8,7 @@ nodes send BGRX frames already shrunk to tile size by their own video engine, th
 Run as root inside the screen's tmux (it switches to an empty console, VT 8, in graphics mode so the text console can't
 draw over it, and gives the screen back on exit):  python3 -I phonemes.py   [--no-fb] [--web PORT]
 Stdlib only. A node running a benchmark answers BENCH and its tile says so (watching never skews the numbers)."""
-import fcntl, json, math, os, re, select, signal, socket, struct, sys, termios, threading, time, tty, urllib.request
+import fcntl, json, math, os, re, select, signal, socket, struct, sys, termios, threading, time, tty, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BEACON, NODE_PORT = 47474, 47475
@@ -107,22 +107,126 @@ class Tile(threading.Thread):
         end = time.monotonic() + s
         while not self.stop and time.monotonic() < end: time.sleep(0.2)
 
-def layout(fb, n):   # grid of 16:9 tiles with a 20 px label bar each, centred
-    cols = 1 if n <= 1 else 2 if n <= 4 else 3; rows = max(1, math.ceil(n / cols))
-    cw, ch = fb.w // cols, (fb.h - 30) // rows
+# ---------- the board: 9 fixed slots (Dan 12/03) ----------
+# Screens where a mu node's beacon answers; Prometheus stats tiles (same C64 meter look as the DEK's PWNED page) for the
+# machines with no shareable screen; FREE for future nodes. Not the M4RV. Unknown mu nodes fill the free slots.
+SLOTS = [   # name, screen ip (mu node) or None, node-exporter instance, (gpu kind, gpu exporter instance)
+    ("ACER-CB-4G", "192.168.1.6", None, None),
+    ("ASUS GT 745M", "192.168.1.75", None, None),
+    ("NUC", None, "192.168.1.3:9100", ("igpu", "192.168.1.3:9836")),
+    ("TOWER", None, "192.168.1.2:9100", ("nv", "192.168.1.2:9835")),
+    ("MRGPU", None, "192.168.1.5:9100", ("nv", "192.168.1.5:9835")),
+]
+PROM = os.environ.get("PROM", "http://192.168.1.2:9090")
+stats = {}
+
+def prom(q):
+    u = PROM + "/api/v1/query?" + urllib.parse.urlencode({"query": q})
+    return json.load(urllib.request.urlopen(u, timeout=5))["data"]["result"]
+
+def poll():   # every 2 s, a handful of queries for all stats slots at once
+    insts = [s[2] for s in SLOTS if s[2]]; rx = "|".join(insts)   # no re.escape: PromQL rejects "\." in a quoted string
+    gmap = {s[3][1]: s[2] for s in SLOTS if s[3]}
+    while True:
+        d = {}
+        try:
+            for key, q in (("cpu", f'100*(1-avg by(instance)(rate(node_cpu_seconds_total{{mode="idle",instance=~"{rx}"}}[1m])))'),
+                           ("load", f'node_load1{{instance=~"{rx}"}}'), ("avail", f'node_memory_MemAvailable_bytes{{instance=~"{rx}"}}'),
+                           ("total", f'node_memory_MemTotal_bytes{{instance=~"{rx}"}}'), ("temp", f'max by(instance)(node_hwmon_temp_celsius{{instance=~"{rx}"}})')):
+                for r in prom(q): d.setdefault(r["metric"]["instance"], {})[key] = float(r["value"][1])
+            for r in prom(f'100*(1-rate(node_cpu_seconds_total{{mode="idle",instance=~"{rx}"}}[1m]))'):
+                d.setdefault(r["metric"]["instance"], {}).setdefault("cores", {})[int(r["metric"]["cpu"])] = float(r["value"][1])
+            for q in ("100*nvidia_smi_utilization_gpu_ratio", "igpu_engines_render_3d_0_busy"):
+                for r in prom(q):
+                    n = gmap.get(r["metric"].get("instance"))
+                    if n: d.setdefault(n, {})["gpu"] = float(r["value"][1])
+            with lock: stats.clear(); stats.update(d)
+        except (OSError, ValueError, KeyError):
+            with lock: stats.clear()
+        time.sleep(2)
+
+C64 = {"bg": b"\x8d\x31\x40\x00", "border": b"\xc4\x69\x78\x00", "text": b"\xc4\x69\x78\x00", "white": WHITE, "dim": b"\x86\x6c\x6c\x00",
+       "green": b"\x84\xd2\x9a\x00", "yellow": b"\x6f\xc7\xb8\x00", "red": b"\x59\x67\x9a\x00"}
+def heat(v): return C64["green"] if v < 50 else C64["yellow"] if v < 80 else C64["red"]
+
+class Canvas:   # a tile drawn in memory, then one blit
+    def __init__(self, w, h, bg): self.w, self.h, self.b = w, h, bytearray(bg * (w * h))
+    def rect(self, x, y, w, h, c):
+        x0, x1 = max(0, x), min(self.w, x + w); row = c * max(0, x1 - x0)
+        for j in range(max(0, y), min(self.h, y + h)): self.b[(j * self.w + x0) * 4:(j * self.w + x1) * 4] = row
+    def text(self, x, y, s, c, sc):
+        if not FONT: return
+        for k, ch in enumerate(s.upper()):
+            o = ord(ch); o = o if 32 <= o < 128 else 63; g = FONT[(o - 32) * 8:(o - 32) * 8 + 8]
+            for j in range(8):
+                for i in range(8):
+                    if g[j] >> (7 - i) & 1: self.rect(x + (k * 8 + i) * sc, y + j * sc, sc, sc, c)
+    def ring(self, cx, cy, r0, r1, v, t):
+        fill = max(0, min(360, v * 3.6)) if v is not None else 0; run = int(t * 120) % int(max(fill, 6)) if v else -99
+        for d in range(0, 360, 2):
+            if d % 6 > 3: continue
+            a = math.radians(d - 90); c, s = math.cos(a), math.sin(a)
+            col = (C64["white"] if abs(d - run) < 4 else heat(v)) if (v is not None and d < fill) else C64["dim"] if v is None and (d + int(t * 90)) % 360 < 40 else C64["border"]
+            for r in range(r0, r1 + 1):
+                x, y = cx + int(c * r), cy + int(s * r)
+                if 0 <= x < self.w and 0 <= y < self.h: self.b[(y * self.w + x) * 4:(y * self.w + x) * 4 + 4] = col
+
+def stats_canvas(name, inst, w, h):
+    cv = Canvas(w, h, C64["bg"]); sc = max(1, h // 150); st = stats.get(inst)
+    cv.rect(0, 0, w, 3, C64["border"]); cv.rect(0, h - 3, w, 3, C64["border"]); cv.rect(0, 0, 3, h, C64["border"]); cv.rect(w - 3, 0, 3, h, C64["border"])
+    cv.text(10, 10, name, C64["white"], sc + 1)
+    if not st: cv.text(10, 10 + 20 * sc, "NO DATA", C64["dim"], sc); return cv
+    y = 14 + 18 * sc; lh = 11 * sc
+    cv.text(10, y, "CPU %3.0f%%  LOAD %.1f" % (st.get("cpu", 0), st.get("load", 0)), heat(st.get("cpu", 0)), sc); y += lh
+    if "total" in st: cv.text(10, y, "RAM %.1f/%.0f GB" % ((st["total"] - st.get("avail", 0)) / 1e9, st["total"] / 1e9), C64["text"], sc); y += lh
+    if "temp" in st: cv.text(10, y, "TEMP %.0fC" % st["temp"], heat(st["temp"]), sc); y += lh
+    g = st.get("gpu"); cv.text(10, y, ("GPU %3.0f%%" % g) if g is not None else "GPU NO DATA", heat(g) if g is not None else C64["dim"], sc)
+    r1 = min(h // 3, w // 6); cx, cy = w - r1 - 16, 16 + r1 + 4
+    cv.ring(cx, cy, r1 - max(4, r1 // 6), r1, g, time.monotonic())
+    lbl = "GPU" if g is not None else "GPU ?"; cv.text(cx - len(lbl) * 4 * sc, cy - 4 * sc, lbl, C64["text"], sc)
+    cores = st.get("cores", {}); n = len(cores)
+    if n:
+        bh = max(10, h // 6); by = h - bh - 10; bw = max(2, (w - 20) // n)
+        for k, cpu in enumerate(sorted(cores)):
+            v = cores[cpu]; x = 10 + k * bw; cv.rect(x, by, bw - 1, bh, C64["border"]); hh = int(bh * max(0, min(100, v)) / 100); cv.rect(x, by + bh - hh, bw - 1, hh, heat(v))
+        cv.text(10, by - 10 * sc, "%d CORES" % n, C64["dim"], sc)
+    return cv
+
+class StatsTile(Tile):
+    def __init__(self, fb, name, inst, x, y, w, h): super().__init__(fb, None, name, x, y, w, h, 0); self.inst = inst
+    def run(self):
+        self.label("STATS")
+        while not self.stop:
+            cv = stats_canvas(self.host, self.inst, self.w, self.h); self.fb.blit(self.x, self.y, self.w, self.h, bytes(cv.b)); self.sleep(2)
+
+class FreeTile(Tile):
+    def run(self):
+        self.label("FREE")
+        cv = Canvas(self.w, self.h, BLACK); cv.rect(0, 0, self.w, 2, GREY); cv.rect(0, self.h - 2, self.w, 2, GREY); cv.rect(0, 0, 2, self.h, GREY); cv.rect(self.w - 2, 0, 2, self.h, GREY)
+        cv.text(self.w // 2 - 56, self.h // 2 - 8, "FREE SLOT", GREY, 2); self.fb.blit(self.x, self.y, self.w, self.h, bytes(cv.b))
+
+def board():   # [(kind, name, ip or instance)] x 9
+    al = dict(alive()); out = []; used = set()
+    for name, ip, inst, _ in SLOTS:
+        if ip: out.append(("screen", al.get(ip, name), ip) if ip in al else ("off", name, ip)); used.add(ip)
+        else: out.append(("stats", name, inst))
+    for ip, host in alive():
+        if ip not in used and len(out) < 9: out.append(("screen", host, ip))
+    while len(out) < 9: out.append(("free", "SLOT %d" % (len(out) + 1), None))
+    return out[:9]
+
+def layout(fb, n=9):   # 3x3 of 16:9 tiles with a 20 px label bar each, centred
+    cols = 3; rows = 3; cw, ch = fb.w // cols, (fb.h - 30) // rows
     w = min(cw - 8, (ch - 28) * 16 // 9) // 2 * 2; h = (w * 9 // 16) // 2 * 2
-    top = 30 + max(0, (fb.h - 30 - rows * (h + 28)) // 2)   # centred vertically
-    out = []
-    for i in range(n):
-        c, r = i % cols, i // cols
-        out.append((c * cw + (cw - w) // 2, top + r * (h + 28) + 24, w, h))
-    return out
+    top = 30 + max(0, (fb.h - 30 - rows * (h + 28)) // 2)
+    return [((i % cols) * cw + (cw - w) // 2, top + (i // cols) * (h + 28) + 24, w, h) for i in range(n)]
 
 def main_fb():
     global FONT
     fb = FB(); tfd, undo = console_take()
     def bye(*_): undo(); os._exit(0)
     signal.signal(signal.SIGTERM, bye); signal.signal(signal.SIGHUP, bye)
+    threading.Thread(target=poll, daemon=True).start()
     mode, pfps, tiles, shown = "grid", 5, [], None
     try:
         while True:
@@ -130,22 +234,23 @@ def main_fb():
                 for ip, _ in alive():
                     try: FONT = urllib.request.urlopen(f"http://{ip}:{NODE_PORT}/font", timeout=3).read(768); break
                     except OSError: pass
-            al = alive(); want = (mode, tuple(al), pfps, FONT is not None)
+            bd = board(); want = (mode, tuple(bd), pfps, FONT is not None)
             if want != shown:
                 for t in tiles: t.stop = True
                 for t in tiles: t.join(timeout=3)
                 fb.fill(0, 0, fb.w, fb.h, BLACK); tiles = []
-                title = "P.H.O.N.E.M.E.S.  " + (f"PASSTHRU {pfps} FPS" if mode != "grid" else f"{len(al)} NODES") + "   1-9 NODE  G GRID  +/- FPS  Q QUIT"
-                fb.text(8, 6, title, BLUE)
+                live = sum(1 for k in bd if k[0] in ("screen", "stats"))
+                fb.text(8, 6, "P.H.O.N.E.M.E.S.  " + (f"PASSTHRU {pfps} FPS" if mode != "grid" else f"{live} OF 9 UP") + "   1-9 SLOT  G GRID  +/- FPS  Q QUIT", BLUE)
+                def make(kind, name, ref, x, y, w, h, fps):
+                    if kind == "screen": return Tile(fb, ref, name, x, y, w, h, fps)
+                    if kind == "stats": return StatsTile(fb, name, ref, x, y, w, h)
+                    t = FreeTile(fb, None, name + ("  OFFLINE" if kind == "off" else ""), x, y, w, h, 0); return t
                 if mode == "grid":
-                    if not al: fb.text(8, 60, "NO NODES HEARD YET (BEACON UDP 47474)", WHITE)
-                    for (ip, host), (x, y, w, h) in zip(al, layout(fb, len(al))): tiles.append(Tile(fb, ip, host, x, y, w, h, 1))
+                    for (kind, name, ref), (x, y, w, h) in zip(bd, layout(fb)): tiles.append(make(kind, name, ref, x, y, w, h, 1))
                 else:
-                    k = int(mode) - 1
-                    if k < len(al):
-                        w = min(fb.w, (fb.h - 54) * 16 // 9) // 2 * 2; h = (w * 9 // 16) // 2 * 2
-                        tiles.append(Tile(fb, al[k][0], al[k][1], (fb.w - w) // 2, 54, w, h, pfps))
-                    else: fb.text(8, 60, f"NO NODE {k + 1}", WHITE)
+                    kind, name, ref = bd[int(mode) - 1]
+                    w = min(fb.w, (fb.h - 54) * 16 // 9) // 2 * 2; h = (w * 9 // 16) // 2 * 2
+                    tiles.append(make(kind, name, ref, (fb.w - w) // 2, 54, w, h, pfps))
                 for t in tiles: t.start()
                 shown = want
             if tfd is not None and select.select([tfd], [], [], 1.0)[0]:
