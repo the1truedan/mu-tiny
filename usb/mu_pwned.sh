@@ -8,7 +8,7 @@
 # A report per machine is saved on the USB: <usb>/mu/reports/<hostname>.txt, so one stick collects the whole pile.
 # Run:  doas sh /media/usb/mu/mu_pwned.sh        (boot hook: /etc/local.d/mu-pwned.start runs it with --boot)
 HERE=$(cd "$(dirname "$0")" && pwd)
-TTY=/dev/stdout; [ "${1:-}" = --boot ] && { TTY=/dev/tty1; chvt 1 2>/dev/null; sleep 8; }	# let DHCP settle
+TTY=/dev/stdout; [ "${1:-}" = --boot ] && { TTY=/dev/tty1; chvt 1 2>/dev/null; i=0; until ip -4 -o addr show scope global 2>/dev/null | grep -q inet || [ $i -ge 16 ]; do sleep .5; i=$((i + 1)); done; }	# DHCP: wait for an address, at most 8 s (Dan 12/02 "quick")
 fail=""; bonus=""; lines=""
 add() { lines="$lines$1
 "; }
@@ -85,7 +85,7 @@ B="\033[44m\033[1;96m"; R="\033[0m"
 FW=2 FH=1
 if [ "$TTY" = /dev/tty1 ]; then
 	pw=$(cut -d, -f1 /sys/class/graphics/fb0/virtual_size 2>/dev/null)
-	[ "${pw:-0}" -ge 1600 ] && f=ter-v32b || f=ter-v24b
+	f=ter-v32b	# biggest Terminus on every panel (Dan 12/02 "big stats"): Acer 1366x768 -> 85x24
 	setfont -C /dev/tty1 "$f" 2>/dev/null
 	set -- $(stty size < /dev/tty1 2>/dev/null); rows=${1:-25}; cols=${2:-80}
 	[ "$cols" -ge 92 ] && { FW=3; [ "$rows" -ge 32 ] && FH=2; }
@@ -118,6 +118,7 @@ FSRTAG=""; PLAYTAG=""; [ -f "$HERE/fsr/emu/MUTINY.NES" ] && PLAYTAG="SHIFT+1 NES
 		printf '%b    MISSING:%s   (see lines marked --)\n\n    READY.%b\n' "$B" "$fail" "$R"
 	fi
 } > "$TTY" 2>/dev/null
+T0=$(cut -d" " -f1 /proc/uptime | tr -d .)	# screen drawn (centiseconds)
 
 # --- Report on the USB
 mkdir -p "$HERE/reports" 2>/dev/null && {
@@ -144,3 +145,5 @@ if [ -z "$fail" ] && command -v beep >/dev/null; then
 	beep ${args# -n} 2>/dev/null
 fi
 echo "RESULT $([ -z "$fail" ] && echo PWNED || echo "NOT PWNED:$fail")$bonus  report: $HERE/reports/$(hostname).txt"
+# boot: hold the stats 4.20 s from when they were drawn, then mu_cube.sh shows the bitmap (Dan 12/02)
+[ "$TTY" = /dev/tty1 ] && { left=$((420 - $(cut -d" " -f1 /proc/uptime | tr -d .) + T0)); [ $left -gt 0 ] && sleep $((left / 100)).$(printf %02d $((left % 100))); }

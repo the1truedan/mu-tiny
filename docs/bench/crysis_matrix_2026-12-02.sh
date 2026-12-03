@@ -4,7 +4,8 @@
 # Acer's 2-core chip); every mouse gesture is ONE xdotool chain at 60 Hz steps, so turns are smooth, not stop-start.
 # He waits for the level to load (Game.log), skips the intro, takes every weapon, then sprints forward the whole run
 # (god mode, unlimited suit energy and ammo from game.conf), sweeping the view and firing bursts at whatever is ahead.
-cd /media/mudata/mu; TAG=$1; shift; L=/tmp/matrix_$TAG.log; : > $L; R=/run/mu_cdr; KP=$R/x/keys
+cd /media/mudata/mu; export DEK_HOLD=1;   # menu stays down for the whole batch, back once at the end (Dan 12/02)
+ TAG=$1; shift; L=/tmp/matrix_$TAG.log; : > $L; R=/run/mu_cdr; KP=$R/x/keys
 k() { [ -p $KP ] && echo "$1 $2" > $KP; }
 tap() { k $1 1; sleep ${2:-.12}; k $1 0; }
 x() { docker exec -e DISPLAY=:7 mu_cdr xdotool "$@" 2>/dev/null; }
@@ -30,4 +31,4 @@ for r in "$@"; do
   kill $P 2>/dev/null
   { echo "== $lab $m $*"; grep -aE "^(PLAY|DRAWN|ANTIGHOST|ZOMBIE|\?)" /tmp/mx_${TAG}_$lab.txt | cut -c1-900; grep -a "loading time" /tmp/mu_cdr_game.log | cut -c1-80; } >> $L
   sleep 4
-done; echo MATRIXDONE >> $L
+done; echo MATRIXDONE >> $L; [ -f menu_at_boot ] && ! pidof fsrvk >/dev/null && DEK_BOOT=0 nohup sh mu_dek.sh >/dev/null 2>&1 </dev/null &

@@ -10,10 +10,15 @@ S=${MU_CDR_SHARE:-/mnt/ai-data/games/cdr}; mode=${2:-fsr1}; secs=${3:-86400}; R=
 DIR=.; ARGS=; SIZE=640x480; BOXENV=; . "$E/game.conf"; TITLE=${TITLE:-$IMG}
 grep -q " ${S%/games/cdr} " /proc/mounts || mount "${S%/games/cdr}" 2>/dev/null
 [ -f "$S/$IMG" ] && [ -f "$S/wine-gl.sqsh" ] || { echo "?DEVICE NOT PRESENT  $S/$IMG (share not mounted?)"; exit 1; }
-end() { [ -n "${OTHER:-}" ] && kill -CONT $OTHER 2>/dev/null; docker logs mu_cdr > /tmp/mu_cdr.log 2>&1; docker rm -f mu_cdr >/dev/null 2>&1; for m in game lo root; do umount $R/$m 2>/dev/null; done; umount $R 2>/dev/null; rmdir $R 2>/dev/null; chvt 2 2>/dev/null; chvt 1 2>/dev/null; }
+end() { [ -n "${OTHER:-}" ] && kill -CONT $OTHER 2>/dev/null; [ -n "${DEKRE:-}" ] && [ -z "${DEK_HOLD:-}" ] && (cd "$M" && DEK_BOOT=0 nohup sh mu_dek.sh >/dev/null 2>&1 </dev/null &); DEKRE=; docker logs mu_cdr > /tmp/mu_cdr.log 2>&1; docker rm -f mu_cdr >/dev/null 2>&1; for m in game lo root; do umount $R/$m 2>/dev/null; done; umount $R 2>/dev/null; rmdir $R 2>/dev/null; chvt 2 2>/dev/null; chvt 1 2>/dev/null; }
 end; zomb() { for p in $(pidof fsrvk | tr " " "\n"); do grep -qa x11_libretro /proc/$p/cmdline 2>/dev/null && echo $p; done; }   # stale game players left by a killed run
 for t in 1 2; do Z=$(zomb); [ -z "$Z" ] && break; echo "ZOMBIE players $Z: double-tap" >&2; kill -9 $Z 2>/dev/null; sleep 1; done; [ -n "$(zomb)" ] && { echo "ZOMBIE survived, not starting: a glitched test is no test (Dan 12/02)" >&2; exit 3; }
-OTHER=$(pidof fsrvk | tr " " "\n" | tr "\n" " "); [ -n "$OTHER" ] && kill -STOP $OTHER; [ -n "$OTHER" ] && [ -f "$M/mu_cube.fb" ] && [ "$(cat /sys/class/graphics/fb0/stride 2>/dev/null)" = 5504 ] && cat "$M/mu_cube.fb" > /dev/fb0 2>/dev/null   # menu paused -> the µ cube until the game draws (Dan 12/02)  # pause the menu player: two players on one screen double-render and skew the numbers (Dan 12/02)
+# Other players (Dan 12/02 "double game run again. do better."): a PAUSED player still holds its picture on the Intel display,
+# so the DEK menu is shut down for real (its player killed), the µ cube shown until the game draws, and the menu started fresh at
+# the end (DEK_HOLD=1: a batch keeps it down between runs and restarts it once). Any other player is paused as before.
+DEKRE=; OTHER=; for p in $(pidof fsrvk); do if grep -qa dekmenu /proc/$p/cmdline 2>/dev/null; then DEKRE=1; else OTHER="$OTHER $p"; fi; done
+[ -n "$DEKRE" ] && { kill -TERM $(cat /tmp/mu_dek.pid 2>/dev/null) 2>/dev/null; for p in $(pidof fsrvk); do grep -qa dekmenu /proc/$p/cmdline 2>/dev/null && { kill -TERM $p; kill -CONT $p; }; done; sleep 1; for p in $(pidof fsrvk); do grep -qa dekmenu /proc/$p/cmdline 2>/dev/null && kill -9 $p; done; }
+[ -n "$OTHER" ] && kill -STOP $OTHER; { [ -n "$DEKRE" ] || [ -n "$OTHER" ]; } && [ -f "$M/mu_cube.fb" ] && [ "$(cat /sys/class/graphics/fb0/stride 2>/dev/null)" = 5504 ] && cat "$M/mu_cube.fb" > /dev/fb0 2>/dev/null   # the µ cube until the game draws
 trap end EXIT; trap 'exit 130' INT TERM HUP; modprobe -q squashfs; modprobe -q loop; modprobe -q overlay
 mkdir -p $R && mount -t tmpfs -o size=${RAMLAYER:-640m},mode=755 tmpfs $R && mkdir -p $R/root $R/lo $R/game $R/u/up $R/u/wk $R/x $R/bin && chmod 777 $R/x || exit 1
 mount -t squashfs -o loop,ro,nodev,nosuid "$S/wine-gl.sqsh" $R/root && mount -t squashfs -o loop,ro,nodev,nosuid "$S/$IMG" $R/lo || { echo "?MOUNT"; exit 1; }
