@@ -115,15 +115,21 @@ try:
     def covered():
         v = scr[::6, ::6]; return float(((v != frozen[::6, ::6]).any(-1)).mean())
     g = H * 4.0; n = 0; T0 = time.time(); cov = 0.0
-    while cov < 0.985 and time.time() - T0 < 40:
-        # one box at a time, like the Solitaire win; start from anywhere so the trails reach every part of the screen
-        x = random.uniform(0, W - S); y = random.uniform(0, H * 0.75) if n > 6 else 0.0
-        vx = random.choice((-1, 1)) * random.uniform(W * 0.35, W * 0.7); vy = random.uniform(-H * 0.9, 0) if n > 6 else 0.0
+    TS = 2.2; CAP = 15.0; Q = S // 2                                 # faster fill (Dan 12/03): physics at 2.2x, whole fill capped at 15 s
+    while cov < 0.985 and time.time() - T0 < CAP:
+        # one box at a time like the Solitaire win; after the first few, each starts where the screen is still uncovered
+        if n < 4: x = random.uniform(0, W - S); y = 0.0; vy = 0.0
+        else:
+            ys, xs = np.nonzero((scr[::Q, ::Q] == frozen[::Q, ::Q]).all(-1))
+            if len(ys): i = random.randrange(len(ys)); x = float(min(W - S, xs[i] * Q)); y = float(min(H - S, ys[i] * Q))
+            else: x = random.uniform(0, W - S); y = random.uniform(0, H - S)
+            vy = random.uniform(-H * 1.2, H * 0.3)
+        vx = random.choice((-1, 1)) * random.uniform(W * 0.35, W * 0.7)
         n += 1; t = time.time()
-        while -S < x < W and time.time() - T0 < 40:
-            now = time.time(); dt = min(now - t, 1 / 30); t = now
-            for _ in range(4):                                       # substeps: an unbroken yellow trail
-                vy += g * dt / 4; x += vx * dt / 4; y += vy * dt / 4
+        while -S < x < W and time.time() - T0 < CAP:
+            now = time.time(); dt = min(now - t, 1 / 30) * TS; t = now
+            for _ in range(6):                                       # substeps: an unbroken yellow trail
+                vy += g * dt / 6; x += vx * dt / 6; y += vy * dt / 6
                 if y > H - S: y = H - S; vy = -vy * 0.86
                 if y < 0: y = 0; vy = abs(vy)
                 box(x, y)

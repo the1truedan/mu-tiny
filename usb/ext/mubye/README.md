@@ -1,7 +1,7 @@
 # ext/mubye: the µ power button sequence (Dan 12/03)
 Press the power button on a µ node:
 1. **Glitch freeze**: the DEK menu (or the game) is SIGSTOPped mid-frame and stays frozen behind.
-2. **Solitaire fill**: µ boxes cascade and bounce, leaving trails, until the screen is ~98% yellow (cap 40 s).
+2. **Solitaire fill**: µ boxes cascade and bounce, leaving trails, until the screen is ~98% yellow; each new box starts in the biggest uncovered spot, physics 2.2x, cap 15 s.
 3. **Psychedelic melt**: Doom-style column melt that bleeds into rainbow colour, with a SID "bleep".
 4. **GPU wave**: a GLES2 shader on the DRM render node waves the whole screen, hue spinning, fading out, with a "blop".
 5. **Blackout** with a "bloop", then **power cycle** (reboot).
