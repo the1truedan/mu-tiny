@@ -118,6 +118,10 @@ chmod 0755 /etc/local.d/mu-pwned.start
 # C M (Dan 12/04): camera + mic start OFF every boot (mu_cm.sh boot); mu_perv.sh calls out out loud any program that opens one
 printf '#!/bin/sh\n(sh %s/mu_cm.sh boot; exec sh %s/mu_perv.sh) >/dev/null 2>&1 &\n' "$HERE" "$HERE" > /etc/local.d/mu-perv.start
 chmod 0755 /etc/local.d/mu-perv.start
+# one screen writer at a time (Dan 12/04 "no seizure enducing. hard stop ... powercycle and fix next boot"): mu_fbguard.py kills a
+# second /dev/fb0 writer, power-cycles if that fails, and boots the text console after two guard reboots in a row
+printf '#!/bin/sh\n(exec python3 %s/mu_fbguard.py) >/dev/null 2>&1 &\n' "$HERE" > /etc/local.d/mu-fbguard.start
+chmod 0755 /etc/local.d/mu-fbguard.start
 rc-update add local default
 /etc/local.d/mu-mu-tiny.start || true
 # 5b. fleet stats: node-exporter + RAPL watts for Tower Prometheus (Dan 12/03); mu_max.sh reruns it every boot

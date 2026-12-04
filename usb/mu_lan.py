@@ -82,6 +82,7 @@ class Phone(BaseHTTPRequestHandler):
             except ValueError: v = d
             return max(lo, min(hi, v))
         w, h, fps = num("w", 640, 64, 1920) // 2 * 2, num("h", 360, 64, 1080) // 2 * 2, num("fps", 1, 1, 15)
+        if u.path.startswith(("/cam.", "/mic.")): return self.cm(u.path, q)
         if u.path == "/font":
             try: b = open(os.path.join(KIT, "fsr", "font8x8.bin"), "rb").read(768)
             except OSError: return self.no(404, "NO FONT")
@@ -113,6 +114,46 @@ class Phone(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError): pass
         finally:
             p.kill(); p.wait(); STREAMS.release()
+
+    # C M (Dan 12/04 "hold c the hold m for 4.2 seconds, the webcam and mic turn on as sharable device"): camera + mic on the LAN,
+    # only while the switch is ON (/run/mu_cm.on), only to private addresses, only with ?t=<kit>/cm_token. Every request is logged
+    # (mu_cm_share); nothing is stored on the node. /cam.jpg one frame, /cam.mjpg live (MJPEG, <=15 fps), /mic.wav?s=N (1-30 s, 16 kHz mono).
+    def cm(self, path, q):
+        ip = self.client_address[0]
+        if not (ip.startswith(("192.168.", "10.", "127.")) or re.match(r"172\.(1[6-9]|2\d|3[01])\.", ip)): return self.no(403, "LAN ONLY")
+        if not os.path.exists("/run/mu_cm.on"): return self.no(503, "C M OFF")
+        try: tok = open(os.path.join(KIT, "cm_token")).read().strip()
+        except OSError: return self.no(503, "NO TOKEN")
+        if not tok or q.get("t", [""])[0] != tok: return self.no(403, "TOKEN")
+        subprocess.run(["logger", "-t", "mu_cm_share", f"{ip} {path}"])
+        cams = sorted(glob.glob("/dev/video*"))
+        if path in ("/cam.jpg", "/cam.mjpg"):
+            if not cams: return self.no(503, "NO CAMERA")
+            if path == "/cam.jpg":
+                p = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "v4l2", "-i", cams[0], "-frames:v", "1", "-f", "mjpeg", "-"], capture_output=True, timeout=20)
+                if not p.stdout: return self.no(503, "NO FRAME")
+                self.send_response(200); self.send_header("Content-Type", "image/jpeg"); self.send_header("Content-Length", str(len(p.stdout))); self.end_headers(); return self.wfile.write(p.stdout)
+            if not STREAMS.acquire(blocking=False): return self.no(503, "BUSY")
+            p = subprocess.Popen(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "v4l2", "-i", cams[0], "-r", "15", "-f", "mpjpeg", "-boundary_tag", "mucm", "-"], stdout=subprocess.PIPE)
+            try:
+                self.send_response(200); self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=mucm"); self.end_headers()
+                while os.path.exists("/run/mu_cm.on"):          # switch OFF ends every open stream
+                    b = p.stdout.read(65536)
+                    if not b: break
+                    self.wfile.write(b)
+            except OSError: pass
+            finally: p.kill(); p.wait(); STREAMS.release()
+            return
+        if path == "/mic.wav":
+            try: sec = max(1, min(30, int(q.get("s", ["5"])[0])))
+            except ValueError: sec = 5
+            mc = sorted(glob.glob("/dev/snd/pcmC*D*c"))
+            if not mc: return self.no(503, "NO MIC")
+            cd = re.match(r".*pcmC(\d+)D(\d+)c", mc[0])
+            p = subprocess.run(["arecord", "-q", "-D", f"plughw:{cd.group(1)},{cd.group(2)}", "-f", "S16_LE", "-r", "16000", "-c", "1", "-d", str(sec), "-t", "wav", "-"], capture_output=True, timeout=sec + 10)
+            if not p.stdout: return self.no(503, "NO MIC")
+            self.send_response(200); self.send_header("Content-Type", "audio/wav"); self.send_header("Content-Length", str(len(p.stdout))); self.end_headers(); return self.wfile.write(p.stdout)
+        return self.no(404, "?")
 
 def serve():
     try: ThreadingHTTPServer(("", HPORT), Phone).serve_forever()

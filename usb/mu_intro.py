@@ -204,7 +204,8 @@ def frame(t):
         if t > 2.0: lines += ["", "SEARCHING FOR µ", "LOADING"]
         for i, s in enumerate(lines): put(img, text_mask(s), SX + 8, SY + 8 + i * 9, LBLU)
         if t > 2.2:                                                                    # loader stripes in the border
-            rng = np.random.default_rng(int(t * 50)); band = rng.integers(0, 16, H // 3 + 1).repeat(3)[:H]
+            # flash-safe (12/04): new stripes every 0.4 s, dim colours, 12 px bands (was new random colours every frame, 3 px)
+            rng = np.random.default_rng(int(t * 2.5)); band = np.array([0, 6, 9, 11, 12])[rng.integers(0, 5, H // 12 + 1)].repeat(12)[:H]
             bord = np.ones((H, W), bool); bord[SY:SY + SH, SX:SX + SW] = False; img[bord] = np.broadcast_to(band[:, None], (H, W))[bord]
         return img
     if t < 9.0:                                                                        # 2: CD-R spins, bar fills
@@ -213,7 +214,7 @@ def frame(t):
         img[by:by + 10, bx - 1:bx + bw + 1] = WHT; img[by + 1:by + 9, bx:bx + bw] = BLK
         fill = int(bw * p); img[by + 1:by + 9, bx:bx + fill] = RAMP[(np.arange(fill) // 4 + int(t * 20)) % 16]
         put(img, text_mask("LOADING  %3d%%" % int(p * 100)), SX + 108, by + 14, WHT)
-        rng = np.random.default_rng(int(t * 50)); band = rng.integers(0, 16, H // 2 + 1).repeat(2)[:H]
+        rng = np.random.default_rng(int(t * 2.5)); band = np.array([0, 6, 9, 11, 12])[rng.integers(0, 5, H // 12 + 1)].repeat(12)[:H]   # flash-safe 12/04
         bord = np.ones((H, W), bool); bord[SY:SY + SH, SX:SX + SW] = False; img[bord] = np.broadcast_to(band[:, None], (H, W))[bord]
         return img
     if t < 12.0:                                                                       # 3: tilt, into the slot, light

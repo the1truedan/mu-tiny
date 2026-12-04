@@ -3,7 +3,7 @@
 # Reads every keyboard straight from /dev/input (no tty needed, the login prompt keeps working):
 #   SHIFT+D  start the GPU demo (mu_demo_gl.py); pressed again while it runs, stop it
 #   ESC      stop the demo
-#   hold C, tap M   camera + mic on/off (mu_cm.sh), "see 'em"; says so out loud
+#   hold C, then hold M 4.2 s   camera + mic on/off, shared on the LAN (mu_cm.sh, "see 'em"); a spoken safety notice says so
 # If the GPU demo fails to start (no GLES driver), the CPU framebuffer intro (mu_intro.py) plays instead.
 import os, select, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,7 +24,7 @@ for d in keyboards():
     try: fds[os.open(d, os.O_RDONLY | os.O_NONBLOCK)] = d
     except OSError: pass
 if not fds: sys.exit("mu_keyd: no keyboard")
-shift = set(); demo = None; cdown = 0
+shift = set(); demo = None; cdown = mdown = 0; cmfired = False
 def stop():
     global demo
     if demo and demo.poll() is None:
@@ -44,7 +44,9 @@ def start():
     if demo.poll() not in (None, 0):                      # GPU path died at once: fall back to the CPU intro
         demo = subprocess.Popen([sys.executable, f"{HERE}/mu_intro.py"], stdout=log, stderr=subprocess.STDOUT)
 while True:
-    r, _, _ = select.select(list(fds), [], [], 1.0)
+    r, _, _ = select.select(list(fds), [], [], 0.2 if mdown else 1.0)
+    if mdown and cdown and not cmfired and time.time() - mdown >= 4.2:   # C M easter egg (Dan 12/04): hold C, then hold M 4.2 s
+        subprocess.Popen(["sh", f"{HERE}/mu_cm.sh", "toggle"]); cmfired = True
     if demo and demo.poll() is not None: demo = None
     for fd in r:
         try: data = os.read(fd, EV.size * 64)
@@ -53,9 +55,8 @@ while True:
             _, _, typ, code, val = EV.unpack_from(data, i)
             if typ != 1: continue
             if code in SHIFTS: (shift.add if val else shift.discard)(code); continue
-            if code == 46 and not shift and val != 2: cdown = time.time() if val else 0; continue   # C held ...
-            if code == 50 and val == 1 and not shift and cdown and time.time() - cdown > .25:   # ... tap M: C M, "see 'em" (cam + mic on/off)
-                subprocess.Popen(["sh", f"{HERE}/mu_cm.sh", "toggle"]); cdown = 0; continue
+            if code == 46 and not shift and val != 2: cdown = time.time() if val else 0; mdown = 0; continue   # C held ...
+            if code == 50 and not shift and val != 2: mdown = time.time() if (val and cdown) else 0; cmfired = False; continue   # ... then M held
             if val != 1: continue
             if code == KEY_D and shift: stop() if demo else start()
             elif shift and code in PLAY and not demo:         # SHIFT+1..4 consoles, SHIFT+F Freedoom, SHIFT+C last disc; SHIFT+M the menu (players grab the keyboard)

@@ -148,6 +148,7 @@ static void load_items(const char* p) {
 
 // ---------- glitch ----------
 static int gleft, gkind; static long gnext = 150;
+static void stripes(void);
 static void glitch_maybe(void) {
   if (!TH.glitch) return;
   if (!gleft && T >= gnext) { gleft = 3 + rnd() % (4 * TH.glitch + 4); gkind = rnd() % 4; gnext = T + FPS * (6 - TH.glitch) + rnd() % (FPS * 5); gsound(); }
@@ -155,9 +156,13 @@ static void glitch_maybe(void) {
   gleft--;
   if (gkind == 0 || gkind == 3) { int x0 = SX + 228, y0 = SY + 44 + rnd() % 56, h = 3 + rnd() % 12, sh = (int)(rnd() % 13) - 6; uint32_t tmp[96]; for (int y = y0; y < y0 + h && y < SY + 108; y++) { memcpy(tmp, fb + y * FW + x0, sizeof tmp); for (int x = 0; x < 80; x++) fb[y * FW + x0 + x] = tmp[(x - sh + 80) % 80]; } }
   if (gkind == 1 || gkind == 3) for (int k = 0; k < 6 * TH.glitch; k++) { int x = SX + 230 + rnd() % 74, y = SY + 44 + rnd() % 62; rect(x, y, 2 + rnd() % 6, 1 + rnd() % 2, dek_pal[rnd() % 16]); }
-  if (gkind == 2) for (int y = 0; y < FH; y += 2 + rnd() % 6) { uint32_t c = dek_pal[rnd() % 16]; for (int x = 0; x < FW; x++) if (x < SX || x >= SX + 320 || y < SY || y >= SY + 200) fb[y * FW + x] = c; }
+  if (gkind == 2) stripes();   // border glitch = the slow dim stripes (flash-safe 12/04; was random colours every frame)
 }
-static void stripes(void) { for (int y = 0; y < FH; y++) { uint32_t c = dek_pal[(rnd() >> 3) % 16]; int run = 1 + rnd() % 6; for (int r = 0; r < run && y < FH; r++, y++) for (int x = 0; x < FW; x++) if (x < SX || x >= SX + 320 || y < SY || y >= SY + 200) fb[y * FW + x] = c; } }
+// Flash-safe (Dan 12/04 "no seizure enducing ... can't happen in a demo at spectrum store before a stranger"): the loader stripes keep
+// the C64 look but change only every 0.4 s (20 frames), in dim colours, in wide bars. Was: new random colours over the whole border
+// every frame (50 Hz). Never make any large area change colour more than 3 times a second.
+static const int dimpal[5] = {0, 6, 9, 11, 12};
+static void stripes(void) { uint32_t r = 0x9e3779b9u * (uint32_t)(T / 20 + 1); for (int y = 0; y < FH;) { r = r * 1664525u + 1013904223u; uint32_t c = dek_pal[dimpal[(r >> 24) % 5]]; int run = 8 + (r >> 8) % 24; for (int k = 0; k < run && y < FH; k++, y++) for (int x = 0; x < FW; x++) if (x < SX || x >= SX + 320 || y < SY || y >= SY + 200) fb[y * FW + x] = c; } }
 
 // ---------- LAN (mu_lan.py writes /tmp/mu_lan.txt; Dan 12/02 VHS tape "DAYS LATE = nodes seen") ----------
 typedef struct { char host[25], ip[16]; int age; } Peer; static Peer peer[16]; static int npeer;
@@ -253,7 +258,7 @@ static void pwned_page(void) {
   if (gpu_v < 0) snprintf(l, 48, "GPU %.20s: NO LOAD SENSOR", gpu_lbl[0] ? gpu_lbl : "NONE"); else snprintf(l, 48, "GPU %3.0f%% %s  %.20s", gpu_disp, gpu_kind, gpu_lbl);
   at(1, 2, l, gpu_v < 0 ? TH.dim : heat(gpu_disp));
   int cx = SX + 164, cy = SY + 106; ring(cx, cy, 66, 74, gpu_v < 0 ? -1 : gpu_disp);
-  uint32_t fc = (T / 12) & 1 ? TH.accent : TH.titlec; text(cx - 60, cy - 14, "PWNED", fc, 3);
+  uint32_t fc = (T / 25) & 1 ? TH.accent : TH.titlec;   /* once a second (flash-safe 12/04; was ~2/s) */ text(cx - 60, cy - 14, "PWNED", fc, 3);
   if (gpu_v >= 0) { snprintf(l, 16, "%s %.0f%%", gpu_kind, gpu_disp); text(cx - tlen(l) * 4, cy + 22, l, heat(gpu_disp), 1); }
   int bh = ncpu > 12 ? 6 : 8;   // one bar per core, left column beside the ring
   snprintf(l, 24, "%d CORES", ncpu); text(SX + 8, SY + 40, l, TH.dim, 1);
