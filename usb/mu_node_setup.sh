@@ -48,7 +48,7 @@ EOF
 apk update
 apk add openssh doas docker chrony e2fsprogs dnsmasq
 # MU-USER partition step (mu_user_part.sh): exFAT tools, online partition resize, online ext4 grow
-apk add exfatprogs util-linux-misc sfdisk e2fsprogs-extra
+apk add exfatprogs util-linux-misc partx sfdisk e2fsprogs-extra	# partx: not in util-linux-misc (12/04 VM: MU-USER stopped after growing MUDATA)
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
 # rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
 apk add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 py3-numpy vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
@@ -133,7 +133,7 @@ if [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ]; then
 	grep -q '^LBU_MEDIA=' /etc/lbu/lbu.conf || echo "LBU_MEDIA=$(basename "$MEDIA")" >> /etc/lbu/lbu.conf
 	lbu include /etc/fstab /etc/init.d/mu-name /etc/local.d /etc/doas.d /usr/local/bin/mu-fetch /etc/profile.d/mu_fetch.sh /etc/motd /home/"$U"
 	lbu commit -d
-	echo "saved with lbu to $(ls "$MEDIA"/*.apkovl.tar.gz 2>/dev/null | head -1)"
+	echo "saved with lbu to $(ls "$MEDIA"/*.apkovl.tar.gz "$MEDIA"/ovl/*.apkovl.tar.gz 2>/dev/null | head -1)"
 fi
 echo "MU_SETUP_DONE $(hostname) $(ip -4 -o addr show scope global | awk '{print $2, $4}' | tr '\n' ' ')"
 echo "swarm later: open nothing extra (Alpine has no firewall by default); swarm uses 2377/tcp, 7946/tcp+udp, 4789/udp"

@@ -7,7 +7,7 @@
 # no partition 3. Everything happens on the running stick, with no reboot: the kernel learns the new sizes through
 # resizepart/partx, and ext4 grows while mounted. Hand-made sticks (no .grow_user) are never touched.
 # Usage (root): sh mu_user_part.sh <user>
-set -eu
+set -eux
 U=${1:-mu}; HERE=$(cd "$(dirname "$0")" && pwd)
 [ -f "$HERE/.grow_user" ] || { echo "mu-user: no .grow_user flag, partitions left as they are"; exit 0; }
 P2=$(findfs LABEL=MUDATA 2>/dev/null || true)
@@ -25,7 +25,7 @@ echo "mu-user: MUDATA $(( P2N / 2048 )) -> $(( NEW2 / 2048 )) MB, MU-USER $(( N3
 # 1. grow p2 (table, then kernel, then the mounted ext4)
 echo "$P2S,$NEW2" | sfdisk -q -N 2 --no-reread --no-tell-kernel "$DISK"
 resizepart "$DISK" 2 "$NEW2"
-resize2fs "$P2" >/dev/null
+resize2fs "$P2"
 # 2. p3 exFAT (MBR type 7), kernel told with partx, then formatted
 echo "$S3,$N3,7" | sfdisk -q -a --no-reread --no-tell-kernel "$DISK"
 partx -a --nr 3 "$DISK"
