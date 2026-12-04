@@ -3,6 +3,7 @@
 # Reads every keyboard straight from /dev/input (no tty needed, the login prompt keeps working):
 #   SHIFT+D  start the GPU demo (mu_demo_gl.py); pressed again while it runs, stop it
 #   ESC      stop the demo
+#   hold C, tap M   camera + mic on/off (mu_cm.sh), "see 'em"; says so out loud
 # If the GPU demo fails to start (no GLES driver), the CPU framebuffer intro (mu_intro.py) plays instead.
 import os, select, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,7 +24,7 @@ for d in keyboards():
     try: fds[os.open(d, os.O_RDONLY | os.O_NONBLOCK)] = d
     except OSError: pass
 if not fds: sys.exit("mu_keyd: no keyboard")
-shift = set(); demo = None
+shift = set(); demo = None; cdown = 0
 def stop():
     global demo
     if demo and demo.poll() is None:
@@ -52,6 +53,9 @@ while True:
             _, _, typ, code, val = EV.unpack_from(data, i)
             if typ != 1: continue
             if code in SHIFTS: (shift.add if val else shift.discard)(code); continue
+            if code == 46 and not shift and val != 2: cdown = time.time() if val else 0; continue   # C held ...
+            if code == 50 and val == 1 and not shift and cdown and time.time() - cdown > .25:   # ... tap M: C M, "see 'em" (cam + mic on/off)
+                subprocess.Popen(["sh", f"{HERE}/mu_cm.sh", "toggle"]); cdown = 0; continue
             if val != 1: continue
             if code == KEY_D and shift: stop() if demo else start()
             elif shift and code in PLAY and not demo:         # SHIFT+1..4 consoles, SHIFT+F Freedoom, SHIFT+C last disc; SHIFT+M the menu (players grab the keyboard)

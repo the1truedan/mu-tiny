@@ -34,7 +34,8 @@ def grab(fds, on):
 def draw(tty, L, i, s, m):
     tty.write("\033[0m\033[2J\033[H\033[44;96m\n    **** M.U.T.I.N.Y. LAUNCHER ****\033[K\n\033[K\n")
     for n, (t, _) in enumerate(L): tty.write(("\033[46;97m" if n == i else "\033[44;96m") + f"    {n + 1:>2}  {t:<52}\033[44;96m\033[K\n")
-    tty.write(f"\033[K\n    SIZE  < {SIZES[s]} >     PICTURE (M)  {MODES[m][1]}\033[K\n\033[K\n    ENTER PLAYS   ESC LEAVES\033[K\n    IN A GAME: ESC QUITS (HOLD IT IN FREEDOOM AND DISCS)  F11 MUTES  F9 STATS  CTRL+ALT+Q ALWAYS QUITS\033[K\n    WSAD OR ARROWS MOVE  SPACE=B  L=A  J=Y  I=X  Q E=SHOULDERS  ENTER=START  TAB=SELECT\033[K\n    FREEDOOM: WSAD, ARROWS TURN, CTRL FIRE, SPACE OR E USE, SHIFT RUN, ESC MENU\033[K\n\033[K\n    {last[:150]}\033[K\n    READY.\033[0m\033[K\n"); tty.flush()
+    cm = subprocess.run(["sh", f"{HERE}/mu_cm.sh", "status"], capture_output=True, text=True).stdout.strip() or "?"
+    tty.write(f"\033[K\n    SIZE  < {SIZES[s]} >     PICTURE (M)  {MODES[m][1]}     C SEE 'EM: " + ("\033[41;97m" if "on" in cm else "") + f"{cm.upper()}\033[44;96m\033[K\n\033[K\n    ENTER PLAYS   ESC LEAVES\033[K\n    IN A GAME: ESC QUITS (HOLD IT IN FREEDOOM AND DISCS)  F11 MUTES  F9 STATS  CTRL+ALT+Q ALWAYS QUITS\033[K\n    WSAD OR ARROWS MOVE  SPACE=B  L=A  J=Y  I=X  Q E=SHOULDERS  ENTER=START  TAB=SELECT\033[K\n    FREEDOOM: WSAD, ARROWS TURN, CTRL FIRE, SPACE OR E USE, SHIFT RUN, ESC MENU\033[K\n\033[K\n    {last[:150]}\033[K\n    READY.\033[0m\033[K\n"); tty.flush()
 def go(k, s, m):
     global last; env = dict(os.environ)
     if SIZES[s] != "MAX": env["SIZE_W"], env["SIZE_H"] = SIZES[s].split("x")
@@ -68,6 +69,7 @@ def main():
                     elif c in (105, 30): s = (s - 1) % len(SIZES)
                     elif c in (106, 32): s = (s + 1) % len(SIZES)
                     elif c == 50: m = (m + 1) % len(MODES)
+                    elif c == 46: subprocess.run(["sh", f"{HERE}/mu_cm.sh", "toggle"])   # C: camera + mic on/off ("see 'em")
                     elif 2 <= c <= 10 and c - 2 < len(L): i = c - 2
                     elif c == 28:
                         grab(fds, 0)

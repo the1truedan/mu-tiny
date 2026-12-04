@@ -115,6 +115,9 @@ chmod 0755 /etc/local.d/mu-mu-tiny.start
 [ "${MU_MENU_BOOT:-0}" = 1 ] && touch "$HERE/menu_at_boot" 2>/dev/null
 printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; sh %s/mu_roast.sh; sh %s/mu_cube.sh; [ -f %s/menu_at_boot ] && { [ -f %s/dek/os/dekmenu.so ] && sh %s/mu_dek.sh || python3 %s/mu_menu.py; }; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
 chmod 0755 /etc/local.d/mu-pwned.start
+# C M (Dan 12/04): camera + mic start OFF every boot (mu_cm.sh boot); mu_perv.sh calls out out loud any program that opens one
+printf '#!/bin/sh\n(sh %s/mu_cm.sh boot; exec sh %s/mu_perv.sh) >/dev/null 2>&1 &\n' "$HERE" "$HERE" > /etc/local.d/mu-perv.start
+chmod 0755 /etc/local.d/mu-perv.start
 rc-update add local default
 /etc/local.d/mu-mu-tiny.start || true
 # 5b. fleet stats: node-exporter + RAPL watts for Tower Prometheus (Dan 12/03); mu_max.sh reruns it every boot
