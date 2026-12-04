@@ -2,7 +2,7 @@
 """mu_menu.py: the launcher, on tty1. W/S or arrows or a number pick, A/D or LEFT/RIGHT size, M picture mode, ENTER plays, ESC leaves."""
 import array, fcntl, json, os, re, select, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); EV = struct.Struct("llHHi"); SIZES = ["MAX", "1440x1080", "960x720", "640x480", "480x360", "320x240"]
-MODES = [("aug", "SCALE2X + FSR 1"), ("fsr1", "FSR 1"), ("fsr3", "FSR 3.1")]; last = ""
+MODES = [("aug", "SCALE2X + FSR 1"), ("fsr1", "FSR 1"), ("fsr3", "FSR 3.1"), ("crt", "BURNED-IN CRT (F7 DEGAUSS)")]   # crt: Dan 12/04; last = ""
 def items():
     L = [("NES  M.U.T.I.N.Y. CART", "nes"), ("SEGA MASTER SYSTEM", "sms"), ("GENESIS", "genesis"), ("SNES", "snes"), ("FREEDOOM", "freedoom"), ("SHIFT+D SHOW (FSR 3.1 FRAME GENERATION)", "show")]
     try:

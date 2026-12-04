@@ -8,6 +8,7 @@ E=$(cd "$1" 2>/dev/null && pwd) || { echo "?FILE NOT FOUND  $1"; exit 1; }; C=$(
 S=${MU_CDR_SHARE:-/mnt/ai-data/games/cdr}; mode=${2:-fsr1}; secs=${3:-86400}; R=/run/mu_cdr; T0=$(date +%s)
 [ "$(id -u)" = 0 ] || { echo "?NOT OWNER  run with doas"; exit 1; }
 DIR=.; ARGS=; SIZE=640x480; BOXENV=; . "$E/game.conf"; TITLE=${TITLE:-$IMG}
+: ${CORE_HZ:=69.420}; export CORE_HZ   # PC games cap at 69.420 fps (Dan 12/04); a game.conf may set its own (Acer Crysis: 30). Consoles keep their real rate.
 [ -z "${MU_CDR_SHARE:-}" ] && [ -f "/opt/games/cdr/$IMG" ] && [ -f /opt/games/cdr/wine-gl.sqsh ] && [ -f /opt/games/cdr/xkeys ] && S=/opt/games/cdr   # local SSD copy first: plays away from home (Dan 12/04 Spectrum demo)
 grep -q " ${S%/games/cdr} " /proc/mounts || mount "${S%/games/cdr}" 2>/dev/null
 [ -f "$S/$IMG" ] && [ -f "$S/wine-gl.sqsh" ] || { echo "?DEVICE NOT PRESENT  $S/$IMG (share not mounted?)"; exit 1; }
@@ -35,7 +36,7 @@ docker run -d --name mu_cdr --init -e ALSA_CARD=${AC:-0} --network none --read-o
 printf %s $R/x > $R/c
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
 export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin TITLE UP=1 MUTE=1 ESCHOLD=1 WARM=1 CANVAS=$SIZE MUTECMD="amixer -q sset Master"
-case $mode in fsr2) export UP=2;; fsr3) export UP=3;; fsr3ag) export UP=3 REACT=${REACT:-4};; fsr3mid) export UP=3 MID=${MID:-800x600};; esac  # fsr2 = FSR 2.2 (lighter than 3.1); fsr3mid = FSR 3.1 only up to MID, FSR 1 the rest of the way (Dan 12/02 happy medium)
+case $mode in crt) export CRT=1;; fsr2) export UP=2;; fsr3) export UP=3;; fsr3ag) export UP=3 REACT=${REACT:-4};; fsr3mid) export UP=3 MID=${MID:-800x600};; esac  # fsr2 = FSR 2.2 (lighter than 3.1); fsr3mid = FSR 3.1 only up to MID, FSR 1 the rest of the way (Dan 12/02 happy medium)
 IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=$((H * 4 / 3 / 2 * 2)); [ -n "${FILL:-}" ] && { IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; W=$((W / 2 * 2)); }   # FILL=1: edge to edge on the panel (use a widescreen RES, e.g. 640x360) (Dan 12/02)
 for i in $(seq 300); do [ -s $R/x/Xvfb_screen0 ] && break; sleep .1; done; T2=$(date +%s)
 echo "LOAD|$TITLE|$mode|mount+box $((T1 - T0)) s|screen up $((T2 - T0)) s|from $S" | tee -a /tmp/mu_cdr_load.log; MUTE= sh "$M/mu_unmute.sh" 2>/dev/null
