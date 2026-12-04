@@ -1,0 +1,3 @@
+#!/bin/sh
+# /etc/local.d/mu-ext.start (Dan 12/03): load each DEK extension that has a boot.sh (ext/*/boot.sh), before mu-pwned.start opens the menu.
+K=/media/mudata/mu; for b in $K/ext/*/boot.sh; do [ -f "$b" ] && sh "$b"; done
