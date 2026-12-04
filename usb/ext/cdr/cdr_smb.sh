@@ -8,6 +8,7 @@ E=$(cd "$1" 2>/dev/null && pwd) || { echo "?FILE NOT FOUND  $1"; exit 1; }; C=$(
 S=${MU_CDR_SHARE:-/mnt/ai-data/games/cdr}; mode=${2:-fsr1}; secs=${3:-86400}; R=/run/mu_cdr; T0=$(date +%s)
 [ "$(id -u)" = 0 ] || { echo "?NOT OWNER  run with doas"; exit 1; }
 DIR=.; ARGS=; SIZE=640x480; BOXENV=; . "$E/game.conf"; TITLE=${TITLE:-$IMG}
+[ -z "${MU_CDR_SHARE:-}" ] && [ -f "/opt/games/cdr/$IMG" ] && [ -f /opt/games/cdr/wine-gl.sqsh ] && [ -f /opt/games/cdr/xkeys ] && S=/opt/games/cdr   # local SSD copy first: plays away from home (Dan 12/04 Spectrum demo)
 grep -q " ${S%/games/cdr} " /proc/mounts || mount "${S%/games/cdr}" 2>/dev/null
 [ -f "$S/$IMG" ] && [ -f "$S/wine-gl.sqsh" ] || { echo "?DEVICE NOT PRESENT  $S/$IMG (share not mounted?)"; exit 1; }
 end() { [ -n "${OTHER:-}" ] && kill -CONT $OTHER 2>/dev/null; [ -n "${DEKRE:-}" ] && [ -z "${DEK_HOLD:-}" ] && (cd "$M" && DEK_BOOT=0 nohup sh mu_dek.sh >/dev/null 2>&1 </dev/null &); DEKRE=; docker logs mu_cdr > /tmp/mu_cdr.log 2>&1; docker rm -f mu_cdr >/dev/null 2>&1; for m in game lo root; do umount $R/$m 2>/dev/null; done; umount $R 2>/dev/null; rmdir $R 2>/dev/null; chvt 2 2>/dev/null; chvt 1 2>/dev/null; }
