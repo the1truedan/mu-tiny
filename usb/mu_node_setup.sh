@@ -23,7 +23,7 @@ MEDIA=$(awk '$2 ~ /^\/media\// {print $2; exit}' /proc/mounts)
 [ -n "$MEDIA" ] || { echo "no /media/* mount: is this the USB boot?"; exit 1; }
 BOOTMEDIA=$MEDIA
 DISKLESS=0; [ "$(awk '$2=="/"{print $3; exit}' /proc/mounts)" = tmpfs ] && DISKLESS=1	# diskless = root in RAM
-MUDATA=$(blkid -L MUDATA 2>/dev/null || true)
+MUDATA=$(findfs LABEL=MUDATA 2>/dev/null || blkid -L MUDATA 2>/dev/null || true)	# busybox blkid has no -L (12/04 VM: setup missed MUDATA)
 if [ -n "$MUDATA" ]; then
 	mkdir -p /media/mudata
 	grep -q '^LABEL=MUDATA ' /etc/fstab || echo "LABEL=MUDATA /media/mudata ext4 defaults,noatime 0 2" >> /etc/fstab
@@ -47,6 +47,8 @@ EOF
 [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ] && { mkdir -p "$MEDIA/cache"; setup-apkcache "$MEDIA/cache"; }
 apk update
 apk add openssh doas docker chrony e2fsprogs dnsmasq
+# MU-USER partition step (mu_user_part.sh): exFAT tools, online partition resize, online ext4 grow
+apk add exfatprogs util-linux-misc sfdisk e2fsprogs-extra
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
 # rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
 apk add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 py3-numpy vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
@@ -80,6 +82,8 @@ else
 fi
 [ -t 0 ] && { echo "set a password for $U (doas asks for it):"; passwd "$U"; }
 rc-update add sshd default; rc-service sshd restart
+# 3b. MU-USER: the exFAT folder that travels with you (image sticks only, see mu_user_part.sh)
+[ -n "$MUDATA" ] && [ -f "$HERE/mu_user_part.sh" ] && { sh "$HERE/mu_user_part.sh" "$U" || echo "WARNING: MU-USER step failed; the node still works"; }
 
 # 4. Docker: data on MUDATA (bind-mounted) if there is one, else RAM
 if [ -n "$MUDATA" ]; then
@@ -91,7 +95,9 @@ else
 	echo "NOTE: no MUDATA partition: docker images live in RAM and reload from the USB each boot"
 fi
 rc-update add docker default; rc-update add chronyd default
-rc-service chronyd start; rc-service docker start
+# cgroups first: at first boot docker started before cgroups and setup stopped (12/04 VM)
+rc-update add cgroups boot; rc-service cgroups start || true
+rc-service chronyd start || true; rc-service docker start || echo "WARNING: docker did not start; see /var/log/docker.log"
 
 # 5. mu-tiny image back into Docker at each boot (diskless RAM forgets it)
 mkdir -p /etc/local.d
@@ -118,7 +124,7 @@ sh "$HERE/mu_stats.sh" || true
 if [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ]; then
 	sed -i -E "s|^#? *LBU_MEDIA=.*|LBU_MEDIA=$(basename "$MEDIA")|" /etc/lbu/lbu.conf
 	grep -q '^LBU_MEDIA=' /etc/lbu/lbu.conf || echo "LBU_MEDIA=$(basename "$MEDIA")" >> /etc/lbu/lbu.conf
-	lbu include /etc/init.d/mu-name /etc/local.d /etc/doas.d /usr/local/bin/mu-fetch /etc/profile.d/mu_fetch.sh /etc/motd /home/"$U"
+	lbu include /etc/fstab /etc/init.d/mu-name /etc/local.d /etc/doas.d /usr/local/bin/mu-fetch /etc/profile.d/mu_fetch.sh /etc/motd /home/"$U"
 	lbu commit -d
 	echo "saved with lbu to $(ls "$MEDIA"/*.apkovl.tar.gz 2>/dev/null | head -1)"
 fi
