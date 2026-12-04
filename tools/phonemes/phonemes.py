@@ -4,6 +4,8 @@ Every mu node's beacon (usb/mu_lan.py, UDP 47474) is heard here; each node's scr
 :47475 and drawn as a grid straight onto this box's framebuffer (the NUC's monitor), no desktop, no browser, no decoding:
 nodes send BGRX frames already shrunk to tile size by their own video engine, this side only copies bytes.
   Keys on this box's keyboard:  1-9 one node full screen (PASSTHRU)  G or 0 the grid  + / - passthru fps  Q quit
+  B.I.G. B.O.T.H.E.R. (Dan 12/04): P every phone, S every streamer (both from A.N.D.O.C. on Tower and the NUC),
+  TAB/SPACE next page, C cycle on/off (grid -> phones -> streamers every PHONEMES_CYCLE s, default 20), R reload this file
   Browser: http://<this box>:47480/  (the same grid as JPEGs, refreshed every 2 s)
 Run as root inside the screen's tmux (it switches to an empty console, VT 8, in graphics mode so the text console can't
 draw over it, and gives the screen back on exit):  python3 -I phonemes.py   [--no-fb] [--web PORT]
@@ -14,11 +16,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 BEACON, NODE_PORT = 47474, 47475
 WEB = int(sys.argv[sys.argv.index("--web") + 1]) if "--web" in sys.argv else 47480
 GONE = 20
+ANDOC = os.environ.get("PHONEMES_ANDOC", "192.168.1.2:8830 192.168.1.3:8830").split()   # A.N.D.O.C. web on Tower + NUC
+CYCLE = int(os.environ.get("PHONEMES_CYCLE", "20"))
+PAGES = ("grid", "phones", "tvs")
 nodes = {}            # ip -> [host, last heard]
 lock = threading.Lock()
 FONT = None
 
 def clean(s): return re.sub(r"[^A-Z0-9.-]", "", s.upper())[:24] or "?"
+def dname(s): return re.sub(r"[^A-Z0-9 .()+-]", "", s.upper()).strip()[:28] or "?"   # device names keep their spaces
 
 def listen():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -130,8 +136,9 @@ class Tile(threading.Thread):
         super().__init__(daemon=True); self.fb, self.ip, self.host, self.x, self.y, self.w, self.h, self.fps = fb, ip, host, x, y, w, h, fps
         self.stop = False
     def label(self, msg=""):
-        self.fb.fill(self.x, self.y - 20, self.w, 20, GREY)
-        self.fb.text(self.x + 4, self.y - 18, (self.host + ("  " + msg if msg else ""))[: self.w // 16], AMBER if msg else WHITE)
+        self.fb.fill(self.x, self.y - 20, self.w, 20, GREY); s = self.host + ("  " + msg if msg else "")
+        sc = 2 if len(s) * 16 <= self.w - 8 else 1   # narrow phone tiles: the small font fits twice the text
+        self.fb.text(self.x + 4, self.y - 18 + (6 if sc == 1 else 0), s[: (self.w - 8) // (8 * sc)], AMBER if msg else WHITE, sc)
     def run(self):
         while not self.stop:
             self.label()
@@ -151,6 +158,74 @@ class Tile(threading.Thread):
     def sleep(self, s):
         end = time.monotonic() + s
         while not self.stop and time.monotonic() < end: time.sleep(0.2)
+
+# ---------- B.I.G. B.O.T.H.E.R.: phones + streamers from A.N.D.O.C. (Dan 12/04) ----------
+# Every A.N.D.O.C. host's /api/state, merged by device name (the copy that is on adb wins). A phone's screen is the host's
+# /api/shot.raw (adb screencap fitted to the tile, BGRX, read-only); the phone being pulled shows its pull % in its label.
+fleet = {"phones": [], "tvs": [], "pull": {}}
+
+def get(u, t=6): return urllib.request.urlopen(u, timeout=t).read()
+
+def andoc_poll():
+    while True:
+        rows = {"phones": {}, "tvs": {}}; pull = {}
+        for h in ANDOC:
+            try: d = json.loads(get(f"http://{h}/api/state"))
+            except (OSError, ValueError): continue
+            ip = h.split(":")[0]; who = "TOWER" if ip == "192.168.1.2" else "NUC" if ip == "192.168.1.3" else ip
+            for key, src in (("phones", "phones"), ("tvs", "streamers")):
+                for x in d.get(src) or []:
+                    nm = dname(str(x.get("name") or x.get("id"))); on = x.get("state") == "device"
+                    alts = (rows[key][nm][6] if nm in rows[key] else ()) + (((h, str(x.get("id")), who),) if on else ())
+                    if nm not in rows[key] or (on and not rows[key][nm][3]): rows[key][nm] = (nm, str(x.get("id")), h, on, who, str(x.get("state")), alts)
+                    else: rows[key][nm] = rows[key][nm][:6] + (alts,)
+            a = d.get("active") or {}
+            if a.get("state") == "pulling" and a.get("port"):
+                try:
+                    st = json.loads(get(f"http://{ip}:{int(a['port'])}/status.json", 4))
+                    x = st.get("xfer") or {}; x = x if isinstance(x, dict) else {}
+                    pull[str(a.get("serial"))] = "PULL %.0f%% %dM LEFT" % (float(st.get("pct") or 0), int(x.get("eta_s") or 0) // 60)
+                except (OSError, ValueError, TypeError): pull[str(a.get("serial"))] = "PULLING"
+        with lock:
+            fleet["phones"] = sorted(rows["phones"].values(), key=lambda r: (not r[3], r[0]))[:9]
+            fleet["tvs"] = sorted(rows["tvs"].values(), key=lambda r: (not r[3], r[0]))[:9]
+            fleet["pull"] = pull
+        time.sleep(5)
+
+class AdbTile(Tile):   # one phone or streamer: a fitted screencap every ~2 s
+    def __init__(self, fb, row, x, y, w, h):
+        nm, did, host, on, who, state, alts = row; super().__init__(fb, None, nm, x, y, w, h, 0)
+        self.alts = list(alts) or [(host, did, who)]; self.andoc, self.did, self.who = self.alts[0]
+    def tag(self):
+        with lock: p = fleet["pull"].get(self.did)
+        return (p + "  " if p else "") + "@" + self.who
+    def run(self):
+        last = None
+        while not self.stop:
+            t = self.tag()
+            if t != last: self.label(t); last = t
+            try:
+                b = get(f"http://{self.andoc}/api/shot.raw?" + urllib.parse.urlencode({"id": self.did, "w": self.w, "h": self.h}), 25)
+                if len(b) == self.w * self.h * 4: self.fb.blit(self.x, self.y, self.w, self.h, b)
+            except urllib.error.HTTPError as e:
+                msg = e.read(40).decode("ascii", "replace")
+                old = "not found" in msg and e.code == 404 and "adb" not in msg   # that A.N.D.O.C. predates /api/shot.raw
+                if len(self.alts) > 1:   # the same device on the other host: rotate to it
+                    self.alts.append(self.alts.pop(0)); self.andoc, self.did, self.who = self.alts[0]; last = None; continue
+                self.label("UPDATE A.N.D.O.C." if old else (msg.strip()[:20] or str(e.code))); last = None
+                self.sleep(15)
+            except OSError: self.label("NO ANSWER"); last = None; self.sleep(5)
+            self.sleep(2)
+
+def layout_n(fb, n, aspect):   # n tiles of width/height = aspect, the column count that makes them biggest
+    best = None; top0 = 30
+    for cols in range(1, max(1, n) + 1):
+        rows = -(-max(1, n) // cols); cw, ch = fb.w // cols, (fb.h - top0) // rows
+        w = min(cw - 8, int((ch - 28) * aspect)) // 2 * 2; h = int(w / aspect) // 2 * 2
+        if best is None or w * h > best[0]: best = (w * h, cols, rows, w, h)
+    _, cols, rows, w, h = best; cw = fb.w // cols
+    top = top0 + max(0, (fb.h - top0 - rows * (h + 28)) // 2)
+    return [((i % cols) * cw + (cw - w) // 2, top + (i // cols) * (h + 28) + 24, w, h) for i in range(n)]
 
 # ---------- the board: 9 fixed slots (Dan 12/03) ----------
 # Screens where a mu node's beacon answers; Prometheus stats tiles (same C64 meter look as the DEK's PWNED page) for the
@@ -254,20 +329,21 @@ class StatsTile(Tile):
 
 class FreeTile(Tile):
     def run(self):
-        self.label("FREE")
         cv = Canvas(self.w, self.h, BLACK); cv.rect(0, 0, self.w, 2, GREY); cv.rect(0, self.h - 2, self.w, 2, GREY); cv.rect(0, 0, 2, self.h, GREY); cv.rect(self.w - 2, 0, 2, self.h, GREY)
-        cv.text(self.w // 2 - 56, self.h // 2 - 8, "FREE SLOT", GREY, 2); self.fb.blit(self.x, self.y, self.w, self.h, bytes(cv.b))
+        m = "FREE SLOT" if self.host.startswith("SLOT ") else "NOT ON ADB" if "@" in self.host else "OFFLINE"
+        cv.text(max(2, self.w // 2 - len(m) * 8), self.h // 2 - 8, m, GREY, 2); b = bytes(cv.b)
+        while not self.stop:   # redraw: the hourly strike blanks the whole screen (12/04 µ logo went missing)
+            self.label("FREE" if self.host.startswith("SLOT ") else ""); self.fb.blit(self.x, self.y, self.w, self.h, b); self.sleep(5)
 
 class LogoTile(Tile):   # the µ cube: mu_logo_WxH.bgra beside this file (mu_splash_build.py renders 572x320 and 1920x1080)
     def run(self):
-        self.label()
         p = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"mu_logo_{self.w}x{self.h}.bgra")
-        try:
-            b = open(p, "rb").read()
-            if len(b) == self.w * self.h * 4: self.fb.blit(self.x, self.y, self.w, self.h, b); return
-        except OSError: pass
-        cv = Canvas(self.w, self.h, BLACK); cv.text(self.w // 2 - 56, self.h // 2 - 8, LOGO, AMBER, 2)
-        self.fb.blit(self.x, self.y, self.w, self.h, bytes(cv.b))
+        try: b = open(p, "rb").read()
+        except OSError: b = b""
+        if len(b) != self.w * self.h * 4:
+            cv = Canvas(self.w, self.h, BLACK); cv.text(self.w // 2 - 56, self.h // 2 - 8, LOGO, AMBER, 2); b = bytes(cv.b)
+        while not self.stop:   # redraw: the hourly strike blanks the whole screen (12/04 µ logo went missing)
+            self.label(); self.fb.blit(self.x, self.y, self.w, self.h, b); self.sleep(5)
 
 def board():   # [(kind, name, ip or instance)] x 9
     al = dict(alive()); out = []; used = set()
@@ -295,26 +371,43 @@ def main_fb():
     signal.signal(signal.SIGTERM, bye); signal.signal(signal.SIGHUP, bye)
     threading.Thread(target=poll, daemon=True).start()
     threading.Thread(target=clock, args=(fb,), daemon=True).start()
-    mode, pfps, tiles, shown = "grid", 5, [], None
+    threading.Thread(target=andoc_poll, daemon=True).start()
+    mode = os.environ.get("PHONEMES_PAGE", "grid"); mode = mode if mode in PAGES else "grid"   # phones = A.N.D.O.C. first
+    pfps, tiles, shown = 5, [], None
+    cycle, flip = CYCLE > 0 and os.environ.get("PHONEMES_HOLD") != "1", time.monotonic() + CYCLE
     try:
         while True:
             if FONT is None:
                 for ip, _ in alive():
                     try: FONT = urllib.request.urlopen(f"http://{ip}:{NODE_PORT}/font", timeout=3).read(768); break
                     except OSError: pass
-            bd = board(); want = (mode, tuple(bd), pfps, FONT is not None)
+            if cycle and mode in PAGES and time.monotonic() >= flip:
+                mode = PAGES[(PAGES.index(mode) + 1) % len(PAGES)]; flip = time.monotonic() + CYCLE
+            with lock: fl = {"phones": list(fleet["phones"]), "tvs": list(fleet["tvs"])}
+            bd = board() if mode not in ("phones", "tvs") else [r[:5] for r in fl[mode]]
+            want = (mode, tuple(bd), pfps, FONT is not None)
             if want != shown:
                 for t in tiles: t.stop = True
                 for t in tiles: t.join(timeout=3)
                 fb.fill(0, 0, fb.w, fb.h, BLACK); tiles = []
-                live = sum(1 for k in bd if k[0] in ("screen", "stats"))
-                fb.text(8, 6, "P.H.O.N.E.M.E.S.  " + (f"PASSTHRU {pfps} FPS" if mode != "grid" else f"{live} OF 9 UP") + "   1-9 SLOT  G GRID  +/- FPS  Q QUIT", BLUE)
+                cyc = f"  CYCLE {CYCLE}S" if cycle and mode in PAGES else ""
+                if mode in ("phones", "tvs"):
+                    rows = fl[mode]; on = sum(1 for r in rows if r[3])
+                    fb.text(8, 6, ("B.I.G. B.O.T.H.E.R.  PHONES" if mode == "phones" else "B.I.G. B.O.T.H.E.R.  STREAMERS") + f" {on} OF {len(rows)} ON ADB{cyc}   G GRID P PHONES S TVS TAB NEXT C CYCLE Q QUIT", BLUE)
+                else:
+                    live = sum(1 for k in bd if k[0] in ("screen", "stats"))
+                    fb.text(8, 6, "P.H.O.N.E.M.E.S.  " + (f"PASSTHRU {pfps} FPS" if mode != "grid" else f"{live} OF 9 UP{cyc}") + "   1-9 SLOT G GRID P PHONES S TVS TAB NEXT C CYCLE Q QUIT", BLUE)
                 def make(kind, name, ref, x, y, w, h, fps):
                     if kind == "screen": return Tile(fb, ref, name, x, y, w, h, fps)
                     if kind == "stats": return StatsTile(fb, name, ref, x, y, w, h)
                     if kind == "logo": return LogoTile(fb, None, name, x, y, w, h, 0)
                     t = FreeTile(fb, None, name + ("  OFFLINE" if kind == "off" else ""), x, y, w, h, 0); return t
-                if mode == "grid":
+                if mode in ("phones", "tvs"):
+                    rows = fl[mode]
+                    if not rows: fb.text(fb.w // 2 - 200, fb.h // 2, "NO A.N.D.O.C. ANSWER YET", GREY, 3)
+                    for r, (x, y, w, h) in zip(rows, layout_n(fb, len(rows), 9 / 19.5 if mode == "phones" else 16 / 9)):
+                        tiles.append(AdbTile(fb, r, x, y, w, h) if r[3] else FreeTile(fb, None, r[0] + "  " + r[5].upper() + " @" + r[4], x, y, w, h, 0))
+                elif mode == "grid":
                     for (kind, name, ref), (x, y, w, h) in zip(bd, layout(fb)): tiles.append(make(kind, name, ref, x, y, w, h, 1))
                 else:
                     kind, name, ref = bd[int(mode) - 1]
@@ -325,7 +418,15 @@ def main_fb():
             if tfd is not None and select.select([tfd], [], [], 1.0)[0]:
                 k = os.read(tfd, 8).decode("ascii", "ignore").lower()
                 if "q" in k: break
+                if "r" in k:   # reload this file (new code without the Q-Q-respawn dance)
+                    for t in tiles: t.stop = True
+                    undo(); os.execv(sys.executable, [sys.executable] + sys.orig_argv[1:] if hasattr(sys, "orig_argv") else [sys.executable, "-I"] + sys.argv)
                 if "g" in k or "0" in k: mode = "grid"
+                if "p" in k: mode = "phones"
+                if "s" in k: mode = "tvs"
+                if "\t" in k or " " in k: mode = PAGES[(PAGES.index(mode) + 1) % len(PAGES)] if mode in PAGES else "grid"
+                if "c" in k: cycle = not cycle
+                if k.strip("+=-") != "" or "\t" in k or " " in k: flip = time.monotonic() + max(CYCLE, 60)   # a key press holds the page a minute
                 for d in "123456789":
                     if d in k: mode = d
                 if "+" in k or "=" in k: pfps = min(15, pfps + 1)
