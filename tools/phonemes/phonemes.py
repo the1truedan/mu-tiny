@@ -155,14 +155,18 @@ class Tile(threading.Thread):
 # ---------- the board: 9 fixed slots (Dan 12/03) ----------
 # Screens where a mu node's beacon answers; Prometheus stats tiles (same C64 meter look as the DEK's PWNED page) for the
 # machines with no shareable screen; FREE for future nodes. Not the M4RV. Unknown mu nodes fill the free slots.
+# Row-major 3x3. The centre is the µ logo; MRGPU sits bottom right (Dan 12/03 "put mrgpu bottom right so the logo shows").
+LOGO, FREE = "MU-TINY", "FREE"
 SLOTS = [   # name, screen ip (mu node) or None, node-exporter instance, (gpu kind, gpu exporter instance)
     ("ACER-CB-4G", "192.168.1.6", None, None),
     ("ASUS GT 745M", "192.168.1.75", None, None),
     ("NUC", None, "192.168.1.3:9100", ("igpu", "192.168.1.3:9836")),
     ("TOWER", None, "192.168.1.2:9100", ("nv", "192.168.1.2:9835")),
-    ("MRGPU", None, "192.168.1.5:9100", ("nv", "192.168.1.5:9835")),
+    (LOGO, None, None, None),
     ("ACER", None, "192.168.1.6:9100", None),    # Dan 12/03: system stats for the mu nodes too (screens stay in 1-2)
     ("ASUS", None, "192.168.1.75:9100", None),
+    (FREE, None, None, None),
+    ("MRGPU", None, "192.168.1.5:9100", ("nv", "192.168.1.5:9835")),
 ]
 PROM = os.environ.get("PROM", "http://192.168.1.2:9090")
 stats = {}
@@ -254,13 +258,27 @@ class FreeTile(Tile):
         cv = Canvas(self.w, self.h, BLACK); cv.rect(0, 0, self.w, 2, GREY); cv.rect(0, self.h - 2, self.w, 2, GREY); cv.rect(0, 0, 2, self.h, GREY); cv.rect(self.w - 2, 0, 2, self.h, GREY)
         cv.text(self.w // 2 - 56, self.h // 2 - 8, "FREE SLOT", GREY, 2); self.fb.blit(self.x, self.y, self.w, self.h, bytes(cv.b))
 
+class LogoTile(Tile):   # the µ cube: mu_logo_WxH.bgra beside this file (mu_splash_build.py renders 572x320 and 1920x1080)
+    def run(self):
+        self.label()
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"mu_logo_{self.w}x{self.h}.bgra")
+        try:
+            b = open(p, "rb").read()
+            if len(b) == self.w * self.h * 4: self.fb.blit(self.x, self.y, self.w, self.h, b); return
+        except OSError: pass
+        cv = Canvas(self.w, self.h, BLACK); cv.text(self.w // 2 - 56, self.h // 2 - 8, LOGO, AMBER, 2)
+        self.fb.blit(self.x, self.y, self.w, self.h, bytes(cv.b))
+
 def board():   # [(kind, name, ip or instance)] x 9
     al = dict(alive()); out = []; used = set()
     for name, ip, inst, _ in SLOTS:
-        if ip: out.append(("screen", al.get(ip, name), ip) if ip in al else ("off", name, ip)); used.add(ip)
+        if name == LOGO: out.append(("logo", LOGO, None))
+        elif name == FREE: out.append(("free", "SLOT %d" % (len(out) + 1), None))
+        elif ip: out.append(("screen", al.get(ip, name), ip) if ip in al else ("off", name, ip)); used.add(ip)
         else: out.append(("stats", name, inst))
-    for ip, host in alive():
-        if ip not in used and len(out) < 9: out.append(("screen", host, ip))
+    extra = [("screen", host, ip) for ip, host in alive() if ip not in used]
+    for i, k in enumerate(out):   # unknown mu nodes take the free slots
+        if k[0] == "free" and extra: out[i] = extra.pop(0)
     while len(out) < 9: out.append(("free", "SLOT %d" % (len(out) + 1), None))
     return out[:9]
 
@@ -294,6 +312,7 @@ def main_fb():
                 def make(kind, name, ref, x, y, w, h, fps):
                     if kind == "screen": return Tile(fb, ref, name, x, y, w, h, fps)
                     if kind == "stats": return StatsTile(fb, name, ref, x, y, w, h)
+                    if kind == "logo": return LogoTile(fb, None, name, x, y, w, h, 0)
                     t = FreeTile(fb, None, name + ("  OFFLINE" if kind == "off" else ""), x, y, w, h, 0); return t
                 if mode == "grid":
                     for (kind, name, ref), (x, y, w, h) in zip(bd, layout(fb)): tiles.append(make(kind, name, ref, x, y, w, h, 1))
