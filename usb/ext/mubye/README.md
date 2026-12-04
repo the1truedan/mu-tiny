@@ -9,3 +9,5 @@ Press the power button on a µ node:
 - Hook: `boot.sh` (run at boot by `/etc/local.d/mu-ext.start`) points busybox acpid's `/etc/acpi/PWRF/00000080` at `mu_bye.py`.
   `MU_BYE=0` puts plain `poweroff` back. Test without rebooting: `doas python3 -I mu_bye.py --test` (resumes the menu after).
 - Acer 12/03 19:5x: fill 43 boxes 96.5% in 40 s, melt ~3 s on CPU, GPU wave 39 fps (Intel Broadwell GT1).
+- Asus (diskless): files are on mudata and the hook is live now, but `/etc/local.d/mu-ext.start` only survives a reboot after
+  `doas lbu commit`, which asks for the apkovl password (DEFAULT_CIPHER=aes-256-cbc): Dan runs it live. The Acer is a disk install: kept.
