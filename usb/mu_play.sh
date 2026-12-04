@@ -1,5 +1,5 @@
 #!/bin/sh
-# mu_play.sh nes|sms|genesis|snes|freedoom|doom1|doomdos [fsr1|aug|fsr3] [seconds]: play on the panel with the stats overlay. ESC quits (hold 1 s in Freedoom), F11 mutes, F9 hides the stats, CTRL+ALT+Q always quits.
+# mu_play.sh nes|sms|genesis|snes|freedoom|doom1|doomdos [fsr1|aug|fsr3] [seconds]: play on the panel with the stats overlay. ESC quits (hold 1 s in Freedoom), F11 mutes, F9 or ` hides the stats (Chromebook: F8 mutes, F9/F10 volume, ` stats), CTRL+ALT+Q always quits.
 M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; t=${1:-nes}; mode=${2:-aug}; s=${3:-86400}
 [ "$t" = snes ] && [ -z "$2" ] && mode=fsr1   # SNES with Scale2x misses 60 at 1440x1080 on the GT 745M
 export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin EMUSYS=$K/doom EMUOPT=prboom-resolution=320x200 TITLE="$(echo "$t" | tr a-z A-Z)" UP=1

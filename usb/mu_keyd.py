@@ -3,6 +3,7 @@
 # Reads every keyboard straight from /dev/input (no tty needed, the login prompt keeps working):
 #   SHIFT+D  start the GPU demo (mu_demo_gl.py); pressed again while it runs, stop it
 #   ESC      stop the demo
+#   Chromebook top row: F9/F10 volume down/up (the player mutes on F8 and shows stats on `)
 #   hold C, then hold M 4.2 s   camera + mic on/off, shared on the LAN (mu_cm.sh, "see 'em"); a spoken safety notice says so
 # If the GPU demo fails to start (no GLES driver), the CPU framebuffer intro (mu_intro.py) plays instead.
 import os, select, struct, subprocess, sys, time
@@ -25,6 +26,8 @@ for d in keyboards():
     except OSError: pass
 if not fds: sys.exit("mu_keyd: no keyboard")
 shift = set(); demo = None; cdown = mdown = 0; cmfired = False
+try: CB = open("/sys/class/dmi/id/sys_vendor").read().startswith("GOOGLE")   # Chromebook (Dan 12/04 "the volume up turns on the framerate")
+except OSError: CB = False
 def stop():
     global demo
     if demo and demo.poll() is None:
@@ -55,6 +58,8 @@ while True:
             _, _, typ, code, val = EV.unpack_from(data, i)
             if typ != 1: continue
             if code in SHIFTS: (shift.add if val else shift.discard)(code); continue
+            if CB and code in (67, 68) and val:              # Chromebook top row: F9 = volume down, F10 = volume up (held = repeats)
+                subprocess.Popen(["amixer", "-q", "sset", "Master", "5%-" if code == 67 else "5%+", "unmute"], stderr=subprocess.DEVNULL); continue
             if code == 46 and not shift and val != 2: cdown = time.time() if val else 0; mdown = 0; continue   # C held ...
             if code == 50 and not shift and val != 2: mdown = time.time() if (val and cdown) else 0; cmfired = False; continue   # ... then M held
             if val != 1: continue
