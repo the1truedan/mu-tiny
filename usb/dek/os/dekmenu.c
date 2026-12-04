@@ -24,13 +24,14 @@ typedef bool (*env_t)(unsigned, void*); typedef void (*vid_t)(const void*, unsig
 typedef size_t (*abatch_t)(const int16_t*, size_t); typedef void (*poll_t)(void); typedef int16_t (*inst_t)(unsigned, unsigned, unsigned, unsigned);
 typedef void (*kbcb_t)(bool, unsigned, uint32_t, uint16_t); struct kbcb_s { kbcb_t cb; };
 static env_t env; static vid_t vid; static abatch_t ab; static poll_t ip; static inst_t is;
-#define FW 384
-#define FH 272
-#define SX 32
-#define SY 36
+// frame size + rate are runtime (Dan 12/04 "320x200 -> 720p console menu - 69.420 fps fsr1"): DEK_RES=320x200 drops the C64 border
+// (screen = frame), DEK_FPS=69.420 runs the menu clock and audio at that rate. Defaults stay the C64 384x272 at 50 Hz.
+#define FWMAX 384
+#define FHMAX 272
+static int FW = 384, FH = 272, SX = 32, SY = 36;
 #define RATE 44100
-#define FPS 50
-static uint32_t fb[FW * FH]; static uint8_t font[96][8], f_mu[8], f_not[8]; static int have_mu; static long T;   // frame counter
+static int FPS = 50; static double DFPS = 50, sacc;   // FPS: whole frames for timers; DFPS: the exact rate for pacing and audio
+static uint32_t fb[FWMAX * FHMAX]; static uint8_t font[96][8], f_mu[8], f_not[8]; static int have_mu; static long T;   // frame counter
 static int load_psf(const char* p) {   // PSF2 8x8 console font (e.g. cp850-8x8.psfu, gunzipped): ASCII + µ + ¬ through its Unicode table
   FILE* f = fopen(p, "rb"); if (!f) return 0; static uint8_t b[65536]; size_t n = fread(b, 1, sizeof b, f); fclose(f);
   if (n < 32 || b[0] != 0x72 || b[1] != 0xb5 || b[2] != 0x4a || b[3] != 0x86) return 0;
@@ -91,7 +92,7 @@ static void tfix(Theme* t) {   // low vision (Dan 12/02 "near ADA compliant"): e
 static void px(int x, int y, uint32_t c) { if ((unsigned)x < FW && (unsigned)y < FH) fb[y * FW + x] = c; }
 static void rect(int x, int y, int w, int h, uint32_t c) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) px(x + i, y + j, c); }
 // ---------- C64 mouse (Dan 12/03: "c64 style mouse ... just for menu, not in games"): the player sends a libretro mouse only with DEK_MOUSE=1
-static float mxf = FW / 2, myf = FH / 2; static int mon, mb0; static long mT; static int m_y0, m_top, m_vis;   // m_*: menu rows, set by menu_page
+static float mxf = FWMAX / 2, myf = FHMAX / 2; static int mon, mb0; static long mT; static int m_y0, m_top, m_vis;   // m_*: menu rows, set by menu_page
 static const char* ARROW[] = { "B.........", "BB........", "BWB.......", "BWWB......", "BWWWB.....", "BWWWWB....", "BWWWWWB...", "BWWWWWWB..",
   "BWWWWWWWB.", "BWWWWBBBBB", "BWBWWB....", "BB.BWWB...", "B...BWWB..", "....BWWB..", ".....BB..." };
 static void arrow(void) { if (!mon || T - mT > FPS * 5) return; int x0 = (int)mxf, y0 = (int)myf;
@@ -120,10 +121,10 @@ static void frame_bg(void) { for (int i = 0; i < FW * FH; i++) fb[i] = TH.border
 static void cursor(int cx, int cy) { if ((T / 16) & 1) rect(SX + cx * 8, SY + cy * 8, 8, 8, TH.text); }
 
 // ---------- SID-ish synth: 3 voices, pulse / triangle / noise ----------
-typedef struct { double f, ph, vol, dec; int wave, left; unsigned lfsr; } Voice; static Voice vo[3]; static int16_t abuf[RATE / FPS * 2];
+typedef struct { double f, ph, vol, dec; int wave, left; unsigned lfsr; } Voice; static Voice vo[3]; static int16_t abuf[RATE / 20 * 2];
 static void note(int v, double f, double ms, int wave, double vol) { vo[v].f = f; vo[v].ph = 0; vo[v].wave = wave; vo[v].vol = vol; vo[v].left = (int)(ms * RATE / 1000); vo[v].dec = pow(0.001, 1.0 / (vo[v].left + 1)); if (!vo[v].lfsr) vo[v].lfsr = 0x7ffff8; }
 static void audio(void) {
-  int n = RATE / FPS;
+  sacc += RATE / DFPS; int n = (int)sacc; sacc -= n;   // 69.420 fps: 635.27 samples a frame, carried so the sound keeps pitch
   for (int i = 0; i < n; i++) { double m = 0;
     for (int v = 0; v < 3; v++) { Voice* o = &vo[v]; if (o->left <= 0) continue; o->left--; o->ph += o->f / RATE; if (o->ph >= 1) { o->ph -= 1; if (o->wave == 2) { unsigned b = ((o->lfsr >> 22) ^ (o->lfsr >> 17)) & 1; o->lfsr = (o->lfsr << 1) | b; } }
       double s = o->wave == 0 ? (o->ph < 0.42 ? 1 : -1) : o->wave == 1 ? 4 * fabs(o->ph - 0.5) - 1 : ((o->lfsr >> 3) & 255) / 127.5 - 1; m += s * o->vol; o->vol *= o->dec; }
@@ -326,9 +327,10 @@ static void menu_page(void) {
   at(1, 21, "ENTER PLAYS  TAB THEME  HOLD ESC: SHELL", TH.dim);
   char l[64]; snprintf(l, 64, "THEME: %.12s", TH.name); at(1, 22, l, TH.dim); lan_badge();
   if (status[0] && T - statusT < FPS * 4) at(1, 23, status, TH.accent); else cursor(1, 23);
-  int tl = tlen(TH.ticker) * 8, off = (int)((T * 2) % (tl ? tl : 1)); for (int k = 0; k < 2; k++) text(SX - off + k * tl, FH - 22, TH.ticker, TH.accent, 1);
-  for (int y = FH - 24; y < FH - 12; y++) for (int x = 0; x < SX; x++) fb[y * FW + x] = TH.border;   // keep the ticker inside the screen width
-  for (int y = FH - 24; y < FH - 12; y++) for (int x = SX + 320; x < FW; x++) fb[y * FW + x] = TH.border;
+  int tl = tlen(TH.ticker) * 8, off = (int)((T * 2) % (tl ? tl : 1)); const int ty = FH - SY - 200 >= 20 ? FH - 22 : SY + 192;   // in the bottom border, or (DEK_RES=320x200, no border) on screen row 24 under the status line
+  for (int k = 0; k < 2; k++) text(SX - off + k * tl, ty, TH.ticker, TH.accent, 1);
+  for (int y = ty - 2; y < ty + 10 && y < FH; y++) for (int x = 0; x < SX; x++) fb[y * FW + x] = TH.border;   // keep the ticker inside the screen width
+  for (int y = ty - 2; y < ty + 10 && y < FH; y++) for (int x = SX + 320; x < FW; x++) fb[y * FW + x] = TH.border;
 }
 static void show_page(void) {   // the sprite show: every sprite, no glitches
   frame_bg(); ctext(SY + 4, "SPRITE SHOW", TH.titlec, 1); ctext(SY + 14, "C64 MULTICOLOUR, 24X21, FSR 3.1", TH.dim, 1);
@@ -351,9 +353,10 @@ void retro_set_environment(env_t e) { env = e; }
 void retro_set_video_refresh(vid_t v) { vid = v; }
 void retro_set_audio_sample(void* a) { (void)a; } void retro_set_audio_sample_batch(abatch_t a) { ab = a; }
 void retro_set_input_poll(poll_t p) { ip = p; } void retro_set_input_state(inst_t s) { is = s; }
-void retro_init(void) {} void retro_deinit(void) {} unsigned retro_api_version(void) { return 1; }
+void retro_init(void) { int w, h; const char* r = getenv("DEK_RES"); if (r && sscanf(r, "%dx%d", &w, &h) == 2 && w >= 320 && h >= 200 && w <= FWMAX && h <= FHMAX) { FW = w; FH = h; SX = (w - 320) / 2; SY = (h - 200) / 2; }
+  const char* f = getenv("DEK_FPS"); if (f && atof(f) >= 20 && atof(f) <= 240) { DFPS = atof(f); FPS = (int)(DFPS + 0.5); } mxf = FW / 2; myf = FH / 2; } void retro_deinit(void) {} unsigned retro_api_version(void) { return 1; }
 void retro_get_system_info(struct retro_system_info* i) { memset(i, 0, sizeof *i); i->library_name = "dekmenu"; i->library_version = "0.2"; i->valid_extensions = "dek"; i->need_fullpath = true; }
-void retro_get_system_av_info(struct retro_system_av_info* a) { memset(a, 0, sizeof *a); a->geometry.base_width = a->geometry.max_width = FW; a->geometry.base_height = a->geometry.max_height = FH; a->geometry.aspect_ratio = (float)FW / FH; a->timing.fps = FPS; a->timing.sample_rate = RATE; }
+void retro_get_system_av_info(struct retro_system_av_info* a) { memset(a, 0, sizeof *a); a->geometry.base_width = a->geometry.max_width = FW; a->geometry.base_height = a->geometry.max_height = FH; a->geometry.aspect_ratio = (float)FW / FH; a->timing.fps = DFPS; a->timing.sample_rate = RATE; }
 bool retro_load_game(const struct retro_game_info* g) {
   int fmt = 1; env(10, &fmt); struct kbcb_s k = {kb}; env(12, &k);
   const char* fp = getenv("FONT"); FILE* f = fopen(fp ? fp : "/media/mudata/mu/fsr/font8x8.bin", "rb"); if (f) { if (fread(font, 1, 768, f) != 768) memset(font, 0, sizeof font); fclose(f); }
