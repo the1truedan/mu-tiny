@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><radialGradient id="bg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#1b2232"/><stop offset="1" stop-color="#07090d"/></radialGradient></defs>
+<rect width="1920" height="1080" fill="#000000"/>
+<svg x="760" y="250" width="400" height="400" viewBox="-48 -42 96 96">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe29a"/><stop offset="1" stop-color="#f0b429"/></linearGradient></defs>
+<polygon points="-40,-16 0,-34 40,-16 0,2" fill="none" stroke="#6ee7ff" stroke-width="7" stroke-linejoin="round" opacity=".35"/>
+<polygon points="-40,-16 0,-34 40,-16 0,2" fill="#1b2232" stroke="#2b3346" stroke-width="1.6"/>
+<polygon points="-40,-16 0,2 0,46 -40,28" fill="#0b0e14" stroke="#2b3346" stroke-width="1.6"/>
+<polygon points="40,-16 0,2 0,46 40,28" fill="#10141c" stroke="#2b3346" stroke-width="1.6"/>
+<polygon points="-40,-16 0,-34 40,-16 40,28 0,46 -40,28" fill="none" stroke="#6ee7ff" stroke-width="1.4" stroke-linejoin="round" opacity=".7"/>
+<path d="M-38,-15.2 L0,1.2 L38,-15.2" fill="none" stroke="#9bdfff" stroke-width=".8" opacity=".5"/>
+<text x="-20" y="26" text-anchor="middle" font-size="34" font-style="italic" font-family="Georgia,'Times New Roman',serif" fill="url(#g)">μ</text>
+<text x="20" y="26" text-anchor="middle" font-size="34" font-style="italic" font-family="Georgia,'Times New Roman',serif" fill="#6ee7ff" opacity=".22">μ</text>
+</svg>
+<g transform="translate(1590,770) scale(0.78) rotate(-12 170 170)" opacity=".9">
+    <defs>
+      <radialGradient id="silver" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".6" stop-color="#d5d9e2"/><stop offset="1" stop-color="#a9afbd"/></radialGradient>
+      <linearGradient id="rain" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ee7ff" stop-opacity="0"/><stop offset=".42" stop-color="#6ee7ff" stop-opacity=".22"/><stop offset=".5" stop-color="#f0b429" stop-opacity=".22"/><stop offset=".58" stop-color="#c77dff" stop-opacity=".18"/><stop offset="1" stop-color="#c77dff" stop-opacity="0"/></linearGradient>
+      <path id="ring" d="M170,170 m-128,0 a128,128 0 1,1 256,0 a128,128 0 1,1 -256,0"/>
+      <mask id="hole"><rect width="340" height="340" fill="#fff"/><circle cx="170" cy="170" r="20" fill="#000"/></mask>
+    </defs>
+    <g mask="url(#hole)">
+      <circle cx="170" cy="170" r="165" fill="url(#silver)"/>
+      <g class="sheen"><circle cx="170" cy="170" r="165" fill="url(#rain)"/></g>
+      <circle cx="170" cy="170" r="165" fill="none" stroke="#8a90a0" stroke-width="2"/>
+      <circle cx="170" cy="170" r="52" fill="#e9ecf2" stroke="#b7bcc8"/><circle cx="170" cy="170" r="34" fill="#cfd3dc" stroke="#aab0bd"/>
+    </g>
+    <text font-family="Helvetica,Arial,sans-serif" font-size="10" letter-spacing="2.2" fill="#6b7180"><textPath href="#ring" startOffset="2%">CD-R · 650MB · 74MIN · 1X-52X · RECORDABLE · CD-R · 650MB · 74MIN</textPath></text>
+    <g font-family="'Marker Felt','Permanent Marker','Chalkboard SE','Comic Sans MS',cursive" fill="#1b1b1f" transform="rotate(-6 170 170)">
+      <text x="92" y="92" font-size="17">proprietary drivers</text><text x="122" y="112" font-size="13">v580 · DO NOT ERASE</text>
+      <path d="M86 88 L262 80 M88 98 Q170 86 262 92 M118 108 L232 104" stroke="#1b1b1f" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </g>
+    <g font-family="'Marker Felt','Permanent Marker','Chalkboard SE','Comic Sans MS',cursive" fill="#111" transform="rotate(-9 170 170)">
+      <text x="170" y="262" font-size="46" text-anchor="middle" font-weight="700">µ-tiny</text>
+      <path d="M108 272 Q170 282 236 268" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <text x="236" y="242" font-size="13" fill="#c0392b">v0.1</text>
+      <text x="170" y="296" font-size="12" text-anchor="middle">601 MB · 11/30/26 · it fits!</text>
+    </g>
+  </g>
+<text x="960" y="790" text-anchor="middle" font-family="Atkinson Hyperlegible" font-weight="bold" font-size="104" fill="#f0b429">M.U.T.I.N.Y.</text>
+<text x="960" y="868" text-anchor="middle" font-family="Atkinson Hyperlegible" font-size="42" fill="#6ee7ff">Mothballed Units Turned Into Networked Yield · µ'S ¬ Q'B'N'R</text></svg>
