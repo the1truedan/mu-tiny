@@ -27,7 +27,7 @@ Dan, 12/01 ("FSR 1 only to 1080p, 720p, lets speed") and 12/03 ("320x200 -> 1080
 | Asus GT 745M | NES | 256×240 → 1440×1080 FSR 1 | 60.0 fps, 0/360 late | same |
 | Asus GT 745M | Freedoom | 320×200 → 1440×1080 FSR 3.1 | 27.0 fps, every frame late | same |
 | Acer CB 4G (Celeron 3205U, HD GT1) | DOOM 1 / Freedoom (PrBoom) | 320×200 → 1024×768 FSR 1 | 60.0 paced, 87 fps unpaced | `docs/bench/dek_bench_acer-cb-4g.tsv` |
-| Acer CB 4G | DOS DOOM (DOSBox) | 320×200 → 1024×768 FSR 1 | DOSBox CPU test 12/03: results below | `/tmp/doomtd.out` on the Acer |
+| Acer CB 4G | DOS DOOM (DOSBox) | **not native yet:** FSR 1 got 640×480 → 768 | Dan saw it 12/03. The DOSBox core's S3 card line-doubles 320×200 before FSR 1 sees it. Open, untested: core option `dosbox_machine_type=vgaonly` / `dosbox_scaler=none`. Tests stopped 12/03 (gaming is for the gaming community). | Dan on screen, 12/03 |
 
 ## Checking a node
 
