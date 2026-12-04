@@ -20,6 +20,9 @@ for t in $TITLES; do
 		echo "$t $m: fps $fps late ${low}% target $tg"
 		[ -z "$best" ] && best="$m $fps $low $tg"
 		if awk -v f="$fps" -v l="$low" -v g="$tg" -v h="${LATE:-1}" 'BEGIN{exit !(l <= h && f >= g*0.98)}'; then pick="$m $fps $low $tg"; break; fi
+		# FSR 1 floor (Dan 12/03, docs/NATIVE_FSR1_RUNBOOK.md): native res -> FSR 1 stays the mode while it keeps the rate;
+		# a few late frames alone never drop a title to off (12/02 this put DOS DOOM on the Acer at off)
+		if [ "$m" = fsr1 ] && awk -v f="$fps" -v g="$tg" 'BEGIN{exit !(f >= g*0.98)}'; then pick="$m $fps $low $tg"; break; fi
 	done
 	[ -n "$pick" ] || pick=$best   # nothing held: keep the best-looking mode that ran, flagged by its numbers
 	[ -n "$pick" ] && echo "$t $pick" >> "$N" && echo "=> $t $(echo $pick | cut -d' ' -f1)"
