@@ -1,7 +1,7 @@
 #!/bin/sh
 # mu_dek.sh: the DEK on tty1 (Dan 12/02 "PWN IT c64 style"). The menu is a libretro core (dek/os/dekmenu.so) played by the
 # FSR player, so its C64-size frame (384x272, 50 Hz) is upscaled by FSR 3.1. A pick writes /tmp/dek_choice; this loop runs it,
-# then shows the menu again. First run plays the C64 boot with the sound and FSR tests. Hold ESC in the menu: the text launcher.
+# then shows the menu again (DEK_MOUSE=1: C64 mouse in the menu only, never in games, Dan 12/03). First run plays the C64 boot with the sound and FSR tests. Hold ESC in the menu: the text launcher.
 echo $$ > /tmp/mu_dek.pid   # restart: kill $(cat /tmp/mu_dek.pid); pkill -x fsrvk
 M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; D=$M/dek/os; first=${DEK_BOOT:-1}
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
@@ -27,7 +27,7 @@ mkdir -p "$M/reports"; BLV=; [ "${first:-1}" != 0 ] && [ "$(cut -d. -f1 /proc/up
 while :; do
 	rm -f /tmp/dek_choice
 	env LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin DEKHOME=$M DEKCSS=$CSS DEK_THEME=${DEK_THEME:-1} \
-		DEK_BOOT=$first DEK_OUT="${OW}X${OH}" DEK_AUDIO="AUDIO: $AUD" $UPV DEK_FONT=/tmp/dek_font.psf DEK_MODE="$MODE" DEK_GPU="$GPU" NOSTATS=1 ESCHOLD=1 WARM=0 TITLE=DEK $BLV \
+		DEK_BOOT=$first DEK_OUT="${OW}X${OH}" DEK_AUDIO="AUDIO: $AUD" $UPV DEK_FONT=/tmp/dek_font.psf DEK_MODE="$MODE" DEK_GPU="$GPU" NOSTATS=1 ESCHOLD=1 WARM=0 TITLE=DEK DEK_MOUSE=${DEK_MOUSE:-1} $BLV \
 		"$K/fsrvk" "$GPU" /tmp play "$D/dekmenu.so" "$D/menu.dek" "$OW" "$OH" 86400 > /tmp/dek_play.log 2>&1 &
 	pp=$!; wait $pp; wait $pp 2>/dev/null; pp=
 	[ $stopped = 1 ] && exit 0

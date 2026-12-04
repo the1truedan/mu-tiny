@@ -90,6 +90,13 @@ static void tfix(Theme* t) {   // low vision (Dan 12/02 "near ADA compliant"): e
 // ---------- drawing ----------
 static void px(int x, int y, uint32_t c) { if ((unsigned)x < FW && (unsigned)y < FH) fb[y * FW + x] = c; }
 static void rect(int x, int y, int w, int h, uint32_t c) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) px(x + i, y + j, c); }
+// ---------- C64 mouse (Dan 12/03: "c64 style mouse ... just for menu, not in games"): the player sends a libretro mouse only with DEK_MOUSE=1
+static float mxf = FW / 2, myf = FH / 2; static int mon, mb0; static long mT; static int m_y0, m_top, m_vis;   // m_*: menu rows, set by menu_page
+static const char* ARROW[] = { "B.........", "BB........", "BWB.......", "BWWB......", "BWWWB.....", "BWWWWB....", "BWWWWWB...", "BWWWWWWB..",
+  "BWWWWWWWB.", "BWWWWBBBBB", "BWBWWB....", "BB.BWWB...", "B...BWWB..", "....BWWB..", ".....BB..." };
+static void arrow(void) { if (!mon || T - mT > FPS * 5) return; int x0 = (int)mxf, y0 = (int)myf;
+  for (int j = 0; j < 15; j++) for (int i = 0; ARROW[j][i]; i++) { char c = ARROW[j][i]; if (c == 'B') px(x0 + i, y0 + j, 0x000000); else if (c == 'W') px(x0 + i, y0 + j, 0xFFFFFF); } }
+static int row_at(int x, int y) { if (x < SX + 8 || x >= SX + 8 + 27 * 8) return -1; int r = (y - (SY + m_y0) + 1); if (r < 0) return -1; r /= 9; return r < m_vis ? m_top + r : -1; }
 static const uint8_t g_mu[8] = {0x00, 0x66, 0x66, 0x66, 0x66, 0x7c, 0x60, 0xc0}, g_not[8] = {0, 0, 0, 0x7e, 0x06, 0x06, 0, 0};
 static const uint8_t* glyph(unsigned c) { static uint8_t z[8]; if (c == 0xb5) return have_mu & 1 ? f_mu : g_mu; if (c == 0xac) return have_mu & 2 ? f_not : g_not; if (c >= 'a' && c <= 'z') c -= 32; if (c < 32 || c > 127) return z; return font[c - 32]; }
 static int chr(int x, int y, unsigned c, uint32_t fg, int s, int inv, uint32_t bg) {
@@ -296,6 +303,7 @@ static void menu_page(void) {
   int y0 = (4 + (s == 2 ? 1 : 0)) * 8 + 2;
   // the list scrolls inside the rows above the footer (row 21), so items never print over the footer (Dan 12/02 "two layers")
   int vis = (21 * 8 - 2 - y0) / 9, top = sel >= vis ? sel - vis + 1 : 0; if (vis < 1) vis = 1;
+  m_y0 = y0; m_top = top; m_vis = vis;
   for (int k = 0; k < 3; k++) {   // small triangles in the left margin: more items above / below
     if (top > 0) rect(SX + 3 - k, SY + y0 + 1 + k, 1 + 2 * k, 1, TH.dim);
     if (top + vis < nit) rect(SX + 3 - k, SY + y0 + (vis - 1) * 9 + 5 - k, 1 + 2 * k, 1, TH.dim); }
@@ -359,6 +367,12 @@ void retro_run(void) {
   if (page == BOOT) { int c0 = cur; cur = 0; if (any && T - pt0 > 30) { cur = c0; page = MENU; pt0 = idle0 = T; } else { boot_page(); if (page == BOOT) { cur = c0; vid(fb, FW, FH, FW * 4); audio(); T++; return; } cur = c0; } }   // boot is always C64 (theme 0)
   lan_read();
   if (page == SHOW || page == READY || ((page == LAN || page == PWN) && T - pt0 > 10)) { if (any) { page = MENU; idle0 = T; blip(); any = 0; nkb = 0; } }
+  if (page == MENU && is) {   // C64 mouse: hover picks the row, left click plays it
+    static float sc = 0; if (!sc) { const char* o = getenv("DEK_OUT"); int ow = o ? atoi(o) : 0; sc = ow > 0 ? (float)FW / ow : 0.3f; }
+    int dx = is(0, 2, 0, 0), dy = is(0, 2, 0, 1), lb = is(0, 2, 0, 2);
+    if (dx || dy) { mxf += dx * sc; myf += dy * sc; if (mxf < 0) mxf = 0; if (myf < 0) myf = 0; if (mxf > FW - 1) mxf = FW - 1; if (myf > FH - 1) myf = FH - 1;
+      mon = 1; mT = idle0 = T; int r = row_at((int)mxf, (int)myf); if (r >= 0 && r < nit && r != sel) { sel = r; blip(); } }
+    if (lb && !mb0) { mon = 1; mT = idle0 = T; int r = row_at((int)mxf, (int)myf); if (r >= 0 && r < nit) { sel = r; pick(); } } mb0 = lb; }
   if (page == MENU) {
     if (pressed(4)) { sel = (sel + nit - 1) % nit; blip(); } if (pressed(5)) { sel = (sel + 1) % nit; blip(); }
     if (pressed(2) || pressed(6) || pressed(7)) { int d = pressed(6) ? -1 : 1; cur = (cur + nth + d) % nth; save_theme(); note(0, 330 + cur * 60, 90, 1, 0.3); gnext = T + 20; }
@@ -369,7 +383,7 @@ void retro_run(void) {
   nkb = 0;
   if (page == SHOW && T - pt0 > FPS * 12) { page = READY; pt0 = T; }
   if (page == READY && T - pt0 > FPS * 3) { page = MENU; pt0 = idle0 = T; }
-  if (page == MENU) { menu_page(); glitch_maybe(); } else if (page == SHOW) show_page(); else if (page == LAN) lan_page(); else if (page == PWN) pwned_page(); else if (page == READY) { ready_page(); glitch_maybe(); }
+  if (page == MENU) { menu_page(); glitch_maybe(); arrow(); } else if (page == SHOW) show_page(); else if (page == LAN) lan_page(); else if (page == PWN) pwned_page(); else if (page == READY) { ready_page(); glitch_maybe(); }
   else if (page == PICK) { menu_page(); stripes(); char l[48]; snprintf(l, 48, "LOADING %.24s", it[sel].label); rect(SX + 8, SY + 23 * 8, 36 * 8, 8, TH.screen); at(1, 23, l, TH.accent);
     if (T - pt0 == 1 || (T - pt0) % 4 == 0) note(2, 300 + rnd() % 2000, 40, 2, 0.1); if (T - pt0 > 30) { bool b = true; env(7, &b); } }
   vid(fb, FW, FH, FW * 4); audio(); T++;
