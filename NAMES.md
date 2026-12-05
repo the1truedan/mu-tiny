@@ -29,3 +29,7 @@ The µ glyph is the bow on the ribbon: every name, banner and screen carries it.
 | **The µ is coming from inside the server.** | internal boot: the stick on a server's internal USB port (first one: the ML350 Gen10) |
 | **mu-tiny: all your enterprise server bases belong to µs.** | the server pitch: old enterprise iron, booted from one small stick |
 | **µ-mngr: the tiny USB that schools your foolish agents. One nudge at a time, as fast and often as the framework allows.** | µ-M.A.N.A.G.E.R., the orchestrator on a stick |
+| **µ-ω.Ω.ω — W.O.W. The omega reflects the mu.** | the big-iron end of mu-tiny; µ is the tiny start, ω.Ω.ω what it grows into |
+| **Goodwill'pute'ing** | free compute given away (first: one week on the HPE ML350 Gen10) |
+
+W.O.W. letters are still Dan's to pick. Candidates: **W**orkhorse **O**ff (the) **W**arehouse-shelf · **W**arm **O**ld **W**atts · **W**aste? **O**r **W**ork!

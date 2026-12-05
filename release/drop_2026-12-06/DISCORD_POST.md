@@ -16,7 +16,9 @@ Acer C740, 2-core Celeron, 4 GB RAM: Crysis at 34–46 fps with FSR 1. DOOM, Gen
 
 **Coming next:** 📡 the tiniest compute for rent, LIVE. Send the Chromebook a job and watch it run on a 24/7 stream: queue, tok/s, temps, watts, per job.
 
-**The µ is coming from inside the server.** Also next: an HPE ML350 booting from its internal USB, and µ-mngr, *the tiny USB that schools your foolish agents.*
+🖥️ **µ-ω.Ω.ω W.O.W. Goodwill'pute'ing Week:** an HPE ML350 off the dusty shelf + mining-era GPUs, **free for anyone for 1 week**. LLMs, speech-to-text, stem splits, benchmarks, live tok/s + watts. Dates after burn-in.
+
+**The µ is coming from inside the server.** Also next: µ-mngr, *the tiny USB that schools your foolish agents.*
 
 ⬇️ https://github.com/the1truedan/mu-tiny (MIT, bring your own games)
 

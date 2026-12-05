@@ -38,7 +38,7 @@ Not golden. Molden. Record a short video, say **"mu-tiny please,"** and tell us 
 The Acer Chromebook goes on the air. Send it a small compute job, and a 24/7 livestream shows the queue as it runs: each job's progress, tokens per second, CPU and GPU load, temperature and watts. It's a public scoreboard for the cutest data center in the world, with a chat assistant to take your job. Small test jobs first; details to follow.
 
 - **µ-mngr:** *the tiny USB that schools your foolish agents. One nudge at a time, as fast and often as the framework allows.* An AI orchestrator on a stick.
-- **Enterprise iron:** first boot of M.U.T.I.N.Y. from the internal USB port of an HPE ML350 Gen10 with Pascal GPUs. *All your enterprise server bases belong to µs.*
+- **µ-ω.Ω.ω — W.O.W. Goodwill'pute'ing Week:** an HPE ML350 Gen10 tower server, pulled off the dusty shelf and running on mining-era Pascal cards, is **free for anyone for one week**. Send it an LLM prompt, a speech-to-text clip, a song to split into stems, or a benchmark, and watch it run live with tokens per second and watts per job. *The omega reflects the mu. All your enterprise server bases belong to µs.* Dates follow the card burn-in.
 
 ### Why
 
