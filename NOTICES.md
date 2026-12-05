@@ -1,7 +1,7 @@
 # Third-party software, licenses and trademarks
 
 mu-tiny's own code is MIT (`LICENSE`). It runs on other people's work, listed here. Each project's own license controls.
-Package licenses were read from the `mu-tiny:0.1.1` image's package records on 2026-11-30.
+Package licenses were read from the image's package records on 2026-11-30 (`mu-tiny:0.2.0` is the same image as the 0.1.1 build, ID `98c9d19861d7`).
 
 ## In the GPU image
 | Software | License |
@@ -22,8 +22,8 @@ Package licenses were read from the `mu-tiny:0.1.1` image's package records on 2
 | ca-certificates | MPL-2.0 AND MIT |
 | the rest of the Alpine base (zlib, zstd, ncurses, libffi, libxml2, krb5, sqlite, tzdata and others) | permissive or public domain |
 
-Full list, from the image itself: `docker run --rm mu-tiny:0.1.1 sh -c "awk -F: '/^P:/{p=\$2}/^V:/{v=\$2}/^L:/{print p,v,\$2}' /lib/apk/db/installed"`.
-Sources: `mu-tiny-0.1.1-gpl-sources.tar.gz`, on the same release page, has the recipes and source archives for the GPL, LGPL and MPL Alpine
+Full list, from the image itself: `docker run --rm mu-tiny:0.2.0 sh -c "awk -F: '/^P:/{p=\$2}/^V:/{v=\$2}/^L:/{print p,v,\$2}' /lib/apk/db/installed"`.
+Sources: `mu-tiny-0.2.0-gpl-sources.tar.gz`, on the same release page, has the recipes and source archives for the GPL, LGPL and MPL Alpine
 packages. It does not cover libraries bundled inside the NumPy wheel. If something you need is missing, open an issue.
 
 ## Installed on the node by the USB kit (from Alpine's own repositories, not shipped here)

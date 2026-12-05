@@ -4,6 +4,9 @@
 
 *The µ is coming from inside the server.*
 
+## ⚠️ Replace v0.1.0: it computes wrong answers on RTX
+v0.1.0 gives wrong results in some kernels on the NVIDIA open-module path (tinygrad NV + Mesa NAK). v0.2.0's image carries the fix: Cintu07's one-line change from [tinygrad #18356](https://github.com/tinygrad/tinygrad/pull/18356), plus a local-memory fix (`patch_nak.sh`). Tested in this exact image on an RTX 4060 Ti, Alpine: `custom_kernel` 84 passed, three runs of three (v0.1.0: 5 failed); matmul 2,247–2,260 GFLOPS, matches numpy. This is the image built as v0.1.1 on 2026-11-30, which was never published on its own. Notes: `docs/HISTORY_v0.1.1_README.md`.
+
 ## Highlights
 - **Crysis on a Chromebook:** Acer C740 (Celeron 3205U, 4 GB), 640×480 Low → FSR 1, 34–46 fps most of the time. Logs: `docs/bench/`.
 - **DEK menu:** C64-style launcher, 320×200 → 1280×720 FSR 1 at 69.420 fps; C64 mouse arrow (`DEK_MOUSE=1`); PWNED live meter page; DANPARTY node page.

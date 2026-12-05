@@ -4,11 +4,11 @@ Drafts only. Nothing here is published until Dan says go.
 
 ## Before Saturday night
 - [ ] Dan: read PRESS_RELEASE.md, DISCORD_POST.md and CREATOR_PITCH.md; fill in the contact line.
-- [ ] Dan: pick the version, v0.2.0 (recommended: 62 commits since v0.1.0) or v0.1.1.
-- [ ] Fix the README: it says v0.1.1 is "Released", but GitHub has no v0.1.1 release (latest is v0.1.0, 11/30).
-- [ ] README status table and "Tested" table: add the Acer and Asus game numbers (docs/bench/), and bump the version.
-- [ ] VERSION file → 0.2.0.
-- [ ] Build the image: `docker build -t mu-tiny:0.2.0 .`, save + gzip, sha256 → `SHA256SUMS`.
+- [x] Version: v0.2.0 (Dan 12/05 "go build").
+- [x] README fixed: v0.1.1 never reached GitHub; its notes are now docs/HISTORY_v0.1.1_README.md and v0.2.0 carries the wrong-results fix.
+- [x] README tables: Acer + Asus game rows added; version 0.2.0.
+- [x] VERSION 0.2.0.
+- [x] Image: no rebuild (Dockerfile, patch_nak.sh, glibcshim.c unchanged since the 11/30 v0.1.1 build); same image retagged 0.2.0, saved, sha256 → SHA256SUMS.txt.
 - [ ] Smoke test on one node (Acer or Asus): boot from the stick, the DEK menu comes up, one game runs.
 - [ ] nodent pre-push sweep (keys, PII, setup leaks) on the release branch.
 

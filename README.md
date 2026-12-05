@@ -12,9 +12,9 @@
 
 | Part | State |
 |---|---|
-| Container image `mu-tiny:0.1.1` | Released. 150 MB gzipped. |
-| USB node kit (`usb/`) | Released. Full test on one laptop only. |
-| Bootable stick image (`.img`) | Not available. Install Alpine on the stick, then run the kit. |
+| Container image `mu-tiny:0.2.0` | Released 2026-12-06. 150 MB gzipped. **Fixes the wrong results of v0.1.0** on the NV + NAK path ([details](docs/HISTORY_v0.1.1_README.md#known-wrong-results)). |
+| USB node kit (`usb/`) | Released. New in v0.2.0: DEK menu, P.H.O.N.E.M.E.S. screen wall, stick builder, µ power button, camera/mic off at boot. Tested on the Acer C740 and the Asus Q550LF. |
+| Bootable stick image (`.img`) | Builder in the kit (`mu_build_img`), no ready-made download yet. Known issue: in a VM, the second boot fails to mount MUDATA. |
 | U.H., the assembly core | Not in this repository. Test version on one Celeron only. |
 
 ## Tested
@@ -27,15 +27,18 @@ All results agree with numpy or with the reference tool.
 | Quadro P2000 (Pascal, 2017) | No NVIDIA driver. nouveau + Mesa rusticl, tinygrad `DEV=CL`. | Matmul 99.5 GFLOPS. |
 | GeForce GT 745M (Kepler, 2013 laptop) | No NVIDIA driver. nouveau + rusticl, `usb/mu_cl_probe.py`. | Matmul 28.7 GFLOPS. |
 | i7-4500U CPU (same laptop) | numpy | Matmul 107 GFLOPS. |
+| Acer C740 Chromebook (Celeron 3205U, 4 GB) | Crysis (Wine), 640×480 Low → FSR 1 | 34–46 fps most of the time ([log](docs/bench/)). |
+| Same Chromebook | DOOM / NES / Genesis → 960×720 | 150 fps raw; locked 60 with FSR 1. |
+| Asus Q550LF (i7-4500U + GT 745M) | Crysis 800×600 → 1440×1080 FSR 1 | 52 fps, 1% low 45. |
 
-The P2000 and GT 745M results are from v0.1.0. They were not done again for v0.1.1.
+The P2000 and GT 745M compute results are from v0.1.0. They were not done again for v0.2.0. Games are not included: bring your own copies.
 
 ## Use
 
-1. Get the image from the [v0.1.1 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.1.1), then load it:
+1. Get the image from the [v0.2.0 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.2.0), then load it:
    ```
-   gunzip -c mu-tiny-0.1.1-image.tar.gz | docker load
-   docker tag mu-tiny:0.1.1 mu-tiny
+   gunzip -c mu-tiny-0.2.0-image.tar.gz | docker load
+   docker tag mu-tiny:0.2.0 mu-tiny
    ```
    To build it yourself: `docker build -t mu-tiny .`
 2. Run the GPU test (NVIDIA open kernel module, Ada only):
@@ -62,10 +65,10 @@ Everything fits in less than 1 GB. A 1–4 GB stick is sufficient.
 
 The full notes of the public releases stay as they were:
 
-- [v0.1.1 README](https://github.com/the1truedan/mu-tiny/blob/v0.1.1/README.md): the correction for wrong results on the NV + NAK path, and the test record.
-- [Known wrong results in v0.1.0](https://github.com/the1truedan/mu-tiny/blob/v0.1.1/README.md#known-wrong-results): cause, correction and credit to Cintu07 ([tinygrad #18356](https://github.com/tinygrad/tinygrad/pull/18356)).
-- [Known vulnerabilities](https://github.com/the1truedan/mu-tiny/blob/v0.1.1/README.md#known-vulnerabilities-grype-db-2026-11-30): the Grype scan of 2026-11-30.
-- [v0.1.0 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.1.0) and [v0.1.1 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.1.1): images and GPL sources.
+- [v0.1.1 notes](docs/HISTORY_v0.1.1_README.md) (built 2026-11-30, first published inside v0.2.0): the correction for wrong results on the NV + NAK path, and the test record.
+- [Known wrong results in v0.1.0](docs/HISTORY_v0.1.1_README.md#known-wrong-results): cause, correction and credit to Cintu07 ([tinygrad #18356](https://github.com/tinygrad/tinygrad/pull/18356)).
+- Known vulnerabilities: the Grype scan of each image is in its release notes.
+- [v0.1.0 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.1.0) and [v0.2.0 release](https://github.com/the1truedan/mu-tiny/releases/tag/v0.2.0): images and GPL sources.
 - [Boot demo](docs/mu-tiny-demo.mp4): rendered on the GT 745M with no NVIDIA driver.
 - [Bench logs](docs/bench/): the raw measurements.
 
