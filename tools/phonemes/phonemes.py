@@ -80,6 +80,8 @@ MU_COLS = (b"\xff\xe7\x6e\x00", b"\x29\xb4\xf0\x00", b"\xff\x7d\xc7\x00", WHITE,
 
 def bongs(n):
     import subprocess
+    # Dan 12/05 "no more on the hour dings. it's killing me": silent unless ~dtm/.mu_chime_on exists (the tear still runs)
+    if not os.path.exists(os.path.expanduser("~dtm/.mu_chime_on")): return
     wav = os.path.expanduser("~dtm/mu_bong.wav")
     if not os.path.exists(wav): return
     for _ in range(n):
