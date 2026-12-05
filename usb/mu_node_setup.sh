@@ -67,6 +67,8 @@ rc-update add networking boot
 
 # 3. User, doas, ssh keys only
 id "$U" >/dev/null 2>&1 || adduser -D -s /bin/ash "$U"
+# adduser -D leaves "!" (locked): Alpine's sshd (no PAM) then refuses even key logins. "*" = no password, not locked (12/05 VM)
+sed -i -E "s/^($U):!:/\1:*:/" /etc/shadow
 addgroup "$U" wheel; addgroup "$U" docker
 mkdir -p /etc/doas.d; echo "permit persist :wheel" > /etc/doas.d/00-mu.conf; chmod 0600 /etc/doas.d/00-mu.conf
 addgroup "$U" audio; addgroup "$U" input; addgroup "$U" video; addgroup "$U" netdev	# same groups on every µ node (Dan 12/03)

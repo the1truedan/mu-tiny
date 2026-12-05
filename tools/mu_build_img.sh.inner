@@ -67,7 +67,10 @@ T=/tmp/isotree; rm -rf "$T"; xorriso -osirrox on -indev "/b/$ISO" -extract / "$T
 rm -f "$T/boot/syslinux/isolinux.bin" "$T/boot/syslinux/boot.cat" "$T/boot/grub/efi.img"
 # the boot line names the overlay outright (Alpine's boot search may stop at the boot partition)
 A=apkovl=LABEL=MUDATA:ext4:ovl/mu.apkovl.tar.gz
-sed -i "s|^APPEND .*usb-storage.*|& $A|" "$T/boot/syslinux/syslinux.cfg"; sed -i "s|^linux\t.*usb-storage.*|& $A|" "$T/boot/grub/grub.cfg"
+# serial console for VM tests and headless debugging; tty0 last stays the main console; no blanking (a blanked
+# console looked like a dead boot on 12/04). MU_IMG_KOPT adds test-only flags (e.g. debug_init).
+K="console=ttyS0,115200 console=tty0 consoleblank=0${MU_IMG_KOPT:+ $MU_IMG_KOPT}"
+sed -i "s|^APPEND .*usb-storage.*|& $A $K|" "$T/boot/syslinux/syslinux.cfg"; sed -i "s|^linux\t.*usb-storage.*|& $A $K|" "$T/boot/grub/grub.cfg"
 grep -c "$A" "$T/boot/syslinux/syslinux.cfg" "$T/boot/grub/grub.cfg" | grep -q ':0' && { echo "boot line patch failed"; exit 1; }
 P1=$(( $(du -sm "$T" | cut -f1) + 64 )); [ "$P1" -ge 64 ] || P1=64
 rm -f /tmp/p1.img; mkfs.vfat -F 32 -n MU-TINY -C /tmp/p1.img $(( P1 * 1024 )) >/dev/null

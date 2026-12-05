@@ -31,7 +31,7 @@ echo "$USERN" > "$W/kit/.user"; touch "$W/kit/.grow_user";	# first boot adds MU-
  [ "$NOPASS" = 0 ] || touch "$W/kit/.doas_nopass"; [ "$MENU" = 0 ] || touch "$W/kit/.menu_boot"
 echo "kit: $(du -sh "$W/kit" | cut -f1) from $(git -C "$ROOT" log -1 --format=%h) (dirty usb/ files are NOT included)"
 IMG=mu-tiny-$OUTVER-x86_64.img
-docker run --rm --platform linux/amd64 -v "$ROOT:/src:ro" -v "$B:/b" -e ISO="$ISO" -e IMG="$IMG" -e SIZE="$SIZE" \
+docker run --rm --platform linux/amd64 -v "$ROOT:/src:ro" -v "$B:/b" -e ISO="$ISO" -e IMG="$IMG" -e SIZE="$SIZE" -e MU_IMG_KOPT="${MU_IMG_KOPT:-}" \
 	"alpine:${ALPINE%.*}" sh /src/tools/mu_build_img.sh.inner
 [ "$XZ" = 0 ] || { rm -f "$B/$IMG.xz"; xz -T0 -6 -k "$B/$IMG"; }
 (cd "$B" && shasum -a 256 "$IMG" $( [ "$XZ" = 0 ] || echo "$IMG.xz") > "$IMG.sha256")
