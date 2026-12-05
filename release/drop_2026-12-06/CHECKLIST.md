@@ -17,6 +17,11 @@ Drafts only. Nothing here is published until Dan says go.
 - [ ] `gh release create v0.2.0` with RELEASE_NOTES_v0.2.0.md, the image tar.gz and SHA256SUMS.
 - [ ] Post DISCORD_POST.md. Send CREATOR_PITCH.md to the creator list (Dan picks the names).
 
+## Sunday run of show (Dan 12/05)
+1. 7:00 AM mu-tiny v0.2.0 + Molden Ticket.
+2. Album drop (DistroKid).
+3. "The View" episode 1 (Dan's selfie podcast). Plan: grokcode `docs/ideas/WATCHER_MONETIZERS_AND_THE_VIEW_PODCAST_EARMARK_2026-12-05.md`.
+
 ## Not in this drop
 - Rent-a-node livestream: announced as "coming next" only. See `docs/ideas/` earmark in grokcode.
 - No games ship. Crysis, GTA III, DOOM: users bring their own copies.
