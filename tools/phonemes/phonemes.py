@@ -232,17 +232,23 @@ def layout_n(fb, n, aspect):   # n tiles of width/height = aspect, the column co
 # machines with no shareable screen; FREE for future nodes. Not the M4RV. Unknown mu nodes fill the free slots.
 # Row-major 3x3. The centre is the µ logo; MRGPU sits bottom right (Dan 12/03 "put mrgpu bottom right so the logo shows").
 LOGO, FREE = "MU-TINY", "FREE"
+# Dan 12/05: M4RV stats top left, the Acer's screen where the Asus screen was, the Asus once (bottom left, screen when
+# its beacon answers, else its stats), the centre logo covered only while an alert is fresh.
 SLOTS = [   # name, screen ip (mu node) or None, node-exporter instance, (gpu kind, gpu exporter instance)
+    ("M4RV", None, "192.168.1.100:9100", ("m4rv", None)),
     ("ACER-CB-4G", "192.168.1.6", None, None),
-    ("ASUS GT 745M", "192.168.1.75", None, None),
     ("NUC", None, "192.168.1.3:9100", ("igpu", "192.168.1.3:9836")),
     ("TOWER", None, "192.168.1.2:9100", ("nv", "192.168.1.2:9835")),
     (LOGO, None, None, None),
     ("ACER", None, "192.168.1.6:9100", None),    # Dan 12/03: system stats for the mu nodes too (screens stay in 1-2)
-    ("ASUS", None, "192.168.1.75:9100", None),
-    (FREE, None, None, None),
+    ("ASUS GT 745M", "192.168.1.75", "192.168.1.75:9100", None),
+    ("APC", None, None, None),   # Dan 12/04: UPS + fleet watts in the free slot
     ("MRGPU", None, "192.168.1.5:9100", ("nv", "192.168.1.5:9835")),
 ]
+SPECS = {"M4RV": "APPLE M4 10-CORE GPU", "NUC": "INTEL UHD 620", "TOWER": "QUADRO P2000 5GB",
+         "ACER": "INTEL HD (BROADWELL)", "ASUS GT 745M": "GEFORCE GT 745M", "MRGPU": "RTX 4060 TI 16GB"}
+ALERT_URL = os.environ.get("PHONEMES_ALERT", "http://192.168.1.100:8814/latest")   # µ alert relay on M4RV
+ALERT_HOLD = int(os.environ.get("PHONEMES_ALERT_HOLD", "90"))   # seconds the centre shows an alert, then the logo again
 PROM = os.environ.get("PROM", "http://192.168.1.2:9090")
 stats = {}
 
@@ -267,6 +273,15 @@ def poll():   # every 2 s, a handful of queries for all stats slots at once
                 for r in prom(q):
                     n = gmap.get(r["metric"].get("instance"))
                     if n: d.setdefault(n, {})["gpu"] = float(r["value"][1])
+            for r in prom("nvidia_smi_power_draw_watts"):
+                n = gmap.get(r["metric"].get("instance"))
+                if n: d.setdefault(n, {})["gwatts"] = float(r["value"][1])
+            for r in prom("m4rv_combined_power_milliwatts"): d.setdefault("m4rv", {})["watts"] = float(r["value"][1]) / 1000
+            m4 = d.setdefault("192.168.1.100:9100", {})   # M4RV slot: node-exporter + its powermetrics exporter
+            for key, q, k in (("gpu", "m4rv_gpu_utilization_percent", 1), ("gwatts", "m4rv_gpu_power_milliwatts", 1000),
+                              ("gmhz", "m4rv_gpu_frequency_mhz", 1), ("watts", "m4rv_combined_power_milliwatts", 1000),
+                              ("temp", "m4rv_smc_temp_max_celsius", 1)):
+                for r in prom(q): m4[key] = float(r["value"][1]) / k
             with lock: stats.clear(); stats.update(d)
         except (OSError, ValueError, KeyError):
             with lock: stats.clear()
@@ -298,6 +313,29 @@ class Canvas:   # a tile drawn in memory, then one blit
                 x, y = cx + int(c * r), cy + int(s * r)
                 if 0 <= x < self.w and 0 <= y < self.h: self.b[(y * self.w + x) * 4:(y * self.w + x) * 4 + 4] = col
 
+    def line(self, x0, y0, x1, y1, c, wd):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            x, y = x0 + (x1 - x0) * i // n, y0 + (y1 - y0) * i // n; self.rect(x - wd // 2, y - wd // 2, wd, wd, c)
+    def speedo(self, cx, cy, r, v, sc):   # Dan 12/05: the dial as an old C64 racing-game speedometer
+        a0, span = 225, 270                # 0 % at lower left, 100 % at lower right, clockwise over the top
+        for k in range(0, 101, 2):         # chunky block arc: 2 % steps, red zone from 80 %
+            a = math.radians(a0 - span * k / 100); big = k % 10 == 0
+            col = (C64["red"] if k >= 80 else C64["yellow"] if k >= 60 else C64["green"]) if (v is not None and k <= v) else C64["border"]
+            r0 = r - (r // 4 if big else r // 7)
+            for rr in range(r0, r + 1, max(1, sc)):
+                self.rect(cx + int(math.cos(a) * rr), cy - int(math.sin(a) * rr), sc + 1, sc + 1, col)
+        for k in (0, 50, 100):
+            a = math.radians(a0 - span * k / 100); t = str(k)
+            rr = r * 3 // 4 if k != 50 else r // 2   # 0 / 100 out by the arc ends, clear of the readout
+            self.text(cx + int(math.cos(a) * rr) - len(t) * 4 * sc, cy - int(math.sin(a) * rr) - 4 * sc, t, C64["dim"], sc)
+        if v is not None:                  # the needle, with a little wobble like a cartridge-era dash
+            a = math.radians(a0 - span * max(0, min(100, v + math.sin(time.monotonic() * 9) * 0.8)) / 100)
+            self.line(cx, cy, cx + int(math.cos(a) * (r - r // 6)), cy - int(math.sin(a) * (r - r // 6)), C64["white"], max(2, sc + 1))
+        self.rect(cx - 3 * sc, cy - 3 * sc, 6 * sc, 6 * sc, C64["text"])
+        t = ("%03.0f" % v) if v is not None else "---"
+        self.text(cx - len(t) * 8 * (sc + 1) // 2, cy + 6 * sc, t, heat(v) if v is not None else C64["dim"], sc + 1)
+
 def stats_canvas(name, inst, w, h):
     cv = Canvas(w, h, C64["bg"]); sc = max(1, h // 150); st = stats.get(inst)
     cv.rect(0, 0, w, 3, C64["border"]); cv.rect(0, h - 3, w, 3, C64["border"]); cv.rect(0, 0, 3, h, C64["border"]); cv.rect(w - 3, 0, 3, h, C64["border"])
@@ -308,10 +346,13 @@ def stats_canvas(name, inst, w, h):
     if "total" in st: cv.text(10, y, "RAM %.1f/%.0f GB" % ((st["total"] - st.get("avail", 0)) / 1e9, st["total"] / 1e9), C64["text"], sc); y += lh
     if "temp" in st: cv.text(10, y, "TEMP %.0fC" % st["temp"], heat(st["temp"]), sc); y += lh
     if "watts" in st: cv.text(10, y, "PWR %.1fW" % st["watts"], heat(st["watts"] * 4), sc); y += lh   # 25 W reads red
+    if "gwatts" in st: cv.text(10, y, "GPU PWR %.0fW" % st["gwatts"], heat(st["gwatts"] / 1.6), sc); y += lh   # 160 W reads red
     g = st.get("gpu"); cv.text(10, y, ("GPU %3.0f%%" % g) if g is not None else "GPU NO DATA", heat(g) if g is not None else C64["dim"], sc)
-    r1 = min(h // 3, w // 6); cx, cy = w - r1 - 16, 16 + r1 + 4
-    cv.ring(cx, cy, r1 - max(4, r1 // 6), r1, g, time.monotonic())
-    lbl = "GPU" if g is not None else "GPU ?"; cv.text(cx - len(lbl) * 4 * sc, cy - 4 * sc, lbl, C64["text"], sc)
+    if "gmhz" in st: y += lh; cv.text(10, y, "GPU %4.0f MHZ" % st["gmhz"], C64["text"], sc)
+    r1 = min(h * 2 // 5, w // 5); cx, cy = w - r1 - 14, 12 + r1
+    cv.speedo(cx, cy, r1, g, sc)
+    spec = SPECS.get(name, "")[: max(4, (w - 20) // (8 * sc))]   # right-aligned inside the tile
+    cv.text(w - 10 - len(spec) * 8 * sc, cy + r1 - 4 * sc, spec, C64["dim"], sc)
     cores = st.get("cores", {}); n = len(cores)
     if n:
         bh = max(10, h // 6); by = h - bh - 10; bw = max(2, (w - 20) // n)
@@ -335,6 +376,54 @@ class FreeTile(Tile):
         while not self.stop:   # redraw: the hourly strike blanks the whole screen (12/04 µ logo went missing)
             self.label("FREE" if self.host.startswith("SLOT ") else ""); self.fb.blit(self.x, self.y, self.w, self.h, b); self.sleep(5)
 
+APC_NIS = os.environ.get("PHONEMES_APC", "192.168.1.2:3551")
+def apc_status():   # apcupsd NIS: 2-byte length + "status", replies are length-prefixed "KEY : value" lines until a 0 length
+    h, pt = APC_NIS.rsplit(":", 1); out = {}
+    with socket.create_connection((h, int(pt)), timeout=4) as c:
+        c.sendall(struct.pack(">H", 6) + b"status"); f = c.makefile("rb")
+        while True:
+            hd = f.read(2)
+            if len(hd) < 2: break
+            n = struct.unpack(">H", hd)[0]
+            if not n: break
+            k, _, v = f.read(n).decode("ascii", "replace").partition(":"); out[k.strip()] = v.strip()
+    return out
+
+def num(v):
+    m = re.match(r"[-0-9.]+", v or ""); return float(m.group()) if m else None
+
+def apc_canvas(w, h):
+    cv = Canvas(w, h, C64["bg"]); sc = max(1, h // 150)
+    cv.rect(0, 0, w, 3, C64["border"]); cv.rect(0, h - 3, w, 3, C64["border"]); cv.rect(0, 0, 3, h, C64["border"]); cv.rect(w - 3, 0, 3, h, C64["border"])
+    cv.text(10, 10, "POWER", C64["white"], sc + 1); y = 14 + 18 * sc; lh = 11 * sc
+    try: a = apc_status()
+    except OSError: a = {}
+    if a:
+        pct, nom = num(a.get("LOADPCT")), num(a.get("NOMPOWER")); st = a.get("STATUS", "?")
+        cv.text(10, y, "UPS " + st[:12], C64["green"] if st.startswith("ONLINE") else C64["red"], sc); y += lh
+        if pct is not None and nom: cv.text(10, y, "LOAD %.0fW (%.0f%%)" % (pct * nom / 100, pct), heat(pct), sc); y += lh
+        b, t = num(a.get("BCHARGE")), num(a.get("TIMELEFT"))
+        if b is not None: cv.text(10, y, "BATT %.0f%%  %.1f MIN" % (b, t or 0), heat(100 - b) if b < 100 else C64["green"], sc); y += lh
+        v = num(a.get("LINEV"))
+        if v: cv.text(10, y, "LINE %.0fV" % v, C64["text"], sc); y += lh
+    else: cv.text(10, y, "UPS NO DATA", C64["dim"], sc); y += lh
+    with lock: s = {k: dict(v) for k, v in stats.items()}
+    names = {i: n for n, _, i, _ in SLOTS if i}; tot = 0.0
+    for inst, st in sorted(s.items()):
+        wt = st.get("gwatts", 0) + st.get("watts", 0)
+        if not wt: continue
+        tot += wt; nm = "M4RV" if inst == "m4rv" else names.get(inst, inst)
+        cv.text(10, y, "%-6s %.0fW" % (nm[:6], wt), C64["text"], sc); y += lh
+    cv.text(10, y, "METERED %.0fW" % tot, C64["yellow"], sc)
+    cv.text(10, h - 14 * sc, "GPU+CPU PKG ONLY", C64["dim"], sc)
+    return cv
+
+class ApcTile(Tile):
+    def run(self):
+        self.label("UPS")
+        while not self.stop:
+            cv = apc_canvas(self.w, self.h); self.fb.blit(self.x, self.y, self.w, self.h, bytes(cv.b)); self.sleep(5)
+
 class LogoTile(Tile):   # the µ cube: mu_logo_WxH.bgra beside this file (mu_splash_build.py renders 572x320 and 1920x1080)
     def run(self):
         p = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"mu_logo_{self.w}x{self.h}.bgra")
@@ -343,14 +432,38 @@ class LogoTile(Tile):   # the µ cube: mu_logo_WxH.bgra beside this file (mu_spl
         if len(b) != self.w * self.h * 4:
             cv = Canvas(self.w, self.h, BLACK); cv.text(self.w // 2 - 56, self.h // 2 - 8, LOGO, AMBER, 2); b = bytes(cv.b)
         while not self.stop:   # redraw: the hourly strike blanks the whole screen (12/04 µ logo went missing)
-            self.label(); self.fb.blit(self.x, self.y, self.w, self.h, b); self.sleep(5)
+            al = alert_now()
+            if al: self.label("ALERT"); self.fb.blit(self.x, self.y, self.w, self.h, bytes(alert_canvas(al, self.w, self.h).b))
+            else: self.label(); self.fb.blit(self.x, self.y, self.w, self.h, b)
+            self.sleep(3)
+
+def alert_now():   # the newest µ alert if it is younger than ALERT_HOLD, else None (relay down = logo)
+    try: a = json.load(urllib.request.urlopen(ALERT_URL, timeout=2))
+    except (OSError, ValueError): return None
+    return a if a.get("ts") and time.time() - a["ts"] < ALERT_HOLD else None
+
+def alert_canvas(a, w, h):
+    lv = a.get("level", "warn"); col = C64["red"] if lv in ("crit", "ring") else C64["yellow"] if lv == "warn" else C64["green"]
+    cv = Canvas(w, h, C64["bg"]); sc = max(1, h // 150); bd = 4 + 2 * (int(time.monotonic() * 2) % 2)   # border blinks
+    cv.rect(0, 0, w, bd, col); cv.rect(0, h - bd, w, bd, col); cv.rect(0, 0, bd, h, col); cv.rect(w - bd, 0, bd, h, col)
+    cv.text(14, 14, "ALERT  " + a.get("kind", "").upper(), col, sc + 1)
+    words, lines, cur = a.get("head", "").upper().split(), [], ""
+    per = max(8, (w - 28) // (8 * (sc + 1)))
+    for wd in words:
+        if len(cur) + len(wd) + 1 > per: lines.append(cur); cur = wd
+        else: cur = (cur + " " + wd).strip()
+    lines.append(cur)
+    for i, ln in enumerate(lines[:4]): cv.text(14, 14 + (14 + i * 12) * (sc + 1) // 1, ln, C64["white"], sc + 1)
+    cv.text(14, h - 14 - 8 * sc, time.strftime("%H:%M:%S", time.localtime(a["ts"])) + "  (%d S AGO)" % (time.time() - a["ts"]), C64["dim"], sc)
+    return cv
 
 def board():   # [(kind, name, ip or instance)] x 9
     al = dict(alive()); out = []; used = set()
     for name, ip, inst, _ in SLOTS:
         if name == LOGO: out.append(("logo", LOGO, None))
         elif name == FREE: out.append(("free", "SLOT %d" % (len(out) + 1), None))
-        elif ip: out.append(("screen", al.get(ip, name), ip) if ip in al else ("off", name, ip)); used.add(ip)
+        elif name == "APC": out.append(("apc", "APC POWER", None))
+        elif ip: out.append(("screen", al.get(ip, name), ip) if ip in al else ("stats", name, inst) if inst else ("off", name, ip)); used.add(ip)
         else: out.append(("stats", name, inst))
     extra = [("screen", host, ip) for ip, host in alive() if ip not in used]
     for i, k in enumerate(out):   # unknown mu nodes take the free slots
@@ -401,6 +514,7 @@ def main_fb():
                     if kind == "screen": return Tile(fb, ref, name, x, y, w, h, fps)
                     if kind == "stats": return StatsTile(fb, name, ref, x, y, w, h)
                     if kind == "logo": return LogoTile(fb, None, name, x, y, w, h, 0)
+                    if kind == "apc": return ApcTile(fb, None, name, x, y, w, h, 0)
                     t = FreeTile(fb, None, name + ("  OFFLINE" if kind == "off" else ""), x, y, w, h, 0); return t
                 if mode in ("phones", "tvs"):
                     rows = fl[mode]
