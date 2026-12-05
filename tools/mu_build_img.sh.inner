@@ -1,0 +1,91 @@
+#!/bin/sh
+# Inside amd64 alpine (called by mu_build_img.sh). Inputs: /b/$ISO, /b/work/kit. Output: /b/$IMG.
+set -eu
+apk add -q sfdisk e2fsprogs xorriso dosfstools mtools syslinux >/dev/null
+W=/b/work; D=/tmp/mudata; rm -rf "$D"; mkdir -p "$D/cache"
+
+# 1. apk cache with every package mu_node_setup.sh adds. Same repo URLs as the node, so the index names match offline.
+V=$(cut -d. -f1,2 /etc/alpine-release)
+printf 'https://dl-cdn.alpinelinux.org/alpine/v%s/main\nhttps://dl-cdn.alpinelinux.org/alpine/v%s/community\n' "$V" "$V" > /etc/apk/repositories
+PK=$(grep -v '^ *#' /src/usb/mu_node_setup.sh | grep -o 'apk add [^|;&#]*' | sed 's/^apk add //' | tr '\n' ' ')
+PK="$PK linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia"
+echo "packages: $PK"
+mkdir -p /etc/apk; ln -sfn "$D/cache" /etc/apk/cache
+apk update -q
+apk add -q --no-scripts --simulate $PK >/dev/null	# fails loudly if a name is wrong
+apk add -q --no-scripts $PK >/dev/null 2>&1 || apk add --no-scripts $PK | tail -5	# fills the cache (cache names + index)
+echo "cache: $(ls "$D/cache" | wc -l) files, $(du -sm "$D/cache" | cut -f1) MB"
+
+# 2. kit
+cp -a "$W/kit" "$D/mu"; chown -R 0:0 "$D"
+
+# 3. first-boot overlay (apkovl). Runlevels = the working Asus stick's set, minus services setup installs itself.
+O=/tmp/ovl; rm -rf "$O"; mkdir -p "$O/etc/apk" "$O/etc/network" "$O/etc/lbu/post-package.d" "$O/etc/local.d"
+echo mu > "$O/etc/hostname"; printf '127.0.0.1\tmu localhost\n::1\t\tlocalhost\n' > "$O/etc/hosts"
+printf 'auto lo\niface lo inet loopback\n\nauto eth0\niface eth0 inet dhcp\n' > "$O/etc/network/interfaces"
+cp /etc/apk/repositories "$O/etc/apk/repositories"; echo alpine-base > "$O/etc/apk/world"
+echo "LABEL=MUDATA /media/mudata ext4 defaults,noatime 0 2" > "$O/etc/fstab"	# only MUDATA: no other disk is mounted
+echo "LBU_MEDIA=mudata" > "$O/etc/lbu/lbu.conf"
+# The boot line loads MUDATA:ovl/mu.apkovl.tar.gz (a fixed name; lbu writes <hostname>.apkovl.tar.gz at the root and
+# its -d deletes every root *.apkovl.tar.gz). After each lbu commit this hook MOVES the new one into ovl/: a
+# *.apkovl.tar.gz left at MUDATA's root makes nlplug-findfs mount MUDATA read-only at boot, and then the boot line's own
+# read-write mount of LABEL=MUDATA fails ("sda2: Can't mount, would change RO state") and the node boots bare as
+# localhost (12/04 VM, second boot; Alpine init lines 904-907 + prepare_apkovl).
+cat > "$O/etc/lbu/post-package.d/mu-ovl" <<'E'
+#!/bin/sh
+f=$(ls -t /media/mudata/*.apkovl.tar.gz 2>/dev/null | head -1)
+[ -n "$f" ] || exit 0
+mkdir -p /media/mudata/ovl && cp "$f" /media/mudata/ovl/mu.apkovl.tar.gz.new && mv -f /media/mudata/ovl/mu.apkovl.tar.gz.new /media/mudata/ovl/mu.apkovl.tar.gz && rm -f /media/mudata/*.apkovl.tar.gz
+sync
+E
+chmod 0755 "$O/etc/lbu/post-package.d/mu-ovl"
+for rl in sysinit:devfs sysinit:dmesg sysinit:mdev sysinit:hwdrivers sysinit:modloop \
+	boot:modules boot:cgroups boot:sysctl boot:hostname boot:bootmisc boot:syslog boot:hwclock boot:seedrng boot:networking \
+	default:local default:acpid default:crond shutdown:mount-ro shutdown:killprocs shutdown:savecache; do
+	mkdir -p "$O/etc/runlevels/${rl%%:*}"; ln -s "/etc/init.d/${rl#*:}" "$O/etc/runlevels/${rl%%:*}/${rl#*:}"; done
+cat > "$O/etc/local.d/00-mu-firstboot.start" <<'E'
+#!/bin/sh
+# µ-tiny first boot: run mu_node_setup.sh once from the stick, then hand over to the node's own lbu overlay.
+K=/media/mudata/mu
+mountpoint -q /media/mudata || { mkdir -p /media/mudata; mount /media/mudata; } || exit 0
+[ -f $K/.setup_done ] && exit 0
+rm -f /etc/local.d/00-mu-firstboot.start
+echo "µ-tiny first boot: setting up from the stick (log: $K/firstboot.log)" > /dev/tty1
+cd $K || exit 0
+MU_MENU_BOOT=$([ -f .menu_boot ] && echo 1 || echo 0) sh ./mu_node_setup.sh "$(cat .user 2>/dev/null || echo mu)" < /dev/null > firstboot.log 2>&1 || { echo "setup failed: $K/firstboot.log" > /dev/tty1; exit 0; }
+if [ -f .doas_nopass ]; then echo "permit nopass :wheel" > /etc/doas.d/00-mu.conf; chmod 0600 /etc/doas.d/00-mu.conf; lbu commit -d >> firstboot.log 2>&1; fi
+touch .setup_done; sync
+[ -x /etc/local.d/mu-pwned.start ] && /etc/local.d/mu-pwned.start
+E
+chmod 0755 "$O/etc/local.d/00-mu-firstboot.start"
+mkdir -p "$D/ovl"; tar -C "$O" --numeric-owner -czf "$D/ovl/mu.apkovl.tar.gz" etc
+
+# 3b. boot partition the way Alpine's setup-bootable makes it: the ISO's files on FAT32 + syslinux (BIOS) + grub (EFI).
+# Not the hybrid ISO: Alpine mounts a hybrid ISO as the whole disk (/dev/sda), and while the whole disk is mounted the
+# kernel will not open any partition on it, so MUDATA on the same stick could never mount ("Can't open blockdev").
+T=/tmp/isotree; rm -rf "$T"; xorriso -osirrox on -indev "/b/$ISO" -extract / "$T" >/dev/null 2>&1; chmod -R u+w "$T"
+rm -f "$T/boot/syslinux/isolinux.bin" "$T/boot/syslinux/boot.cat" "$T/boot/grub/efi.img"
+# the boot line names the overlay outright (Alpine's boot search may stop at the boot partition)
+A=apkovl=LABEL=MUDATA:ext4:ovl/mu.apkovl.tar.gz
+sed -i "s|^APPEND .*usb-storage.*|& $A|" "$T/boot/syslinux/syslinux.cfg"; sed -i "s|^linux\t.*usb-storage.*|& $A|" "$T/boot/grub/grub.cfg"
+grep -c "$A" "$T/boot/syslinux/syslinux.cfg" "$T/boot/grub/grub.cfg" | grep -q ':0' && { echo "boot line patch failed"; exit 1; }
+P1=$(( $(du -sm "$T" | cut -f1) + 64 )); [ "$P1" -ge 64 ] || P1=64
+rm -f /tmp/p1.img; mkfs.vfat -F 32 -n MU-TINY -C /tmp/p1.img $(( P1 * 1024 )) >/dev/null
+for f in $(ls -A "$T"); do mcopy -s -Q -i /tmp/p1.img "$T/$f" ::/; done
+syslinux --install --directory /boot/syslinux /tmp/p1.img
+mdir -a -i /tmp/p1.img ::/boot/syslinux | grep -i -c ldlinux | grep -q -v '^0' || { echo "syslinux install failed"; exit 1; }
+
+# 4. image = 1 MB gap + p1 MU-TINY (FAT32, boot) + p2 MUDATA (ext4), MBR with syslinux boot code
+S1=2048; N1=$(( P1 * 2048 )); START=$(( S1 + N1 ))
+need0=$(du -sm "$D" | cut -f1); [ "$SIZE" = auto ] && SIZE=$(( P1 + 1 + need0 + need0 / 4 + 256 ))	# MUDATA grows at first boot
+TOT=$(( SIZE * 2048 )); N=$(( TOT - START )); [ "$N" -gt 0 ] || { echo "size too small"; exit 1; }
+need=$(du -sm "$D" | cut -f1); [ $(( N / 2048 )) -gt $(( need + need / 5 + 64 )) ] || { echo "MUDATA ${N}s too small for ${need} MB"; exit 1; }
+rm -f /b/mudata.ext4; mke2fs -q -t ext4 -L MUDATA -E root_owner=0:0 -d "$D" /b/mudata.ext4 $(( N / 2 ))k
+rm -f "/b/$IMG"; truncate -s $(( TOT * 512 )) "/b/$IMG"
+printf 'label: dos\nstart=%s, size=%s, type=c, bootable\nstart=%s, size=%s, type=83\n' $S1 $N1 $START $N | sfdisk -q --no-reread --no-tell-kernel "/b/$IMG"
+dd if=/usr/share/syslinux/mbr.bin of="/b/$IMG" bs=440 count=1 conv=notrunc status=none
+dd if=/tmp/p1.img of="/b/$IMG" bs=1M seek=1 conv=notrunc status=none
+dd if=/b/mudata.ext4 of="/b/$IMG" bs=1M seek=$(( START / 2048 )) conv=notrunc status=none
+rm -f /b/mudata.ext4 /tmp/p1.img; rm -rf "$W" "$T"
+sfdisk -l "/b/$IMG" | tail -3
+echo "IMG_DONE /b/$IMG boot ${P1} MB, MUDATA $(( N / 2048 )) MB, used ~$need MB"
