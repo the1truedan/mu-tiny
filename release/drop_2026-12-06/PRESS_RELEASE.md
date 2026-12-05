@@ -29,6 +29,10 @@ We looked and couldn't find anyone else who has posted the original Crysis runni
 - **Low-vision friendly:** big Atkinson Hyperlegible type, and nothing on screen flashes fast enough to risk a seizure.
 - **Privacy by default:** the camera and microphone are off at boot. Hold C and tap M to turn them on.
 
+### 🎟️ The µ Molden Ticket: 5 free tickets for the holidays
+
+Not golden. Molden. Record a short video, say **"mu-tiny please,"** and tell us what you want to run. mu-tiny draws **5 winners** at random, in public, with a draw anyone can re-run. Each winner gets **5 hours** on the Crysis-running Chromebook to run a game or disc image they own, and can stream it to their own channel. It's for anyone without a gaming PC this Christmas. Rules: `MOLDEN_TICKET.md`.
+
 ### Coming next: rent the tiniest compute on the internet, live
 
 The Acer Chromebook goes on the air. Send it a small compute job, and a 24/7 livestream shows the queue as it runs: each job's progress, tokens per second, CPU and GPU load, temperature and watts. It's a public scoreboard for the cutest data center in the world, with a chat assistant to take your job. Small test jobs first; details to follow.

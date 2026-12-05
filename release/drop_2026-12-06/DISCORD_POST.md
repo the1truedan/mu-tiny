@@ -12,6 +12,8 @@ Acer C740, 2-core Celeron, 4 GB RAM: Crysis at 34–46 fps with FSR 1. DOOM, Gen
 • 🔴 µ power button: shutdown as a show
 • 🔒 Camera and mic OFF at boot
 
+🎟️ **µ Molden Ticket giveaway:** record a video, say **"mu-tiny please"** + what you want to run. 5 random winners get 5 hours on the Crysis Chromebook. No GPU needed. #mutinyplease
+
 **Coming next:** 📡 the tiniest compute for rent, LIVE. Send the Chromebook a job and watch it run on a 24/7 stream: queue, tok/s, temps, watts, per job.
 
 **The µ is coming from inside the server.** Also next: an HPE ML350 booting from its internal USB, and µ-mngr, *the tiny USB that schools your foolish agents.*
