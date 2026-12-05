@@ -19,3 +19,13 @@ The dotted names and what each one spells. Picked by Dan on 2026-12-03, except M
 | S.P.E.E.D.R.U.N.T. | Spare Parts, Every Evening, Doing Runs Until Night Turns | all-night arcade runs on old hardware |
 
 Still to name: F.S.C.A.R., N.E.T.E.A.S.E. (S.P.A.T.H.Z. and D.A.B.E.E.S.K.N.E.E.D.S. have phrase meanings, not letter by letter.)
+
+## Taglines (locked by Dan, 2026-12-05)
+
+The µ glyph is the bow on the ribbon: every name, banner and screen carries it.
+
+| Line | Where it goes |
+|---|---|
+| **The µ is coming from inside the server.** | internal boot: the stick on a server's internal USB port (first one: the ML350 Gen10) |
+| **mu-tiny: all your enterprise server bases belong to µs.** | the server pitch: old enterprise iron, booted from one small stick |
+| **µ-mngr: the tiny USB that schools your foolish agents. One nudge at a time, as fast and often as the framework allows.** | µ-M.A.N.A.G.E.R., the orchestrator on a stick |
