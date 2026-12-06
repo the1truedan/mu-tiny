@@ -39,15 +39,27 @@ mkdir -p /media/mudata/ovl && cp "$f" /media/mudata/ovl/mu.apkovl.tar.gz.new && 
 sync
 E
 chmod 0755 "$O/etc/lbu/post-package.d/mu-ovl"
+# mu-name from the first boot on (was: setup installed it, so boot 1 only had eth0). Names the node and writes DHCP for
+# every wired NIC before networking starts (Dan 12/06: any network chipset; Asus stick got no network).
+mkdir -p "$O/etc/init.d"; install -m 0755 /src/usb/mu-name "$O/etc/init.d/mu-name"
 for rl in sysinit:devfs sysinit:dmesg sysinit:mdev sysinit:hwdrivers sysinit:modloop \
-	boot:modules boot:cgroups boot:sysctl boot:hostname boot:bootmisc boot:syslog boot:hwclock boot:seedrng boot:networking \
+	boot:modules boot:cgroups boot:sysctl boot:hostname boot:bootmisc boot:syslog boot:hwclock boot:seedrng boot:mu-name boot:networking \
 	default:local default:acpid default:crond shutdown:mount-ro shutdown:killprocs shutdown:savecache; do
 	mkdir -p "$O/etc/runlevels/${rl%%:*}"; ln -s "/etc/init.d/${rl#*:}" "$O/etc/runlevels/${rl%%:*}/${rl#*:}"; done
 cat > "$O/etc/local.d/00-mu-firstboot.start" <<'E'
 #!/bin/sh
 # µ-tiny first boot: run mu_node_setup.sh once from the stick, then hand over to the node's own lbu overlay.
 K=/media/mudata/mu
-mountpoint -q /media/mudata || { mkdir -p /media/mudata; mount /media/mudata; } || exit 0
+# The initramfs loads the overlay from MUDATA and can leave it mounted at /media/LABEL=MUDATA (read-only). A second
+# read-write mount then fails ("would change RO state") and setup never ran: Asus 12/06, mount count 1, untouched stick.
+mu_mudata() {
+	mountpoint -q /media/mudata && return 0
+	mkdir -p /media/mudata; d=$(findfs LABEL=MUDATA 2>/dev/null) || return 1
+	m=$(awk -v d="$d" '$1==d{print $2; exit}' /proc/mounts)
+	if [ -n "$m" ]; then mount -o remount,rw "$m" 2>/dev/null; mount --bind "$m" /media/mudata
+	else mount -t ext4 -o rw,noatime "$d" /media/mudata; fi
+}
+mu_mudata || { echo "µ-tiny: MUDATA did not mount (see mu-boot.log on the MU-TINY partition)" > /dev/tty1; exit 0; }
 [ -f $K/.setup_done ] && exit 0
 rm -f /etc/local.d/00-mu-firstboot.start
 echo "µ-tiny first boot: setting up from the stick (log: $K/firstboot.log)" > /dev/tty1
@@ -58,6 +70,37 @@ touch .setup_done; sync
 [ -x /etc/local.d/mu-pwned.start ] && /etc/local.d/mu-pwned.start
 E
 chmod 0755 "$O/etc/local.d/00-mu-firstboot.start"
+# Net watch (every boot, kept by lbu): DHCP on any wired NIC with a cable and no address, also USB adapters plugged in
+# later or slow links. ~90 s after boot it appends mu-boot.log to MU-TINY (FAT32: readable on a Mac or PC) (Dan 12/06).
+cat > "$O/etc/local.d/01-mu-netwatch.start" <<'E'
+#!/bin/sh
+mu_bootlog() {
+	d=$(findfs LABEL=MU-TINY 2>/dev/null) || return 0
+	m=$(awk -v d="$d" '$1==d{print $2; exit}' /proc/mounts); t=""
+	if [ -n "$m" ]; then mount -o remount,rw "$m" 2>/dev/null || return 0
+	else t=/tmp/mu_p1; mkdir -p $t; mount -t vfat -o rw "$d" $t 2>/dev/null || return 0; m=$t; fi
+	f=$m/mu-boot.log; [ -f $f ] && [ $(wc -c < $f) -gt 1000000 ] && mv -f $f $f.old
+	{ echo "=== $(date '+%F %T') $(hostname) $(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+	  ip -br link; ip -4 -br addr; grep -E 'LABEL=|mudata|^/dev/(sd|nvme|mmc)' /proc/mounts
+	  for p in /sys/class/net/*; do [ -e $p/device ] && echo "${p##*/} driver=$(basename $(readlink $p/device/driver) 2>/dev/null) carrier=$(cat $p/carrier 2>/dev/null) wifi=$([ -d $p/wireless ] && echo y || echo n)"; done
+	  dmesg | grep -i -E 'eth[0-9]|enp|enx|wlan|link (is )?up|link down|firmware|r8169|r8152|e1000|MUDATA|EXT4-fs|busy|RO state' | tail -40
+	  tail -15 /media/mudata/mu/firstboot.log 2>/dev/null; echo; } >> $f 2>&1
+	sync; if [ -n "$t" ]; then umount $t; else mount -o remount,ro "$m" 2>/dev/null; fi
+}
+(	n=0
+	while :; do
+		for p in /sys/class/net/*; do i=${p##*/}
+			[ -e $p/device ] || continue; [ -d $p/wireless ] && continue
+			ip link set $i up 2>/dev/null
+			[ "$(cat $p/carrier 2>/dev/null)" = 1 ] || continue
+			ip -4 -o addr show dev $i | grep -q inet && continue
+			pgrep -f "udhcpc.*-i $i" >/dev/null || udhcpc -b -i $i -x hostname:"$(hostname)" >/dev/null 2>&1
+		done
+		n=$((n+1)); [ $n = 9 ] && mu_bootlog
+		sleep 10
+	done ) >/dev/null 2>&1 &
+E
+chmod 0755 "$O/etc/local.d/01-mu-netwatch.start"
 mkdir -p "$D/ovl"; tar -C "$O" --numeric-owner -czf "$D/ovl/mu.apkovl.tar.gz" etc
 
 # 3b. boot partition the way Alpine's setup-bootable makes it: the ISO's files on FAT32 + syslinux (BIOS) + grub (EFI).
