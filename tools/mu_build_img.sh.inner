@@ -14,7 +14,12 @@ echo "packages: $PK"
 mkdir -p /etc/apk; ln -sfn "$D/cache" /etc/apk/cache
 apk update -q
 apk add -q --no-scripts --simulate $PK >/dev/null	# fails loudly if a name is wrong
-apk add -q --no-scripts $PK >/dev/null 2>&1 || apk add --no-scripts $PK | tail -5	# fills the cache (cache names + index)
+# Fill the cache from an EMPTY root so every dependency is downloaded: in this container xz-libs, zstd-libs, pyc were
+# already installed, never cached, and an offline node stopped at "masked in: --no-network" (12/06 offline VM).
+R=/tmp/cacheroot; rm -rf "$R"; mkdir -p "$R/etc/apk"; cp -a /etc/apk/keys "$R/etc/apk/"; cp /etc/apk/repositories "$R/etc/apk/"
+apk add -q --root "$R" --initdb --no-scripts --cache-dir "$D/cache" alpine-base $PK >/dev/null 2>&1 || apk add --root "$R" --initdb --no-scripts --cache-dir "$D/cache" alpine-base $PK | tail -5
+rm -rf "$R"
+for x in xz-libs zstd-libs pyc python3-pyc; do ls "$D/cache" | grep -q "^$x-[0-9]" || { echo "cache is missing $x"; exit 1; }; done
 echo "cache: $(ls "$D/cache" | wc -l) files, $(du -sm "$D/cache" | cut -f1) MB"
 
 # 2. kit
