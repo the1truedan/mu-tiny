@@ -10,6 +10,7 @@ printf 'https://dl-cdn.alpinelinux.org/alpine/v%s/main\nhttps://dl-cdn.alpinelin
 PK=$(grep -v '^ *#' /src/usb/mu_node_setup.sh | grep -o -E '(apk|\$APK) add [^|;&#]*' | sed -E 's/^(apk|\$APK) add //' | tr '\n' ' ')	# setup uses $APK (offline: --no-network)
 [ $(echo "$PK" | wc -w) -ge 20 ] || { echo "package list too short ($PK): setup's apk lines not found"; exit 1; }
 PK="$PK linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia"
+PK="$PK pyc python3-pyc"	# pulled in on the node by install_if (python3 + pyc), not in an empty root: cache them by name (12/06)
 echo "packages: $PK"
 mkdir -p /etc/apk; ln -sfn "$D/cache" /etc/apk/cache
 apk update -q
