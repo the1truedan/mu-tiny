@@ -7,7 +7,8 @@ W=/b/work; D=/tmp/mudata; rm -rf "$D"; mkdir -p "$D/cache"
 # 1. apk cache with every package mu_node_setup.sh adds. Same repo URLs as the node, so the index names match offline.
 V=$(cut -d. -f1,2 /etc/alpine-release)
 printf 'https://dl-cdn.alpinelinux.org/alpine/v%s/main\nhttps://dl-cdn.alpinelinux.org/alpine/v%s/community\n' "$V" "$V" > /etc/apk/repositories
-PK=$(grep -v '^ *#' /src/usb/mu_node_setup.sh | grep -o 'apk add [^|;&#]*' | sed 's/^apk add //' | tr '\n' ' ')
+PK=$(grep -v '^ *#' /src/usb/mu_node_setup.sh | grep -o -E '(apk|\$APK) add [^|;&#]*' | sed -E 's/^(apk|\$APK) add //' | tr '\n' ' ')	# setup uses $APK (offline: --no-network)
+[ $(echo "$PK" | wc -w) -ge 20 ] || { echo "package list too short ($PK): setup's apk lines not found"; exit 1; }
 PK="$PK linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia"
 echo "packages: $PK"
 mkdir -p /etc/apk; ln -sfn "$D/cache" /etc/apk/cache
@@ -81,8 +82,9 @@ mu_bootlog() {
 	else t=/tmp/mu_p1; mkdir -p $t; mount -t vfat -o rw "$d" $t 2>/dev/null || return 0; m=$t; fi
 	f=$m/mu-boot.log; [ -f $f ] && [ $(wc -c < $f) -gt 1000000 ] && mv -f $f $f.old
 	{ echo "=== $(date '+%F %T') $(hostname) $(cat /sys/class/dmi/id/product_name 2>/dev/null)"
-	  ip -br link; ip -4 -br addr; grep -E 'LABEL=|mudata|^/dev/(sd|nvme|mmc)' /proc/mounts
-	  for p in /sys/class/net/*; do [ -e $p/device ] && echo "${p##*/} driver=$(basename $(readlink $p/device/driver) 2>/dev/null) carrier=$(cat $p/carrier 2>/dev/null) wifi=$([ -d $p/wireless ] && echo y || echo n)"; done
+	  ip -o link | cut -d' ' -f2,9; ip -4 -o addr | awk '{print $2,$4}'; ip route; grep -E 'LABEL=|mudata|^/dev/(sd|nvme|mmc)' /proc/mounts
+	  for p in /sys/class/net/*; do [ -e $p/device ] && echo "${p##*/} driver=$(basename $(readlink $p/device/driver) 2>/dev/null) id=$(cat $p/device/vendor $p/device/device 2>/dev/null | tr '\n' ':')$(cat $p/device/../idVendor $p/device/../idProduct 2>/dev/null | tr '\n' ':') carrier=$(cat $p/carrier 2>/dev/null) wifi=$([ -d $p/wireless ] && echo y || echo n)"; done
+	  echo "--- PWNED report"; cat /media/mudata/mu/reports/"$(hostname)".txt 2>/dev/null | head -40
 	  dmesg | grep -i -E 'eth[0-9]|enp|enx|wlan|link (is )?up|link down|firmware|r8169|r8152|e1000|MUDATA|EXT4-fs|busy|RO state' | tail -40
 	  tail -15 /media/mudata/mu/firstboot.log 2>/dev/null; echo; } >> $f 2>&1
 	sync; if [ -n "$t" ]; then umount $t; else mount -o remount,ro "$m" 2>/dev/null; fi
@@ -96,7 +98,7 @@ mu_bootlog() {
 			ip -4 -o addr show dev $i | grep -q inet && continue
 			pgrep -f "udhcpc.*-i $i" >/dev/null || udhcpc -b -i $i -x hostname:"$(hostname)" >/dev/null 2>&1
 		done
-		n=$((n+1)); [ $n = 9 ] && mu_bootlog
+		n=$((n+1)); case $n in 9|30) mu_bootlog ;; esac	# ~90 s and ~5 min: offline PCs leave their result on the stick (Dan 12/06: 3 PCs, no home network)
 		sleep 10
 	done ) >/dev/null 2>&1 &
 E

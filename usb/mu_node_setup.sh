@@ -45,18 +45,20 @@ https://dl-cdn.alpinelinux.org/alpine/v$V/main
 https://dl-cdn.alpinelinux.org/alpine/v$V/community
 EOF
 [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ] && { mkdir -p "$MEDIA/cache"; setup-apkcache "$MEDIA/cache"; }
-apk update
-apk add openssh doas docker chrony e2fsprogs dnsmasq
+# Offline PC (no default route): packages from the stick's own cache only. Without --no-network apk kept retrying the
+# mirrors and first boot never finished (12/06 offline VM, Dan: "test on 3 systems that run without my network").
+if ip route 2>/dev/null | grep -q '^default'; then APK=apk; apk update; else APK="apk --no-network"; echo "offline: packages from the stick cache only"; fi
+$APK add openssh doas docker chrony e2fsprogs dnsmasq
 # MU-USER partition step (mu_user_part.sh): exFAT tools, online partition resize, online ext4 grow
-apk add exfatprogs util-linux-misc partx sfdisk e2fsprogs-extra	# partx: not in util-linux-misc (12/04 VM: MU-USER stopped after growing MUDATA)
+$APK add exfatprogs util-linux-misc partx sfdisk e2fsprogs-extra	# partx: not in util-linux-misc (12/04 VM: MU-USER stopped after growing MUDATA)
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
 # rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
-apk add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 py3-numpy vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
+$APK add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 py3-numpy vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
 # GPU firmware: diskless /lib/firmware is the read-only modloop (the extended ISO already ships it); add packages only if writable
 if touch /lib/firmware/.mu_w 2>/dev/null; then rm -f /lib/firmware/.mu_w
-	apk add linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia
+	$APK add linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia
 else echo "firmware: /lib/firmware is read-only (modloop); using the firmware it ships"; fi
-[ "${MU_LITE:-0}" = 1 ] || apk add opencl mesa-rusticl
+[ "${MU_LITE:-0}" = 1 ] || $APK add opencl mesa-rusticl
 
 # 2. Naming + DHCP every boot (also writes /etc/network/interfaces)
 # MU_KEEP_NET=1: a disk install with its own name and static address (e.g. the Acer at .6) keeps them; mu-name not enabled
