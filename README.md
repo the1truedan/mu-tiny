@@ -14,7 +14,7 @@
 |---|---|
 | Container image `mu-tiny:0.2.0` | Released 2026-12-06. 150 MB gzipped. **Fixes the wrong results of v0.1.0** on the NV + NAK path ([details](docs/HISTORY_v0.1.1_README.md#known-wrong-results)). |
 | USB node kit (`usb/`) | Released. New in v0.2.0: DEK menu, P.H.O.N.E.M.E.S. screen wall, stick builder, µ power button, camera/mic off at boot. Tested on the Acer C740 and the Asus Q550LF. |
-| Bootable stick image (`.img`) | Builder in the kit (`mu_build_img`), no ready-made download yet. Known issue: in a VM, the second boot fails to mount MUDATA. |
+| Bootable stick image (`.img`) | Builder in the kit (`mu_build_img`), no ready-made download yet. Passes a two-boot VM test (12/05). First real-hardware boot (Asus, 12/06) got no network address; under investigation. |
 | U.H., the assembly core | Not in this repository. Test version on one Celeron only. |
 
 ## Tested
