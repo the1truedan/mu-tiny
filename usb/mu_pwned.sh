@@ -29,7 +29,7 @@ done
 [ "$nd" = 0 ] && add "DISK ..   none fitted"
 
 # --- Network: DHCP address
-ip4=$(ip -4 -o addr show scope global | awk '{print $2" "$4; exit}')
+ip4=$(ip -4 -o addr show scope global | awk '$2 !~ /^(docker|br-|veth|virbr|lo)/ {print $2" "$4; exit}')	# docker0 is not a network (12/06 offline VM said NET OK)
 [ -n "$ip4" ] && add "NET  OK   $ip4" || { add "NET  --   no DHCP address"; fail="$fail net"; }
 
 # --- GPUs: driver bound + DRM render node
