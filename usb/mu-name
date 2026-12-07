@@ -3,7 +3,14 @@
 # Name = RAM-VENDOR-CPU-GPU-DISK-mac6, e.g. 4G-ACER-3205U-INT-16G-a1b2c3 (Dan 11/29). Make/model -> /etc/mu-node.
 # The USB moves between old machines, so the name and the network config are rebuilt each boot from /sys, not saved.
 # mac6 = last 6 hex of the first wired NIC, so two identical boxes still get different names.
-description="Name this mu node RAM-VENDOR-CPU-GPU-DISK-mac6; DHCP on every wired NIC"
+description="Name this mu node RAM-VENDOR-CPU-GPU-DISK-mac6; fleet static address by MAC, else DHCP, on every wired NIC"
+
+# Fleet static addresses (Dan 12/06: "static settings ... based on established static for mu-tiny-fleet"). The stick
+# moves between boxes, so the address follows the NIC's MAC: a known NIC gets its fixed address, any other box gets
+# DHCP as before. Extra lines (same format) can go in /etc/mu/static.tsv: MAC ADDRESS/PREFIX GATEWAY NAME.
+# The Acer's MAC is its USB 3 gigabit adapter (r8152): the address follows that adapter to whichever box it is in.
+MU_STATIC="4c:e1:73:42:1f:dd 192.168.1.6/24 192.168.1.1 acer-cb-4g
+40:16:7e:82:c5:1c 192.168.1.75/24 192.168.1.1 asus-kepler"
 
 depend() {
 	need sysfs
@@ -82,8 +89,18 @@ start() {
 	echo "127.0.1.1 $name # mu-name" >> /etc/hosts
 
 	{	echo "auto lo"; echo "iface lo inet loopback"
-		for i in $(_nics); do echo; echo "auto $i"; echo "iface $i inet dhcp"; echo "	hostname $name"; done
+		for i in $(_nics); do
+			mac=$(tr A-F a-f < /sys/class/net/"$i"/address 2>/dev/null)
+			st=$({ echo "$MU_STATIC"; grep -v '^ *#' /etc/mu/static.tsv 2>/dev/null; } | awk -v m="$mac" 'tolower($1) == m {print $2, $3; exit}')
+			echo; echo "auto $i"
+			if [ -n "$st" ]; then
+				set -- $st; echo "iface $i inet static"; echo "	address $1"; echo "	gateway $2"
+				echo "nameserver $2" > /etc/resolv.conf; how="$how $i=$1"
+			else
+				echo "iface $i inet dhcp"; echo "	hostname $name"; how="$how $i=dhcp"
+			fi
+		done
 	} > /etc/network/interfaces
-	einfo "name $name; DHCP on: $(_nics | tr '\n' ' ')"
+	einfo "name $name;$how"
 	eend 0
 }
