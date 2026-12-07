@@ -17,13 +17,22 @@ mkdir /run/mu-pull2.lock 2>/dev/null || { echo "PULL2_BUSY: another mu_pull2.sh 
 trap 'rmdir /run/mu-pull2.lock 2>/dev/null' EXIT
 have() { for p in $PK2; do apk info -e "$p" >/dev/null 2>&1 || return 1; done; }
 online() { ip route 2>/dev/null | grep -q '^default'; }
-packs() { ls /media/*/mu-tiny-packs-*.tar /media/*/*/mu-tiny-packs-*.tar 2>/dev/null | head -1; }
+packs() {	# mounted disks first; then any unmounted partition (a second USB stick), mounted read-only at /run/mu-pk (12/07 VM:
+	# the stick's own MU-TINY partition is full of boot files, so the packs file goes on MU-USER or on any other stick)
+	f=$(ls /media/*/mu-tiny-packs-*.tar /media/*/*/mu-tiny-packs-*.tar /run/mu-pk/mu-tiny-packs-*.tar 2>/dev/null | head -1); [ -n "$f" ] && { echo "$f"; return; }
+	for p in $(awk 'NR>2 && $4 ~ /^(sd|nvme|mmcblk|vd)/ && $4 ~ /[0-9]$/ {print "/dev/"$4}' /proc/partitions); do
+		grep -q "^$p " /proc/mounts && continue
+		mkdir -p /run/mu-pk; mount -o ro "$p" /run/mu-pk 2>/dev/null || continue
+		f=$(ls /run/mu-pk/mu-tiny-packs-*.tar 2>/dev/null | head -1); [ -n "$f" ] && { echo "$f"; return; }; umount /run/mu-pk
+	done; }
 try() {
 	P=$(packs); C=$(readlink -f /etc/apk/cache 2>/dev/null)
 	if [ -n "$P" ] && [ -d "$C" ]; then
 		if [ -f "$K/packs.sha256" ] && [ "$(sha256sum "$P" | cut -d' ' -f1)" != "$(cut -d' ' -f1 "$K/packs.sha256")" ]; then
 			echo "packs: $P does not match $K/packs.sha256 (another version?), skipped"
-		else echo "packs: $P -> $C"; tar -x -C "$C" -f "$P" && apk add --no-network $PK2 && return 0; echo "packs: install from the file failed"; fi
+		else echo "packs: $P -> $C"; tar -x -C "$C" -f "$P"; x=$?; umount /run/mu-pk 2>/dev/null
+			[ $x = 0 ] && apk add --no-network $PK2 && return 0; echo "packs: install from the file failed"; fi
+		umount /run/mu-pk 2>/dev/null
 	fi
 	online && { apk update -q || echo "apk update: a repo did not answer"; apk add $PK2 && return 0; }
 	return 1
