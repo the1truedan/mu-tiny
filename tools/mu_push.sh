@@ -38,7 +38,7 @@ for n in $N; do
 	if [ $DRY = 1 ]; then echo "$n: would push $C$([ $FSR = 1 ] && echo ' + fsr')"; continue; fi
 	# shellcheck disable=SC2086
 	if ! git -C "$ROOT" archive HEAD usb ':!usb/reports' | ssh $SSHO "$n" "set -e; K=/media/mudata/mu; [ -d \$K ] || { echo NO_KIT; exit 3; }
-		T=\$(mktemp -d /tmp/mupush.XXXX); tar -x -C \$T; doas -n cp -a \$T/usb/. \$K/; rm -rf \$T
+		T=\$(mktemp -d /tmp/mupush.XXXXXX); tar -x -C \$T; doas -n cp -a \$T/usb/. \$K/; rm -rf \$T
 		[ -d /etc/mu ] && doas -n install -m 0755 \$K/mu_bootbar.sh /etc/mu/bootbar.sh
 		echo '$C' | doas -n tee \$K/.pushed >/dev/null
 		[ \"\$(awk '\$2==\"/\"{print \$3; exit}' /proc/mounts)\" = tmpfs ] && doas -n lbu commit -d
