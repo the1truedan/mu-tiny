@@ -1,0 +1,19 @@
+{
+ "dek": 1,
+ "kind": "deck",
+ "name": "ACER C740 CELERON 4GB MODELS",
+ "version": "1",
+ "license": "MIT",
+ "cite": "mu-tiny",
+ "members": [
+  {
+   "file": "QWEN3-0_6B.DEKPLT_",
+   "sha256": "4765c756cddf115ab260ed0187d1871144ad798d20c815b8d6eda65d8f97a4d2"
+  },
+  {
+   "file": "QWEN3-1_7B.DEKPLT_",
+   "sha256": "1d3a1c14905b44a1d25c8873a6543f45d16826a9c84ca068b49f42d557adf1bf"
+  }
+ ],
+ "note": "Celeron 3205U, 4 GB, no AVX. 12/07: 0.6B 2.8 tok/s 2/3, 1.7B 1.1 tok/s 3/3, speech 1.1x real time. Yes/no decisions and transcription, not chat."
+}

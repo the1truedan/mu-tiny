@@ -1,0 +1,23 @@
+{
+ "dek": 1,
+ "kind": "deck",
+ "name": "ASUS Q550LF I7 8GB MODELS",
+ "version": "1",
+ "license": "MIT",
+ "cite": "mu-tiny",
+ "members": [
+  {
+   "file": "QWEN3-1_7B.DEKPLT_",
+   "sha256": "1d3a1c14905b44a1d25c8873a6543f45d16826a9c84ca068b49f42d557adf1bf"
+  },
+  {
+   "file": "QWEN3-4B.DEKPLT_",
+   "sha256": "58d3bcbfaee34a55a1a797e5ccce639b55b09b7e427023b3e77e91748eee231d"
+  },
+  {
+   "file": "QWEN3-0_6B.DEKPLT_",
+   "sha256": "4765c756cddf115ab260ed0187d1871144ad798d20c815b8d6eda65d8f97a4d2"
+  }
+ ],
+ "note": "i7-4500U, 8 GB, GT 745M. 12/07 CPU: 1.7B 12.4 tok/s 3/3, 0.6B 31.5 tok/s 2/3, speech 4.6x real time. 4B and GPU offload not tested."
+}

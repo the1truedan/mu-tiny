@@ -20,7 +20,7 @@ online() { ip route 2>/dev/null | grep -q '^default'; }
 packs() {	# mounted disks first; then any unmounted partition (a second USB stick), mounted read-only at /run/mu-pk (12/07 VM:
 	# the stick's own MU-TINY partition is full of boot files, so the packs file goes on MU-USER or on any other stick)
 	f=$(ls /media/*/mu-tiny-packs-*.tar /media/*/*/mu-tiny-packs-*.tar /run/mu-pk/mu-tiny-packs-*.tar 2>/dev/null | head -1); [ -n "$f" ] && { echo "$f"; return; }
-	for p in $(awk 'NR>2 && $4 ~ /^(sd|nvme|mmcblk|vd)/ && $4 ~ /[0-9]$/ {print "/dev/"$4}' /proc/partitions); do
+	for p in $(awk 'NR>2 && $4 ~ /^(sd|nvme|mmcblk|vd)/ {print "/dev/"$4}' /proc/partitions); do	# whole disks too: a stick formatted with no partition table is sdb, not sdb1 (12/07 VM)
 		grep -q "^$p " /proc/mounts && continue
 		mkdir -p /run/mu-pk; mount -o ro "$p" /run/mu-pk 2>/dev/null || continue
 		f=$(ls /run/mu-pk/mu-tiny-packs-*.tar 2>/dev/null | head -1); [ -n "$f" ] && { echo "$f"; return; }; umount /run/mu-pk
