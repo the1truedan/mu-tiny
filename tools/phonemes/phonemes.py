@@ -253,6 +253,11 @@ ALERT_URL = os.environ.get("PHONEMES_ALERT", "http://192.168.1.100:8814/latest")
 ALERT_HOLD = int(os.environ.get("PHONEMES_ALERT_HOLD", "90"))   # seconds the centre shows an alert, then the logo again
 PROM = os.environ.get("PROM", "http://192.168.1.2:9090")
 stats = {}
+# Dan 12/06 "new nodes take free square": a fixed square whose machine is down (Prometheus up == 0, no beacon) is free;
+# a mu node heard on the LAN with no square of its own takes the next free one, with stats read straight from its
+# node-exporter (<ip>:9100/metrics), since Prometheus only scrapes the fixed addresses.
+upmap = {}     # fixed node-exporter instance -> 1/0, kept when Prometheus is unreachable so squares do not flap
+direct = {}    # "<ip>:9100" -> stats dict for new nodes (same keys as stats)
 
 def prom(q):
     u = PROM + "/api/v1/query?" + urllib.parse.urlencode({"query": q})
@@ -284,9 +289,56 @@ def poll():   # every 2 s, a handful of queries for all stats slots at once
                               ("gmhz", "m4rv_gpu_frequency_mhz", 1), ("watts", "m4rv_combined_power_milliwatts", 1000),
                               ("temp", "m4rv_smc_temp_max_celsius", 1)):
                 for r in prom(q): m4[key] = float(r["value"][1]) / k
-            with lock: stats.clear(); stats.update(d)
+            u = {r["metric"]["instance"]: int(float(r["value"][1])) for r in prom(f'up{{instance=~"{rx}"}}')}
+            with lock: stats.clear(); stats.update(d); upmap.update(u)
         except (OSError, ValueError, KeyError):
             with lock: stats.clear()
+        time.sleep(2)
+
+def fixed_ips():
+    return {ip for _, ip, _, _ in SLOTS if ip} | {i.split(":")[0] for _, _, i, _ in SLOTS if i}
+
+def parse_metrics(txt):   # the few node-exporter lines a stats square needs -> {name: [(labels, value)]}
+    want = ("node_cpu_seconds_total", "node_load1", "node_memory_MemAvailable_bytes", "node_memory_MemTotal_bytes",
+            "node_hwmon_temp_celsius", "node_thermal_zone_temp", "node_rapl_package_joules_total")
+    out = {}
+    for ln in txt.splitlines():
+        if not ln.startswith(want): continue
+        m = re.match(r'([a-zA-Z_:]+)(\{[^}]*\})?\s+(\S+)', ln)
+        if m:
+            try: out.setdefault(m.group(1), []).append((dict(re.findall(r'(\w+)="([^"]*)"', m.group(2) or "")), float(m.group(3))))
+            except ValueError: pass
+    return out
+
+def direct_poll():   # every 2 s: new nodes' stats straight from their node-exporter; CPU and watts as rates between reads
+    prev = {}
+    while True:
+        fx = fixed_ips(); d = {}
+        for ip, _ in alive():
+            if ip in fx: continue
+            inst = ip + ":9100"
+            try: m = parse_metrics(get(f"http://{inst}/metrics", 3).decode("utf-8", "replace"))
+            except OSError: continue
+            now = time.monotonic(); st = {}; idle = {}; tot = {}
+            for lb, v in m.get("node_cpu_seconds_total", []):
+                c = int(lb.get("cpu", 0)); tot[c] = tot.get(c, 0) + v
+                if lb.get("mode") == "idle": idle[c] = v
+            j = sum(v for _, v in m.get("node_rapl_package_joules_total", []))
+            p = prev.get(inst)
+            if p and now > p[0]:
+                cores = {}
+                for c in tot:
+                    dt = tot[c] - p[2].get(c, tot[c]); di = idle.get(c, 0) - p[1].get(c, idle.get(c, 0))
+                    if dt > 0: cores[c] = max(0.0, min(100.0, 100 * (1 - di / dt)))
+                if cores: st["cores"] = cores; st["cpu"] = sum(cores.values()) / len(cores)
+                if j and p[3]: st["watts"] = max(0.0, (j - p[3]) / (now - p[0]))
+            prev[inst] = (now, idle, tot, j)
+            for key, name in (("load", "node_load1"), ("avail", "node_memory_MemAvailable_bytes"), ("total", "node_memory_MemTotal_bytes")):
+                if m.get(name): st[key] = m[name][0][1]
+            t = [v for _, v in m.get("node_hwmon_temp_celsius", [])] or [v for lb, v in m.get("node_thermal_zone_temp", []) if lb.get("type") in ("x86_pkg_temp", "B0D4")]
+            if t: st["temp"] = max(t)
+            d[inst] = st
+        with lock: direct.clear(); direct.update(d)
         time.sleep(2)
 
 C64 = {"bg": b"\x8d\x31\x40\x00", "border": b"\xc4\x69\x78\x00", "text": b"\xc4\x69\x78\x00", "white": WHITE, "dim": b"\x86\x6c\x6c\x00",
@@ -339,7 +391,7 @@ class Canvas:   # a tile drawn in memory, then one blit
         self.text(cx - len(t) * 8 * (sc + 1) // 2, cy + 6 * sc, t, heat(v) if v is not None else C64["dim"], sc + 1)
 
 def stats_canvas(name, inst, w, h):
-    cv = Canvas(w, h, C64["bg"]); sc = max(1, h // 150); st = stats.get(inst)
+    cv = Canvas(w, h, C64["bg"]); sc = max(1, h // 150); st = stats.get(inst) or direct.get(inst)
     cv.rect(0, 0, w, 3, C64["border"]); cv.rect(0, h - 3, w, 3, C64["border"]); cv.rect(0, 0, 3, h, C64["border"]); cv.rect(w - 3, 0, 3, h, C64["border"])
     cv.text(10, 10, name, C64["white"], sc + 1)
     if not st: cv.text(10, 10 + 20 * sc, "NO DATA", C64["dim"], sc); return cv
@@ -465,11 +517,15 @@ def board():   # [(kind, name, ip or instance)] x 9
         if name == LOGO: out.append(("logo", LOGO, None))
         elif name == FREE: out.append(("free", "SLOT %d" % (len(out) + 1), None))
         elif name == "APC": out.append(("apc", "APC POWER", None))
-        elif ip: out.append(("screen", al.get(ip, name), ip) if ip in al else ("stats", name, inst) if inst else ("off", name, ip)); used.add(ip)
-        else: out.append(("stats", name, inst))
-    extra = [("screen", host, ip) for ip, host in alive() if ip not in used]
-    for i, k in enumerate(out):   # unknown mu nodes take the free slots
-        if k[0] == "free" and extra: out[i] = extra.pop(0)
+        elif ip:
+            down = ip not in al and (not inst or upmap.get(inst) == 0)
+            out.append(("off", name, ip) if down else ("screen", al.get(ip, name), ip) if ip in al else ("stats", name, inst) if inst else ("off", name, ip)); used.add(ip)
+        else: out.append(("off", name, inst) if upmap.get(inst) == 0 and inst.split(":")[0] not in al else ("stats", name, inst))
+        if inst: used.add(inst.split(":")[0])
+    extra = [("stats", host, ip + ":9100") for ip, host in alive() if ip not in used]   # new mu nodes, by beacon
+    for want in ("free", "off"):   # new nodes take FREE squares first, then squares whose own machine is down
+        for i, k in enumerate(out):
+            if k[0] == want and extra: out[i] = extra.pop(0)
     while len(out) < 9: out.append(("free", "SLOT %d" % (len(out) + 1), None))
     return out[:9]
 
@@ -485,6 +541,7 @@ def main_fb():
     def bye(*_): undo(); os._exit(0)
     signal.signal(signal.SIGTERM, bye); signal.signal(signal.SIGHUP, bye)
     threading.Thread(target=poll, daemon=True).start()
+    threading.Thread(target=direct_poll, daemon=True).start()
     threading.Thread(target=clock, args=(fb,), daemon=True).start()
     threading.Thread(target=andoc_poll, daemon=True).start()
     mode = os.environ.get("PHONEMES_PAGE", "grid"); mode = mode if mode in PAGES else "grid"   # phones = A.N.D.O.C. first
