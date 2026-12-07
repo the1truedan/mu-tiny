@@ -1,0 +1,17 @@
+#!ipxe
+echo == mu-tiny netboot from Tower (embedded script) ==
+ifopen net0 || goto fail
+iseq ${net0/mac} 40:16:7e:82:c5:1c && goto fixed ||
+dhcp net0 || goto fail
+goto go
+:fixed
+# Asus: fixed address, no DHCP in iPXE (12/02 MUDOS: its iPXE DHCP did not answer; this way worked)
+set net0/ip 192.168.1.75
+set net0/netmask 255.255.255.0
+set net0/gateway 192.168.1.1
+:go
+echo net0 ${net0/mac} ${net0/ip}
+chain http://192.168.1.2:8098/boot.ipxe || goto fail
+:fail
+echo == mu-tiny netboot FAILED, error above. Type ifstat or route here. ==
+shell

@@ -1,0 +1,3 @@
+# iPXE for mu-tiny netboot, built on Tower 12/06 (ipxe git HEAD, alpine:3.24):
+#   git clone --depth 1 https://github.com/ipxe/ipxe && cd ipxe/src && make bin/undionly.kpxe EMBED=mu.ipxe NO_WERROR=1
+# then copy bin/undionly.kpxe to <serve dir>/pxe/undionly-mu.kpxe (mu_netboot_serve.sh)
