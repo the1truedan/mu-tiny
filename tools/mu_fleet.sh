@@ -3,10 +3,12 @@
 # for compute jobs (numpy test first)"). Same node list as mu_push.sh: arguments after --, else ~/.config/mu-tiny/dek_nodes.
 #   sh tools/mu_fleet.sh numpy [-- user@host ...]      numpy fp32 matmul 1024/2048 GFLOPS + a correctness check, per node
 #   sh tools/mu_fleet.sh run 'shell command' [-- ...]  any command, as the node user (doas inside it if needed)
+#   sh tools/mu_fleet.sh job NAME [-- ...]             a mu_job.sh job on each node: numpy smoke pwned disk bench ai gamut
+# Nodes with usb/mu_job.sh keep their own log of each run in MU-USER/jobs (Dan 12/06: job logs on the stick).
 # Every node starts within the same second; each prints one line, prefixed by its host. Results: build/fleet/<job>_<time>.txt
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd); JOB=${1:-numpy}; shift || true; CMD=""
-[ "$JOB" = run ] && { CMD=$1; shift; }
+[ "$JOB" = run ] && { CMD=$1; shift; }; [ "$JOB" = job ] && { NAME=$1; shift; }
 [ "${1:-}" = -- ] && shift; N="$*"
 [ -n "$N" ] || N=$(grep -v '^ *#' "$HOME/.config/mu-tiny/dek_nodes" 2>/dev/null | tr '\n' ' ' || true)
 [ -n "$(echo $N)" ] || { echo "no nodes"; exit 1; }
@@ -23,8 +25,11 @@ x=np.random.rand(512,512); ok=np.allclose(np.linalg.solve(x, x@np.ones(512)), 1,
 print(\"numpy\", np.__version__, \"cores\", os.cpu_count(), \"GFLOPS\", \" \".join(r), \"solve\", \"OK\" if ok else \"FAIL\")
 "' ;;
 run) [ -n "$CMD" ] || { echo "run needs a command"; exit 1; } ;;
-*) echo "jobs: numpy | run 'cmd'"; exit 1 ;;
+job) CMD="doas -n sh /media/mudata/mu/mu_job.sh $NAME"; JOB=job_$NAME ;;
+*) echo "jobs: numpy | run 'cmd' | job NAME"; exit 1 ;;
 esac
+# numpy through the node's mu_job.sh when it has one (the node keeps the log), else the inline python
+[ "$JOB" = numpy ] && CMD="if [ -f /media/mudata/mu/mu_job.sh ] && doas -n true 2>/dev/null; then doas -n sh /media/mudata/mu/mu_job.sh numpy; else $CMD; fi"
 mkdir -p "$ROOT/build/fleet"; O=$ROOT/build/fleet/${JOB}_$(date +%Y%m%d_%H%M%S).txt
 for n in $N; do
 	( r=$(ssh -n -o BatchMode=yes -o ConnectTimeout=6 "$n" "$CMD" 2>&1 | tail -3 | tr '\n' ' '); echo "$(echo "$n" | sed 's/.*@//') $(ssh -n -o BatchMode=yes -o ConnectTimeout=4 "$n" hostname 2>/dev/null) | $r" ) &

@@ -4,7 +4,7 @@ import array, fcntl, json, os, re, select, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); EV = struct.Struct("llHHi"); SIZES = ["MAX", "1440x1080", "960x720", "640x480", "480x360", "320x240"]
 MODES = [("aug", "SCALE2X + FSR 1"), ("fsr1", "FSR 1"), ("fsr3", "FSR 3.1"), ("crt", "BURNED-IN CRT (F7 DEGAUSS)")]   # crt: Dan 12/04; last = ""
 def items():
-    L = [("NES  M.U.T.I.N.Y. CART", "nes"), ("SEGA MASTER SYSTEM", "sms"), ("GENESIS", "genesis"), ("SNES", "snes"), ("FREEDOOM", "freedoom"), ("SHIFT+D SHOW (FSR 3.1 FRAME GENERATION)", "show")]
+    L = [("NES  M.U.T.I.N.Y. CART", "nes"), ("SEGA MASTER SYSTEM", "sms"), ("GENESIS", "genesis"), ("SNES", "snes"), ("FREEDOOM", "freedoom"), ("SHIFT+D SHOW (FSR 3.1 FRAME GENERATION)", "show"), ("COMPUTE: HOW-TO + JOB LOG", "compute")]
     try:
         for f in sorted(os.listdir(f"{HERE}/dek/cd")):
             if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}\.DEKCDRW_", f):
@@ -36,8 +36,38 @@ def draw(tty, L, i, s, m):
     for n, (t, _) in enumerate(L): tty.write(("\033[46;97m" if n == i else "\033[44;96m") + f"    {n + 1:>2}  {t:<52}\033[44;96m\033[K\n")
     cm = subprocess.run(["sh", f"{HERE}/mu_cm.sh", "status"], capture_output=True, text=True).stdout.strip() or "?"
     tty.write(f"\033[K\n    SIZE  < {SIZES[s]} >     PICTURE (M)  {MODES[m][1]}     C SEE 'EM: " + ("\033[41;97m" if "on" in cm else "") + f"{cm.upper()}\033[44;96m\033[K\n\033[K\n    ENTER PLAYS   ESC LEAVES\033[K\n    IN A GAME: ESC QUITS (HOLD IT IN FREEDOOM AND DISCS)  F11 MUTES  F9 STATS  CTRL+ALT+Q ALWAYS QUITS\033[K\n    WSAD OR ARROWS MOVE  SPACE=B  L=A  J=Y  I=X  Q E=SHOULDERS  ENTER=START  TAB=SELECT\033[K\n    FREEDOOM: WSAD, ARROWS TURN, CTRL FIRE, SPACE OR E USE, SHIFT RUN, ESC MENU\033[K\n\033[K\n    {last[:150]}\033[K\n    READY.\033[0m\033[K\n"); tty.flush()
+JOBS = [("NUMPY GFLOPS", "numpy"), ("STICK SPEED", "disk"), ("SMOKE TEST", "smoke"), ("PWNED + GPU COMPUTE", "pwned")]
+def compute():   # Dan 12/06: compute instructions + job logs. Logs: MU-USER/jobs (any PC can open it), else MUDATA mu/jobs
+    tty = open("/dev/tty1", "w"); fds = kbds(); grab(fds, 1); msg = ""
+    try:
+        while True:
+            lst = subprocess.run(["sh", f"{HERE}/mu_job.sh", "list"], capture_output=True, text=True).stdout.splitlines()
+            tty.write("\033[0m\033[2J\033[H\033[44;96m\n    **** COMPUTE ON THIS STICK ****\033[K\n\033[K\n")
+            for n, (t, _) in enumerate(JOBS): tty.write(f"    {n + 1}  {t}\033[K\n")
+            tty.write("\033[K\n    FROM SSH:  doas sh /media/mudata/mu/mu_job.sh gamut\033[K\n"
+                      "      (smoke, pwned, disk, numpy, game fps bench, cpu ai)\033[K\n"
+                      "    ANY COMMAND:  ... mu_job.sh run -- <command>\033[K\n"
+                      "    ALL NODES AT ONCE (ORCHESTRATOR):  sh tools/mu_fleet.sh numpy\033[K\n\033[K\n")
+            for x in lst[:17]: tty.write("    " + re.sub(r"[^ -~]", "", x)[:72] + "\033[K\n")
+            tty.write(f"\033[K\n    \033[41;97m{msg[:70]}\033[44;96m\033[K\n    1-{len(JOBS)} RUNS A JOB   ESC BACK\033[K\n\033[J"); tty.flush()
+            k = None
+            while k is None:
+                for f in select.select(fds, [], [])[0]:
+                    d = os.read(f, EV.size * 64)
+                    for j in range(0, len(d) - EV.size + 1, EV.size):
+                        _, _, t, c, v = EV.unpack_from(d, j)
+                        if t == 1 and v == 1 and (c == 1 or 2 <= c < 2 + len(JOBS)): k = c
+            if k == 1: return
+            name = JOBS[k - 2][1]; tty.write(f"    RUNNING {name.upper()} ...\033[K\n"); tty.flush()
+            r = subprocess.run(["sh", f"{HERE}/mu_job.sh", name], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            msg = (r.stdout.strip().splitlines() or ["no output"])[-1]
+    finally:
+        grab(fds, 0)
+        for f in fds: os.close(f)
 def go(k, s, m):
     global last; env = dict(os.environ)
+    if k == "compute": compute(); last = "COMPUTE: LOGS IN MU-USER/JOBS"; return
+    if os.path.ismount("/media/mu-user"): env["MU_OUT"] = "/media/mu-user"   # the whole stick's free space, for the tools
     if SIZES[s] != "MAX": env["SIZE_W"], env["SIZE_H"] = SIZES[s].split("x")
     cmd = [sys.executable, "-B", f"{HERE}/mu_demo_gl.py", "--fsr"] if k == "show" else [sys.executable, "-B", f"{HERE}/cd/dekcd.py", "RUN", k[5:]] if k.startswith("disc:") else ["sh", f"{HERE}/ext/{k[4:]}/run.sh", MODES[m][0]] if k.startswith("ext:") else ["sh", f"{HERE}/mu_play.sh", k, MODES[m][0]]
     with open("/tmp/mu_menu_run.log", "w") as f: p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, env=env)
