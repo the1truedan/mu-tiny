@@ -29,6 +29,7 @@ sh "$M/mu_unmute.sh" 2>/dev/null
 stopped=0; trap 'stopped=1; [ -n "$pp" ] && kill $pp 2>/dev/null' TERM INT HUP   # a stop ends the DEK cleanly: no text menu drawn over anything
 # boot timer (Dan 12/02): on a real boot (first menu, uptime < 600 s) the player appends date, kernel uptime at its first frame, title
 mkdir -p "$M/reports"; BLV=; [ "${first:-1}" != 0 ] && [ "$(cut -d. -f1 /proc/uptime)" -lt 600 ] && BLV="BOOTLOG=$M/reports/boot_$(hostname).tsv"
+sh "$M/mu_screen.sh" game   # menu and games own the whole screen, no console text under them (Dan 12/06)
 while :; do
 	rm -f /tmp/dek_choice
 	env LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin DEKHOME=$M DEKCSS=$CSS DEK_THEME=${DEK_THEME:-1} \
@@ -42,4 +43,4 @@ while :; do
 	chvt 2 2>/dev/null; chvt 1 2>/dev/null
 done
 [ $stopped = 1 ] && exit 0
-exec python3 "$M/mu_menu.py"   # only after a held ESC in the menu
+sh "$M/mu_screen.sh" text; exec python3 "$M/mu_menu.py"   # only after a held ESC in the menu

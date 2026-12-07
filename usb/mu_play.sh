@@ -20,4 +20,5 @@ sh "$M/mu_unmute.sh"
 P=$M/presets/$t.opt; if [ -z "${NOPRESET:-}" ] && [ -f "$P" ]; then o=$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$P" | grep = | tr '\n' ';'); EMUOPT="$EMUOPT;${o%;}"; fi
 case $r in /*) R=$r ;; *) R=$K/$r ;; esac  # absolute = off the SMB share (doomdos, c64)
 case $c in /*) C=$c ;; *) C=$K/$c ;; esac
+sh "$(dirname "$0")/mu_screen.sh" game   # whole screen to the game: no login text under it (Dan 12/06)
 "${PK:-$K}/fsrvk" "$GPU" /tmp play "$C" "$R" "$W" "$H" "$s"; chvt 2 2>/dev/null; chvt 1 2>/dev/null
