@@ -9,6 +9,7 @@
 #   sh mu_job.sh bench             dek_bench.sh: game FPS, FSR off / FSR 1 / FSR 3.1 (stops the menu, starts it again)
 #   sh mu_job.sh ai                mu_cpu_ai_test.sh: speech-to-text + small LLM on the CPU (Docker; models kept on the stick)
 #   sh mu_job.sh gamut             all of the above, in that order (Dan 12/06: "full gamut test")
+#   sh mu_job.sh spoilers          heavy titles hands-free off Tower's share: Dreamcast, DOS DOOM, C64, Crysis, GTA III
 #   sh mu_job.sh run -- CMD ...    any command
 #   sh mu_job.sh list              the last 15 runs
 # From the orchestrator: tools/mu_fleet.sh numpy (every node at once; each node also keeps its own log here).
@@ -49,7 +50,7 @@ step() {	# step NAME CMD...: one job, its own log + index line
 	n=$1; shift; L=$D/$(date +%Y%m%d_%H%M%S)_${H}_$n.log; s=$(date +%s); w=$(date '+%F %T')
 	{ echo "== $n on $H, $(date '+%F %T'), kernel $(uname -r)"; "$@"; } > "$L" 2>&1 < /dev/null; rc=$?
 	e=$(date +%s); printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$(date '+%F %T')" "$H" "$n" $rc $((e - s)) "${L##*/}" >> "$I"
-	echo "$n rc=$rc $((e - s))s  $(grep -aE 'MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
+	echo "$n rc=$rc $((e - s))s  $(grep -aE 'MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|^== |^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
 	sync; return $rc; }
 case $J in
 numpy) step numpy numpy ;;
@@ -58,6 +59,7 @@ pwned) step pwned sh -c "sh '$K/mu_pwned.sh'; cat '$K/reports/$H.txt'" ;;
 disk)  step disk disk ;;
 bench) step bench sh "$K/dek_bench.sh" ;;
 ai)    step ai timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
+spoilers) step spoilers sh "$K/mu_spoilers.sh" ;;
 gamut) echo "gamut on $H, logs in $D"; for x in smoke pwned disk numpy bench ai; do sh "$0" $x; done; echo GAMUT_END ;;
 run)   [ $# -gt 0 ] || { echo "run needs a command"; exit 1; }; step run "$@" ;;
 *)     sed -n 2,16p "$0"; exit 1 ;;
