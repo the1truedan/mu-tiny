@@ -49,8 +49,11 @@ chmod 0755 "$O/etc/lbu/post-package.d/mu-ovl"
 # mu-name from the first boot on (was: setup installed it, so boot 1 only had eth0). Names the node and writes DHCP for
 # every wired NIC before networking starts (Dan 12/06: any network chipset; Asus stick got no network).
 mkdir -p "$O/etc/init.d"; install -m 0755 /src/usb/mu-name "$O/etc/init.d/mu-name"
+# XP-style boot bar on tty1 from the first boot on (Dan 12/06: the screen sat still after PWNED and the roast). In /etc so
+# lbu keeps it; first service of the boot runlevel, runs in the background and ends on a READY line with the boot time.
+mkdir -p "$O/etc/mu"; install -m 0755 /src/usb/mu_bootbar.sh "$O/etc/mu/bootbar.sh"; install -m 0755 /src/usb/mu-bootbar "$O/etc/init.d/mu-bootbar"
 for rl in sysinit:devfs sysinit:dmesg sysinit:mdev sysinit:hwdrivers sysinit:modloop \
-	boot:modules boot:cgroups boot:sysctl boot:hostname boot:bootmisc boot:syslog boot:hwclock boot:seedrng boot:mu-name boot:networking \
+	boot:mu-bootbar boot:modules boot:cgroups boot:sysctl boot:hostname boot:bootmisc boot:syslog boot:hwclock boot:seedrng boot:mu-name boot:networking \
 	default:local default:acpid default:crond shutdown:mount-ro shutdown:killprocs shutdown:savecache; do
 	mkdir -p "$O/etc/runlevels/${rl%%:*}"; ln -s "/etc/init.d/${rl#*:}" "$O/etc/runlevels/${rl%%:*}/${rl#*:}"; done
 cat > "$O/etc/local.d/00-mu-firstboot.start" <<'E'
@@ -87,7 +90,7 @@ mu_bootlog() {
 	if [ -n "$m" ]; then mount -o remount,rw "$m" 2>/dev/null || return 0
 	else t=/tmp/mu_p1; mkdir -p $t; mount -t vfat -o rw "$d" $t 2>/dev/null || return 0; m=$t; fi
 	f=$m/mu-boot.log; [ -f $f ] && [ $(wc -c < $f) -gt 1000000 ] && mv -f $f $f.old
-	{ echo "=== $(date '+%F %T') $(hostname) $(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+	{ echo "=== $(date '+%F %T') $(hostname) $(cat /sys/class/dmi/id/product_name 2>/dev/null)"; cat /run/mu-ready 2>/dev/null
 	  ip -o link | cut -d' ' -f2,9; ip -4 -o addr | awk '{print $2,$4}'; ip route; grep -E 'LABEL=|mudata|^/dev/(sd|nvme|mmc)' /proc/mounts
 	  for p in /sys/class/net/*; do [ -e $p/device ] && echo "${p##*/} driver=$(basename $(readlink $p/device/driver) 2>/dev/null) id=$(cat $p/device/vendor $p/device/device 2>/dev/null | tr '\n' ':')$(cat $p/device/../idVendor $p/device/../idProduct 2>/dev/null | tr '\n' ':') carrier=$(cat $p/carrier 2>/dev/null) wifi=$([ -d $p/wireless ] && echo y || echo n)"; done
 	  echo "--- PWNED report"; cat /media/mudata/mu/reports/"$(hostname)".txt 2>/dev/null | head -40

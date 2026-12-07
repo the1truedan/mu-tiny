@@ -115,9 +115,9 @@ EOF
 chmod 0755 /etc/local.d/mu-mu-tiny.start
 # force-wake/power max (mu_max.sh) while the stick holds mu/nosleep; created here, delete it to let the node idle
 [ "${MU_SLEEP_OK:-0}" = 1 ] || touch "$HERE/nosleep" 2>/dev/null
-# <kit>/menu_at_boot present (MU_MENU_BOOT=1 creates it): the DEK (mu_dek.sh, C64 menu core through FSR 3.1; text launcher if no core) opens on tty1 right after the PWNED screen; ESC leaves it for SHIFT+D/M keys
+# <kit>/menu_at_boot present (MU_MENU_BOOT=1 creates it; stick images default on, Dan 12/06): after the boot bar's READY (/run/mu-ready, max 5 min) the DEK (mu_dek.sh, C64 menu core through FSR 3.1; text launcher if no core) opens on tty1 right after the PWNED screen; ESC leaves it for SHIFT+D/M keys
 [ "${MU_MENU_BOOT:-0}" = 1 ] && touch "$HERE/menu_at_boot" 2>/dev/null
-printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; sh %s/mu_roast.sh; sh %s/mu_cube.sh; [ -f %s/menu_at_boot ] && { [ -f %s/dek/os/dekmenu.so ] && sh %s/mu_dek.sh || python3 %s/mu_menu.py; }; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
+printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; sh %s/mu_roast.sh; sh %s/mu_cube.sh; [ -f %s/menu_at_boot ] && { i=0; [ -f /etc/mu/bootbar.sh ] && until [ -f /run/mu-ready ] || [ $i -ge 600 ]; do sleep .5; i=$((i+1)); done; [ -f %s/dek/os/dekmenu.so ] && sh %s/mu_dek.sh || python3 %s/mu_menu.py; }; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
 chmod 0755 /etc/local.d/mu-pwned.start
 # C M (Dan 12/04): camera + mic start OFF every boot (mu_cm.sh boot); mu_perv.sh calls out out loud any program that opens one
 printf '#!/bin/sh\n(sh %s/mu_cm.sh boot; exec sh %s/mu_perv.sh) >/dev/null 2>&1 &\n' "$HERE" "$HERE" > /etc/local.d/mu-perv.start
@@ -135,7 +135,7 @@ sh "$HERE/mu_stats.sh" || true
 if [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ]; then
 	sed -i -E "s|^#? *LBU_MEDIA=.*|LBU_MEDIA=$(basename "$MEDIA")|" /etc/lbu/lbu.conf
 	grep -q '^LBU_MEDIA=' /etc/lbu/lbu.conf || echo "LBU_MEDIA=$(basename "$MEDIA")" >> /etc/lbu/lbu.conf
-	lbu include /etc/fstab /etc/init.d/mu-name /etc/local.d /etc/doas.d /usr/local/bin/mu-fetch /etc/profile.d/mu_fetch.sh /etc/motd /home/"$U"
+	lbu include /etc/fstab /etc/init.d/mu-name /etc/init.d/mu-bootbar /etc/mu /etc/local.d /etc/doas.d /usr/local/bin/mu-fetch /etc/profile.d/mu_fetch.sh /etc/motd /home/"$U"
 	lbu commit -d
 	echo "saved with lbu to $(ls "$MEDIA"/*.apkovl.tar.gz "$MEDIA"/ovl/*.apkovl.tar.gz 2>/dev/null | head -1)"
 fi

@@ -1,0 +1,9 @@
+#!/sbin/openrc-run
+# µ-tiny boot bar (mu_bootbar.sh, Dan 12/06): first service of the boot runlevel; runs in the background, never blocks boot.
+description="µ-tiny XP-style boot progress bar on tty1"
+depend() { after devfs; before modules; }
+start() {
+	ebegin "Starting the µ-tiny boot bar"
+	start-stop-daemon --start --background --exec /bin/sh -- /etc/mu/bootbar.sh
+	eend 0
+}
