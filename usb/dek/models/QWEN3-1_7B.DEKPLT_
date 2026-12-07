@@ -1,0 +1,23 @@
+{
+ "dek": 1,
+ "kind": "platter",
+ "name": "QWEN3 1.7B Q4_K_M",
+ "version": "1",
+ "license": "Apache-2.0",
+ "source_code": "https://huggingface.co/Qwen/Qwen3-1.7B",
+ "cite": "Qwen team (Alibaba Cloud); GGUF by Unsloth",
+ "pull": [
+  {
+   "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+   "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
+   "bytes": 1107409472,
+   "as": "Qwen3-1.7B-Q4_K_M.gguf"
+  }
+ ],
+ "needs": {
+  "arch": "x86_64",
+  "ram_mb": 2500
+ },
+ "run": "oci",
+ "note": "mu-tiny gamut 12/07: NUC write 19.7 tok/s, Asus i7-4500U 12.4 tok/s, both 3/3."
+}

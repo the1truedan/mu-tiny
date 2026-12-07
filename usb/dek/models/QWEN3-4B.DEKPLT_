@@ -1,0 +1,23 @@
+{
+ "dek": 1,
+ "kind": "platter",
+ "name": "QWEN3 4B Q4_0",
+ "version": "1",
+ "license": "Apache-2.0",
+ "source_code": "https://huggingface.co/Qwen/Qwen3-4B",
+ "cite": "Qwen team (Alibaba Cloud); GGUF by Unsloth",
+ "pull": [
+  {
+   "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_0.gguf",
+   "sha256": "92f4a83cdfe691b216a949f915e47f35f0ed85b833aa03490c719160ac5cdf7a",
+   "bytes": 2375773472,
+   "as": "Qwen3-4B-Q4_0.gguf"
+  }
+ ],
+ "needs": {
+  "arch": "x86_64",
+  "ram_mb": 4000
+ },
+ "run": "oci",
+ "note": "NUC10 mu-tiny: write 8.8 tok/s, 3/3, cold load 8 s (12/07). NUC own OS 11/22: read 18.8 tok/s (512-token prompt), write 9.3."
+}

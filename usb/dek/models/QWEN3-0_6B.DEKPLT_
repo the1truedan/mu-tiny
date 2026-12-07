@@ -1,0 +1,23 @@
+{
+ "dek": 1,
+ "kind": "platter",
+ "name": "QWEN3 0.6B Q8_0",
+ "version": "1",
+ "license": "Apache-2.0",
+ "source_code": "https://huggingface.co/Qwen/Qwen3-0.6B",
+ "cite": "Qwen team (Alibaba Cloud); GGUF by Unsloth",
+ "pull": [
+  {
+   "url": "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf",
+   "sha256": "e150ed544dfe6016930c026a93913a5e3184181ebfe6ab2223ae01dd0491784c",
+   "bytes": 639447744,
+   "as": "Qwen3-0.6B-Q8_0.gguf"
+  }
+ ],
+ "needs": {
+  "arch": "x86_64",
+  "ram_mb": 1024
+ },
+ "run": "oci",
+ "note": "NUC own OS 11/22: write 39.5 tok/s (4 threads, KV q8). mu-tiny gamut 12/07 (Q4_K_M): NUC 49.4, Asus 31.5 tok/s, 2/3 test questions."
+}

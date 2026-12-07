@@ -1,0 +1,23 @@
+{
+ "dek": 1,
+ "kind": "platter",
+ "name": "QWEN3 30B-A3B Q4_K_M",
+ "version": "1",
+ "license": "Apache-2.0",
+ "source_code": "https://huggingface.co/Qwen/Qwen3-30B-A3B",
+ "cite": "Qwen team (Alibaba Cloud); GGUF by Unsloth",
+ "pull": [
+  {
+   "url": "https://huggingface.co/unsloth/Qwen3-30B-A3B-GGUF/resolve/main/Qwen3-30B-A3B-Q4_K_M.gguf",
+   "sha256": "9f1a24700a339b09c06009b729b5c809e0b64c213b8af5b711b3dbdfd0c5ba48",
+   "bytes": 18556686912,
+   "as": "Qwen3-30B-A3B-Q4_K_M.gguf"
+  }
+ ],
+ "needs": {
+  "arch": "x86_64",
+  "ram_mb": 22000
+ },
+ "run": "oci",
+ "note": "MoE, about 3B active per token. NUC10 i3-10110U 32 GB, mu-tiny stick, CPU 4 threads, KV q8: write 10.3 tok/s, 3/3 test questions, cold load 58 s from SATA SSD (12/07)."
+}

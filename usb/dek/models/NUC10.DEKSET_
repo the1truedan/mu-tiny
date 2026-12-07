@@ -1,0 +1,23 @@
+{
+ "dek": 1,
+ "kind": "deck",
+ "name": "NUC10 i3 32GB MODELS",
+ "version": "1",
+ "license": "MIT",
+ "cite": "mu-tiny",
+ "members": [
+  {
+   "file": "QWEN3-30B-A3B.DEKPLT_",
+   "sha256": "9b64090b42be42146236ad46c594ed8dc1523753365e5a9be6e4a43dcd47b390"
+  },
+  {
+   "file": "QWEN3-4B.DEKPLT_",
+   "sha256": "58d3bcbfaee34a55a1a797e5ccce639b55b09b7e427023b3e77e91748eee231d"
+  },
+  {
+   "file": "QWEN3-0_6B.DEKPLT_",
+   "sha256": "4765c756cddf115ab260ed0187d1871144ad798d20c815b8d6eda65d8f97a4d2"
+  }
+ ],
+ "note": "Intel NUC10i3, 32 GB, CPU only (UHD 620 Vulkan helps long prompts only). Default: 30B-A3B. llama.cpp server -t 4 -fa on -ctk q8_0 -ctv q8_0 -c 8192."
+}
