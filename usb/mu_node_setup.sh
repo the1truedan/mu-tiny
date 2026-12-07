@@ -47,7 +47,7 @@ EOF
 [ "$DISKLESS" = 1 ] && [ "$RW" = 1 ] && { mkdir -p "$MEDIA/cache"; setup-apkcache "$MEDIA/cache"; }
 # Offline PC (no default route): packages from the stick's own cache only. Without --no-network apk kept retrying the
 # mirrors and first boot never finished (12/06 offline VM, Dan: "test on 3 systems that run without my network").
-if ip route 2>/dev/null | grep -q '^default'; then APK=apk; apk update; else APK="apk --no-network"; echo "offline: packages from the stick cache only"; fi
+if ip route 2>/dev/null | grep -q '^default'; then APK=apk; apk update || echo "apk update: a repo did not answer (Asus 12/06: DNS transient error stopped setup here); the stick cache still has every package"; else APK="apk --no-network"; echo "offline: packages from the stick cache only"; fi
 $APK add openssh doas docker chrony e2fsprogs dnsmasq syslinux cifs-utils mesa-egl mesa-gl mesa-gles mesa-dri-gallium libgomp libstdc++	# mesa GL/EGL + libgomp: Flycast (Dreamcast) through the FSR player;	# syslinux: BIOS boot for mu_install_disk.sh; cifs-utils: LAN game share (mu_push.sh --share) (12/06)
 # MU-USER partition step (mu_user_part.sh): exFAT tools, online partition resize, online ext4 grow
 $APK add exfatprogs util-linux-misc partx sfdisk e2fsprogs-extra	# partx: not in util-linux-misc (12/04 VM: MU-USER stopped after growing MUDATA)
