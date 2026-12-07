@@ -10,7 +10,7 @@ gta|GTA III|ext/gta3/run.sh|sh ext/gta3/run.sh|WINE, SMB3
 gta|GTA 1997 (GTA6/0)|ext/gta60/run.sh|sh ext/gta60/run.sh|OWN COPY
 deusex|DEUS EX|ext/deusex/run.sh|sh ext/deusex/run.sh|ASUS, WINE
 crysis|CRYSIS|ext/crysis/run.sh|sh ext/crysis/run.sh|CAN IT RUN?
-freddy|FRANTIC FREDDY (C64)|dek/c64/frantic.d64|sh mu_play.sh c64 dek/c64/frantic.d64|NEEDS D64
+freddy|FRANTIC FREDDY (C64)|/mnt/ai-data/games/c64/FREDDY.PRG|sh mu_play.sh c64|C64 SMB3
 show|FSR 3.1 SHOW  SHIFT+D|fsr/fsrvk|python3 mu_demo_gl.py|FRAME GEN
 shell|TEXT MENU / SHELL|-|python3 mu_menu.py|OLD MENU
 shell|INSTALL TO THIS PC (ERASES DISK)|-|sh mu_install_disk.sh|SSD INSTALL

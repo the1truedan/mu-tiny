@@ -11,12 +11,13 @@ if [ -z "${2:-}" ] && [ -z "${NOTUNE:-}" ]; then tm=$(awk -v t="$t" '$1 == t {pr
 [ -z "${2:-}" ] && [ -z "${tm:-}" ] && case $t in freedoom|doom1|doomdos) mode=fsr1 ;; esac
 [ "$mode" = crt ] && export CRT=1;   # FSR 1 + scanlines, glow, slow burn-in that shows when idle, F7 degauss (Dan 12/04)
 [ "$mode" = aug ] && export AUG=1; [ "$mode" = fsr3 ] && export UP=3; [ "$mode" = off ] && export UP=0
-case $t in nes) c=emu/nestopia_libretro.so r=emu/MUTINY.NES ;; sms) c=emu/gearsystem_libretro.so r=emu/MUTINY.SMS ;; genesis) c=emu/clownmdemu_libretro.so r=emu/MUTINY.MD ;; snes) c=emu/bsnes_libretro.so r=emu/MUTINY.SFC ;; freedoom) c=doom/prboom_libretro.so r=doom/freedoom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doom1) c=doom/prboom_libretro.so r=doom/doom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doomdos) c=doom/dosbox_libretro.so r=${MU_DOS:-/mnt/ai-data/games/dos}/doom_sw.conf; export ESCHOLD=1 ;; *) echo "?FILE NOT FOUND"; exit 1 ;; esac
+case $t in nes) c=emu/nestopia_libretro.so r=emu/MUTINY.NES ;; sms) c=emu/gearsystem_libretro.so r=emu/MUTINY.SMS ;; genesis) c=emu/clownmdemu_libretro.so r=emu/MUTINY.MD ;; snes) c=emu/bsnes_libretro.so r=emu/MUTINY.SFC ;; freedoom) c=doom/prboom_libretro.so r=doom/freedoom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doom1) c=doom/prboom_libretro.so r=doom/doom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doomdos) c=doom/dosbox_libretro.so r=${MU_DOS:-/mnt/ai-data/games/dos}/doom_sw.conf; export ESCHOLD=1 ;; c64) G=${MU_C64:-/mnt/ai-data/games/c64}; c=$G/c64core_musl.so r=$G/FREDDY.PRG; export EMUSYS=$G/roms ESCHOLD=1 ;; *) echo "?FILE NOT FOUND"; exit 1 ;; esac   # c64: Frantic Freddie + the C64 core off the LAN share (Dan 12/06)
 IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=${SIZE_W:-$((H * 4 / 3 / 2 * 2))}; H=${SIZE_H:-$H}
 [ "$mode" = fsr3 ] && [ -z "$SIZE_W" ] && W=640 H=480
 sh "$M/mu_unmute.sh"
 # presets (Dan 12/02): presets/<title>.opt, one core option per line (key=value, # comments), checked against the core's
 # own list (fsrvk OPTLIST=1); NOPRESET=1 skips it
 P=$M/presets/$t.opt; if [ -z "${NOPRESET:-}" ] && [ -f "$P" ]; then o=$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$P" | grep = | tr '\n' ';'); EMUOPT="$EMUOPT;${o%;}"; fi
-case $r in /*) R=$r ;; *) R=$K/$r ;; esac  # absolute = off the SMB share (doomdos)
-"$K/fsrvk" "$GPU" /tmp play "$K/$c" "$R" "$W" "$H" "$s"; chvt 2 2>/dev/null; chvt 1 2>/dev/null
+case $r in /*) R=$r ;; *) R=$K/$r ;; esac  # absolute = off the SMB share (doomdos, c64)
+case $c in /*) C=$c ;; *) C=$K/$c ;; esac
+"$K/fsrvk" "$GPU" /tmp play "$C" "$R" "$W" "$H" "$s"; chvt 2 2>/dev/null; chvt 1 2>/dev/null
