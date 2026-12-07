@@ -11,7 +11,8 @@ description="Name this mu node RAM-VENDOR-CPU-GPU-DISK-mac6; fleet static addres
 # The Acer's MAC is its USB 3 gigabit adapter (r8152): the address follows that adapter to whichever box it is in.
 MU_STATIC="4c:e1:73:42:1f:dd 192.168.1.6/24 192.168.1.1 acer-cb-4g
 40:16:7e:82:c5:1c 192.168.1.75/24 192.168.1.1 asus-kepler
-18:c0:4d:20:a1:d1 192.168.1.5/24 192.168.1.1 mrgpu-ada"
+18:c0:4d:20:a1:d1 192.168.1.5/24 192.168.1.1 mrgpu-ada
+88:ae:dd:02:50:6f 192.168.1.3/24 192.168.1.1 nuc-intel"
 # DNS for static nodes: the LAN Pi-holes, NUC first then Tower (Dan 12/06), so every name a game or ISO looks up shows
 # in the Pi-hole query log under the node's fixed address. DHCP boxes keep the router's DNS.
 MU_DNS="192.168.1.3 192.168.1.2"
