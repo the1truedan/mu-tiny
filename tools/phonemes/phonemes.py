@@ -153,10 +153,13 @@ class Tile(threading.Thread):
                     self.fb.blit(self.x, self.y, self.w, self.h, b)
                 r.close()
             except urllib.error.HTTPError as e:
-                msg = e.read(32).decode("ascii", "replace").strip() or str(e.code); self.label(msg)
-                self.fb.fill(self.x, self.y, self.w, self.h, BLACK); self.sleep(10)
+                msg = e.read(32).decode("ascii", "replace").strip() or str(e.code); self.label(msg); self.loading(msg, 10)
             except OSError:
-                self.label("NO ANSWER"); self.sleep(5)
+                self.label("NO ANSWER"); self.loading("NO ANSWER", 5)
+    def loading(self, why, secs):   # Dan 12/06: a busy or starting node shows a C64 tape-loading screen, not black
+        base = loading_base(self.host, why, self.w, self.h); end = time.monotonic() + secs; k = 0
+        while not self.stop and time.monotonic() < end:
+            self.fb.blit(self.x, self.y, self.w, self.h, loading_frame(base, self.w, self.h, k)); k += 1; time.sleep(0.12)
     def sleep(self, s):
         end = time.monotonic() + s
         while not self.stop and time.monotonic() < end: time.sleep(0.2)
@@ -477,6 +480,53 @@ class ApcTile(Tile):
         self.label("UPS")
         while not self.stop:
             cv = apc_canvas(self.w, self.h); self.fb.blit(self.x, self.y, self.w, self.h, bytes(cv.b)); self.sleep(5)
+
+# ---------- NODE STARTING: C64 tape-loading screen for busy / not-yet-answering screen squares (Dan 12/06) ----------
+C64PAL = [b"\x00\x00\x00\x00", b"\xff\xff\xff\x00", b"\x2b\x37\x68\x00", b"\xb2\xa4\x70\x00", b"\x86\x3d\x6f\x00",
+          b"\x43\x8d\x58\x00", b"\x79\x28\x35\x00", b"\x6f\xc7\xb8\x00", b"\x25\x4f\x6f\x00", b"\x00\x39\x43\x00",
+          b"\x59\x67\x9a\x00", b"\x44\x44\x44\x00", b"\x6c\x6c\x6c\x00", b"\x84\xd2\x9a\x00", b"\xb5\x5e\x6c\x00", b"\x95\x95\x95\x00"]
+_logo_small = {}
+def logo_small(w, h):   # the µ cube logo at a third of the square's size (nearest neighbour from mu_logo_WxH.bgra), or None
+    if (w, h) not in _logo_small:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"mu_logo_{w}x{h}.bgra"); out = None
+        try:
+            b = open(p, "rb").read()
+            if len(b) == w * h * 4:
+                sw, sh = w // 3, h // 3; o = bytearray(sw * sh * 4)
+                for j in range(sh):
+                    src = b[(3 * j * w) * 4:(3 * j * w + w) * 4]; row = bytearray(sw * 4)
+                    for c in range(4): row[c::4] = src[c::12][:sw]
+                    o[j * sw * 4:(j + 1) * sw * 4] = row
+                out = (sw, sh, bytes(o))
+        except OSError: pass
+        _logo_small[(w, h)] = out
+    return _logo_small[(w, h)]
+
+def loading_base(host, why, w, h):   # the still part: C64 blue box, LOAD line, µ cube, NODE STARTING
+    cv = Canvas(w, h, C64["border"]); bx, by = w // 10, h // 9; iw, ih = w - 2 * bx, h - 2 * by
+    cv.rect(bx, by, iw, ih, C64["bg"]); sc = max(1, h // 300) + (1 if w >= 500 else 0)
+    cv.text(bx + 8, by + 6, ('LOAD"%s",8,1' % host)[: (iw - 16) // (8 * sc)], C64["text"], sc)
+    cv.text(bx + 8, by + 6 + 10 * sc, "SEARCHING", C64["text"], sc)
+    lg = logo_small(w, h)
+    if lg:
+        sw, sh, b = lg; lx, ly = (w - sw) // 2, by + 6 + 22 * sc
+        if ly + sh < by + ih - 22 * sc:
+            for j in range(sh): cv.b[((ly + j) * w + lx) * 4:((ly + j) * w + lx + sw) * 4] = b[j * sw * 4:(j + 1) * sw * 4]
+    t = "NODE STARTING"; ts = sc + 1 if len(t) * 8 * (sc + 1) < iw - 16 else sc
+    cv.text((w - len(t) * 8 * ts) // 2, by + ih - 10 * ts - 12 * sc, t, C64["white"], ts)
+    cv.text(bx + 8, by + ih - 10 * sc, ("%s   READY." % why)[: (iw - 16) // (8 * sc)], C64["dim"], sc)
+    return cv
+
+def loading_frame(base, w, h, k):   # tape-loading raster stripes in the border, new pattern every frame
+    b = bytearray(base.b); bx, by = w // 10, h // 9; rnd = (k * 2654435761) & 0xffffffff; y = 0
+    while y < h:
+        rnd = (rnd * 1103515245 + 12345) & 0x7fffffff; th = 2 + rnd % 7; col = C64PAL[(rnd >> 8) % 16]
+        for j in range(y, min(h, y + th)):
+            if by <= j < h - by:   # beside the box: left and right margins only
+                b[j * w * 4:(j * w + bx) * 4] = col * bx; b[(j * w + w - bx) * 4:(j + 1) * w * 4] = col * bx
+            else: b[j * w * 4:(j + 1) * w * 4] = col * w
+        y += th
+    return bytes(b)
 
 class LogoTile(Tile):   # the µ cube: mu_logo_WxH.bgra beside this file (mu_splash_build.py renders 572x320 and 1920x1080)
     def run(self):
