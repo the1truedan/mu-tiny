@@ -7,6 +7,8 @@ export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin EM
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
 # auto-tune (Dan 12/02): no mode given -> the mode mu_tune.sh saved for this title on this node
 if [ -z "${2:-}" ] && [ -z "${NOTUNE:-}" ]; then tm=$(awk -v t="$t" '$1 == t {print $2}' "$M/reports/tune_$(hostname).conf" 2>/dev/null | tail -1); [ -n "$tm" ] && mode=$tm; fi
+# no mode and nothing tuned: DOOM titles start at native 320x200 -> FSR 1 to the panel (NATIVE_FSR1_RUNBOOK, Dan 12/03)
+[ -z "${2:-}" ] && [ -z "${tm:-}" ] && case $t in freedoom|doom1|doomdos) mode=fsr1 ;; esac
 [ "$mode" = crt ] && export CRT=1;   # FSR 1 + scanlines, glow, slow burn-in that shows when idle, F7 degauss (Dan 12/04)
 [ "$mode" = aug ] && export AUG=1; [ "$mode" = fsr3 ] && export UP=3; [ "$mode" = off ] && export UP=0
 case $t in nes) c=emu/nestopia_libretro.so r=emu/MUTINY.NES ;; sms) c=emu/gearsystem_libretro.so r=emu/MUTINY.SMS ;; genesis) c=emu/clownmdemu_libretro.so r=emu/MUTINY.MD ;; snes) c=emu/bsnes_libretro.so r=emu/MUTINY.SFC ;; freedoom) c=doom/prboom_libretro.so r=doom/freedoom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doom1) c=doom/prboom_libretro.so r=doom/doom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doomdos) c=doom/dosbox_libretro.so r=${MU_DOS:-/mnt/ai-data/games/dos}/doom_sw.conf; export ESCHOLD=1 ;; *) echo "?FILE NOT FOUND"; exit 1 ;; esac

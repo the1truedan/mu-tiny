@@ -13,5 +13,6 @@ crysis|CRYSIS|ext/crysis/run.sh|sh ext/crysis/run.sh|CAN IT RUN?
 freddy|FRANTIC FREDDY (C64)|dek/c64/frantic.d64|sh mu_play.sh c64 dek/c64/frantic.d64|NEEDS D64
 show|FSR 3.1 SHOW  SHIFT+D|fsr/fsrvk|python3 mu_demo_gl.py|FRAME GEN
 shell|TEXT MENU / SHELL|-|python3 mu_menu.py|OLD MENU
+shell|INSTALL TO THIS PC (ERASES DISK)|-|sh mu_install_disk.sh|SSD INSTALL
 show|PWNED LIVE METER|-|@pwned|P KEY
 vhs|DANPARTY + TDARR NODES|-|@lan|DAYS LATE

@@ -10,16 +10,16 @@
 # Write it to any stick of 4 GB or more (dd / Etcher / Rufus in DD mode). Everything already on that stick is lost.
 #
 # Runs on the Mac in an amd64 alpine:<ver> container: no root, no loop mounts (mke2fs -d fills the ext4 directly).
-#   sh tools/mu_build_img.sh [--size-mb 3600] [--user mu] [--authkeys FILE] [--doas-nopass] [--menu-boot (default) | --no-menu-boot] [--no-xz]
+#   sh tools/mu_build_img.sh [--size-mb 3600] [--user mu] [--authkeys FILE] [--doas-nopass] [--menu-boot (default) | --no-menu-boot] [--no-fsr] [--no-xz]
 # --authkeys and --doas-nopass are for your own test sticks. Do not use them for a public release image.
 set -eu
 ALPINE=${ALPINE:-3.24.4}; FLAVOR=${FLAVOR:-standard}
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd); VER=$(cat "$ROOT/VERSION")
-SIZE=auto; USERN=mu; AUTH=; NOPASS=0; MENU=1; XZ=1; OUTVER=${MU_IMG_VERSION:-$VER}
+SIZE=auto; USERN=mu; AUTH=; NOPASS=0; MENU=1; FSR=1; XZ=1; OUTVER=${MU_IMG_VERSION:-$VER}
 while [ $# -gt 0 ]; do case $1 in
 	--size-mb) SIZE=$2; shift;; --user) USERN=$2; shift;; --authkeys) AUTH=$2; shift;;
-	--doas-nopass) NOPASS=1;; --menu-boot) MENU=1;; --no-menu-boot) MENU=0;; --no-xz) XZ=0;; --version) OUTVER=$2; shift;;
+	--doas-nopass) NOPASS=1;; --menu-boot) MENU=1;; --no-menu-boot) MENU=0;; --no-fsr) FSR=0;; --no-xz) XZ=0;; --version) OUTVER=$2; shift;;
 	*) echo "unknown option $1"; exit 1;; esac; shift; done
 B=$ROOT/build; mkdir -p "$B"; W=$B/work; rm -rf "$W"; mkdir -p "$W/kit"
 ISO=alpine-$FLAVOR-$ALPINE-x86_64.iso; URL=https://dl-cdn.alpinelinux.org/alpine/v${ALPINE%.*}/releases/x86_64
@@ -27,6 +27,11 @@ if [ ! -f "$B/$ISO" ]; then curl -fL --retry 3 -o "$B/$ISO.part" "$URL/$ISO" && 
 curl -fsL --retry 3 "$URL/$ISO.sha256" | (cd "$B" && shasum -a 256 -c -) || { echo "ISO sha256 mismatch: delete $B/$ISO"; exit 1; }
 git -C "$ROOT" archive HEAD usb | tar -x -C "$W/kit" --strip-components 1
 [ -z "$AUTH" ] || cp "$AUTH" "$W/kit/authorized_keys"
+# FSR player bundle (Dan 12/06 "ship fsr in v.2"): fsrvk + its libs + SPIR-V, console cores, DOOM (prboom/dosbox,
+# Freedoom, shareware WAD). Not in git (binaries): build/fsr, or MU_FSR_DIR. Without it the DEK menu falls back to text.
+F=${MU_FSR_DIR:-$B/fsr}
+if [ "$FSR" = 1 ]; then [ -x "$F/fsrvk" ] && [ -d "$F/emu" ] && [ -d "$F/doom" ] || { echo "FSR bundle missing at $F (--no-fsr builds without)"; exit 1; }
+	cp -a "$F" "$W/kit/fsr"; rm -f "$W/kit/fsr"/fsrvk.*; echo "fsr: $(du -sh "$W/kit/fsr" | cut -f1), fsrvk $(shasum -a 256 "$F/fsrvk" | cut -c1-12)"; fi
 echo "$USERN" > "$W/kit/.user"; touch "$W/kit/.grow_user";	# first boot adds MU-USER (exFAT) in the free space
  [ "$NOPASS" = 0 ] || touch "$W/kit/.doas_nopass"; [ "$MENU" = 0 ] || touch "$W/kit/.menu_boot"
 echo "kit: $(du -sh "$W/kit" | cut -f1) from $(git -C "$ROOT" log -1 --format=%h) (dirty usb/ files are NOT included)"
