@@ -21,4 +21,7 @@ P=$M/presets/$t.opt; if [ -z "${NOPRESET:-}" ] && [ -f "$P" ]; then o=$(sed -e '
 case $r in /*) R=$r ;; *) R=$K/$r ;; esac  # absolute = off the SMB share (doomdos, c64)
 case $c in /*) C=$c ;; *) C=$K/$c ;; esac
 sh "$(dirname "$0")/mu_screen.sh" game   # whole screen to the game: no login text under it (Dan 12/06)
-"${PK:-$K}/fsrvk" "$GPU" /tmp play "$C" "$R" "$W" "$H" "$s"; chvt 2 2>/dev/null; chvt 1 2>/dev/null
+# NONET=1, or a NONET file next to the game/disc: the player runs with no network at all (loopback only, unshare -n) for
+# questionable ISOs. Game files on the SMB share still load: that mount belongs to the system, not the game (Dan 12/06).
+[ -f "$(dirname "$R")/NONET" ] && NONET=1; [ "${NONET:-0}" = 1 ] && NO=1 && echo "NONET: player has no network"
+${NO:+unshare -n} "${PK:-$K}/fsrvk" "$GPU" /tmp play "$C" "$R" "$W" "$H" "$s"; chvt 2 2>/dev/null; chvt 1 2>/dev/null
