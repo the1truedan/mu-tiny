@@ -69,7 +69,15 @@ mu_mudata() {
 	if [ -n "$m" ]; then mount -o remount,rw "$m" 2>/dev/null; mount --bind "$m" /media/mudata
 	else mount -t ext4 -o rw,noatime "$d" /media/mudata; fi
 }
-mu_mudata || { echo "µ-tiny: MUDATA did not mount (see mu-boot.log on the MU-TINY partition)" > /dev/tty1; exit 0; }
+# Netboot (Dan 12/06 "alpine netboot"): no stick, the boot line has mu_data=<url of mudata.tar>. MUDATA is built in RAM from
+# it (packages, apk cache, kit), then setup runs as on a stick. Each netboot is a fresh first boot; nothing is saved.
+mu_netdata() {
+	u=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^mu_data=//p'); [ -n "$u" ] || return 1
+	mkdir -p /media/mudata; mount -t tmpfs -o size=75% tmpfs /media/mudata || return 1
+	echo "µ-tiny netboot: loading MUDATA into RAM from $u" > /dev/tty1
+	wget -q -O- "$u" | tar -x -C /media/mudata && [ -d /media/mudata/mu ]
+}
+mu_mudata || mu_netdata || { echo "µ-tiny: MUDATA did not mount (see mu-boot.log on the MU-TINY partition)" > /dev/tty1; exit 0; }
 [ -f $K/.setup_done ] && exit 0
 rm -f /etc/local.d/00-mu-firstboot.start
 echo "µ-tiny first boot: setting up from the stick (log: $K/firstboot.log)" > /dev/tty1
@@ -119,6 +127,8 @@ mkdir -p "$D/ovl"; tar -C "$O" --numeric-owner -czf "$D/ovl/mu.apkovl.tar.gz" et
 # kernel will not open any partition on it, so MUDATA on the same stick could never mount ("Can't open blockdev").
 T=/tmp/isotree; rm -rf "$T"; xorriso -osirrox on -indev "/b/$ISO" -extract / "$T" >/dev/null 2>&1; chmod -R u+w "$T"
 rm -f "$T/boot/syslinux/isolinux.bin" "$T/boot/syslinux/boot.cat" "$T/boot/grub/efi.img"
+# Same kernel, one initramfs for the stick and netboot: the ISO's storage drivers + wired/USB network drivers (Dan 12/06)
+sh /src/tools/mu_initramfs.sh.inner "$T" /tmp/initramfs-mu && mv -f /tmp/initramfs-mu "$T/boot/initramfs-lts"
 # the boot line names the overlay outright (Alpine's boot search may stop at the boot partition)
 A=apkovl=LABEL=MUDATA:ext4:ovl/mu.apkovl.tar.gz
 # serial console for VM tests and headless debugging; tty0 last stays the main console; no blanking (a blanked
@@ -143,6 +153,24 @@ printf 'label: dos\nstart=%s, size=%s, type=c, bootable\nstart=%s, size=%s, type
 dd if=/usr/share/syslinux/mbr.bin of="/b/$IMG" bs=440 count=1 conv=notrunc status=none
 dd if=/tmp/p1.img of="/b/$IMG" bs=1M seek=1 conv=notrunc status=none
 dd if=/b/mudata.ext4 of="/b/$IMG" bs=1M seek=$(( START / 2048 )) conv=notrunc status=none
-rm -f /b/mudata.ext4 /tmp/p1.img; rm -rf "$W" "$T"
+rm -f /b/mudata.ext4 /tmp/p1.img
+# 5. netboot set (serve the folder over HTTP; boot.ipxe uses @URL@, the folder's own URL): same kernel, initramfs, modloop
+NB=/b/netboot; rm -rf "$NB"; mkdir -p "$NB"
+cp "$T/boot/vmlinuz-lts" "$T/boot/initramfs-lts" "$T/boot/modloop-lts" "$NB/"; cp -a "$T/apks" "$NB/apks"
+cp "$D/ovl/mu.apkovl.tar.gz" "$NB/mu-net.apkovl.tar.gz"
+cp -a "$T/apks" "$D/apks"; tar -C "$D" --numeric-owner -cf "$NB/mudata.tar" cache mu apks; rm -rf "$D/apks"
+cat > "$NB/boot.ipxe" <<'E'
+#!ipxe
+echo == mu-tiny netboot: same kernel and drivers as the stick ==
+kernel @URL@/vmlinuz-lts modules=loop,squashfs,af_packet ip=dhcp alpine_repo=@URL@/apks modloop=@URL@/modloop-lts apkovl=@URL@/mu-net.apkovl.tar.gz mu_data=@URL@/mudata.tar console=tty0 consoleblank=0 || goto fail
+initrd @URL@/initramfs-lts || goto fail
+boot || goto fail
+:fail
+echo == mu-tiny netboot FAILED, error above ==
+shell
+E
+(cd "$NB" && sha256sum vmlinuz-lts initramfs-lts modloop-lts mu-net.apkovl.tar.gz mudata.tar > SHA256SUMS)
+echo "NETBOOT_SET $NB $(du -sm "$NB" | cut -f1) MB"
+rm -rf "$W" "$T"
 sfdisk -l "/b/$IMG" | tail -3
 echo "IMG_DONE /b/$IMG boot ${P1} MB, MUDATA $(( N / 2048 )) MB, used ~$need MB"

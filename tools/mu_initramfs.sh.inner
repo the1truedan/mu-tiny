@@ -1,0 +1,37 @@
+#!/bin/sh
+# mu_initramfs.sh.inner: one initramfs for the stick AND for netboot (Dan 12/06: "same tiny kernel", "same drivers
+# assurance"). Runs inside amd64 alpine:<same release as the ISO>. Usage: sh mu_initramfs.sh.inner <iso tree> <out>
+#   <iso tree>  the extracted Alpine ISO (boot/vmlinuz-lts, boot/modloop-lts, boot/initramfs-lts)
+#   <out>       the new initramfs (gzip cpio), for boot/initramfs-lts on the stick and initramfs-lts on the netboot server
+# Why: the standard ISO's initramfs has the storage drivers (sd_mod, ext4, nvme, mmc) but no wired network drivers, so a
+# stick can't fetch anything before the modloop; Alpine's netboot initramfs has the network drivers (r8169 for the Asus,
+# e1000e, igb, tg3) but no ext4/sd_mod/nvme, so it can't boot a stick. Same kernel (6.18.60-0-lts, vmlinuz byte-equal
+# 12/06), so one initramfs built from the ISO's own modloop serves both.
+# Assurance: every module of the ISO's initramfs, plus the net drivers listed in NEED, must be in the result, or it fails.
+set -eu
+T=$1; OUT=$2
+apk add -q mkinitfs squashfs-tools cpio >/dev/null
+KV=$(ls /tmp/mu_ml/modules 2>/dev/null | head -1 || true)
+if [ -z "$KV" ]; then rm -rf /tmp/mu_ml; unsquashfs -q -d /tmp/mu_ml "$T/boot/modloop-lts" >/dev/null; KV=$(ls /tmp/mu_ml/modules | head -1); fi
+[ -n "$KV" ] || { echo "initramfs: no kernel modules in the modloop"; exit 1; }
+rm -rf "/lib/modules/$KV"; mkdir -p /lib/modules; cp -a "/tmp/mu_ml/modules/$KV" /lib/modules/
+# Firmware: only the files the ISO's initramfs already carried (12/06: copying the whole tree made a 1.4 GB initramfs).
+# Everything else (GPU, Wi-Fi, NIC firmware) comes from the modloop after boot, the same as on the stick before.
+rm -rf /lib/firmware; mkdir -p /lib/firmware
+zcat "$T/boot/initramfs-lts" | cpio -t 2>/dev/null | sed -n 's|^lib/firmware/||p' | while read -r f; do
+	[ -f "/tmp/mu_ml/modules/firmware/$f" ] && { mkdir -p "/lib/firmware/$(dirname "$f")"; cp -a "/tmp/mu_ml/modules/firmware/$f" "/lib/firmware/$f"; }; done
+# the ISO's own feature set (no kms: GPU drivers load from the modloop, as before) plus nfit (the ISO had its nvdimm
+# modules), network + dhcp (wired NICs at boot) and https (apkovl/modloop over https too)
+# munet: USB network adapters (r8152 = the Acer's USB Realtek eth0, ax88179, asix, cdc_ether); Alpine's network feature has none
+echo "kernel/drivers/net/usb" > /etc/mkinitfs/features.d/munet.modules
+F="ata base cdrom ext4 keymap mmc nfit nvme raid scsi squashfs usb virtio network munet dhcp https"
+for f in $F; do [ -f "/etc/mkinitfs/features.d/$f.modules" ] || [ -f "/etc/mkinitfs/features.d/$f.files" ] || { echo "initramfs: mkinitfs has no feature '$f'"; exit 1; }; done
+mkinitfs -F "$F" -o "$OUT" "$KV" >/dev/null
+# assurance check
+zcat "$T/boot/initramfs-lts" | cpio -t 2>/dev/null | grep '\.ko' | sed 's|.*/||' | sort -u > /tmp/mu_old.lst
+zcat "$OUT" | cpio -t 2>/dev/null | grep '\.ko' | sed 's|.*/||' | sort -u > /tmp/mu_new.lst
+miss=$(comm -23 /tmp/mu_old.lst /tmp/mu_new.lst | tr '\n' ' ')
+[ -z "$miss" ] || { echo "initramfs: lost modules of the ISO initramfs: $miss"; exit 1; }
+NEED="r8169 e1000e e1000 igb igc tg3 r8152 ax88179_178a cdc_ether asix af_packet sd_mod usb-storage uas ext4 vfat squashfs nvme mmc_block sdhci-pci xhci-pci virtio_net"
+for m in $NEED; do grep -q "^$m\.ko" /tmp/mu_new.lst || { echo "initramfs: $m missing"; exit 1; }; done
+echo "INITRAMFS_OK $KV $(wc -l < /tmp/mu_old.lst) -> $(wc -l < /tmp/mu_new.lst) modules, $(( $(wc -c < "$OUT") / 1048576 )) MB, net: $(echo $NEED | wc -w) checked"
