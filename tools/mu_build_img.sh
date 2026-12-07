@@ -31,7 +31,12 @@ git -C "$ROOT" archive HEAD usb | tar -x -C "$W/kit" --strip-components 1
 # Freedoom, shareware WAD). Not in git (binaries): build/fsr, or MU_FSR_DIR. Without it the DEK menu falls back to text.
 F=${MU_FSR_DIR:-$B/fsr}
 if [ "$FSR" = 1 ]; then [ -x "$F/fsrvk" ] && [ -d "$F/emu" ] && [ -d "$F/doom" ] || { echo "FSR bundle missing at $F (--no-fsr builds without)"; exit 1; }
-	cp -a "$F" "$W/kit/fsr"; rm -f "$W/kit/fsr"/fsrvk.*; echo "fsr: $(du -sh "$W/kit/fsr" | cut -f1), fsrvk $(shasum -a 256 "$F/fsrvk" | cut -c1-12)"; fi
+	cp -a "$F" "$W/kit/fsr"; rm -f "$W/kit/fsr"/fsrvk.*; echo "fsr: $(du -sh "$W/kit/fsr" | cut -f1), fsrvk $(shasum -a 256 "$F/fsrvk" | cut -c1-12)"
+	# gta60 core (Dan 12/07): x11_libretro.so shows the Wine/Xvfb screen in fsrvk; Crysis and GTA III (ext/cdr/cdr_smb.sh) need it.
+	# Source: usb/ext/gta60/x11core.c. Binary not in git: build/ext/gta60, or MU_GTA60_CORE.
+	X=${MU_GTA60_CORE:-$B/ext/gta60/x11_libretro.so}
+	[ -f "$X" ] || { echo "gta60 core missing at $X (Crysis/GTA III need it; --no-fsr builds without)"; exit 1; }
+	mkdir -p "$W/kit/ext/gta60"; cp "$X" "$W/kit/ext/gta60/x11_libretro.so"; echo "gta60 core $(shasum -a 256 "$X" | cut -c1-12)"; fi
 echo "$USERN" > "$W/kit/.user"; touch "$W/kit/.grow_user";	# first boot adds MU-USER (exFAT) in the free space
  [ "$NOPASS" = 0 ] || touch "$W/kit/.doas_nopass"; [ "$MENU" = 0 ] || touch "$W/kit/.menu_boot"
 echo "kit: $(du -sh "$W/kit" | cut -f1) from $(git -C "$ROOT" log -1 --format=%h) (dirty usb/ files are NOT included)"
@@ -39,6 +44,7 @@ IMG=mu-tiny-$OUTVER-x86_64.img
 docker run --rm --platform linux/amd64 -v "$ROOT:/src:ro" -v "$B:/b" -e ISO="$ISO" -e IMG="$IMG" -e SIZE="$SIZE" -e MU_IMG_KOPT="${MU_IMG_KOPT:-}" \
 	"alpine:${ALPINE%.*}" sh /src/tools/mu_build_img.sh.inner
 [ "$XZ" = 0 ] || { rm -f "$B/$IMG.xz"; xz -T0 -6 -k "$B/$IMG"; }
-(cd "$B" && shasum -a 256 "$IMG" $( [ "$XZ" = 0 ] || echo "$IMG.xz") > "$IMG.sha256")
-ls -la "$B/$IMG"* | awk '{print $5, $NF}'
+PKS=mu-tiny-packs-$OUTVER.tar	# the second pull, offline copy (mu_pull2.sh)
+(cd "$B" && shasum -a 256 "$IMG" $( [ "$XZ" = 0 ] || echo "$IMG.xz") "$PKS" > "$IMG.sha256")
+ls -la "$B/$IMG"* "$B/$PKS" | awk '{print $5, $NF}'
 echo "write it: diskutil list; diskutil unmountDisk /dev/diskN; sudo dd if=$B/$IMG of=/dev/rdiskN bs=4m; sync"

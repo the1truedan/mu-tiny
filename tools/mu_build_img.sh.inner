@@ -9,7 +9,7 @@ V=$(cut -d. -f1,2 /etc/alpine-release)
 printf 'https://dl-cdn.alpinelinux.org/alpine/v%s/main\nhttps://dl-cdn.alpinelinux.org/alpine/v%s/community\n' "$V" "$V" > /etc/apk/repositories
 PK=$(grep -v '^ *#' /src/usb/mu_node_setup.sh | grep -o -E '(apk|\$APK) add [^|;&#]*' | sed -E 's/^(apk|\$APK) add //' | tr '\n' ' ')	# setup uses $APK (offline: --no-network)
 [ $(echo "$PK" | wc -w) -ge 20 ] || { echo "package list too short ($PK): setup's apk lines not found"; exit 1; }
-PK="$PK linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia"
+# No linux-firmware-* here (12/07): a stick boot's /lib/firmware is the read-only modloop, so setup never installed them (147 MB unused).
 PK="$PK pyc python3-pyc"	# pulled in on the node by install_if (python3 + pyc), not in an empty root: cache them by name (12/06)
 echo "packages: $PK"
 mkdir -p /etc/apk; ln -sfn "$D/cache" /etc/apk/cache
@@ -19,12 +19,20 @@ apk add -q --no-scripts --simulate $PK >/dev/null	# fails loudly if a name is wr
 # already installed, never cached, and an offline node stopped at "masked in: --no-network" (12/06 offline VM).
 R=/tmp/cacheroot; rm -rf "$R"; mkdir -p "$R/etc/apk"; cp -a /etc/apk/keys "$R/etc/apk/"; cp /etc/apk/repositories "$R/etc/apk/"
 apk add -q --root "$R" --initdb --no-scripts --cache-dir "$D/cache" alpine-base $PK >/dev/null 2>&1 || apk add --root "$R" --initdb --no-scripts --cache-dir "$D/cache" alpine-base $PK | tail -5
-rm -rf "$R"
+# Second pull (Dan 12/07 "go tinier"): what mu_pull2.sh adds after boot, cached on top of the base root so the packs file holds only
+# the packages the base does not, with every dependency. Written next to the image; its SHA-256 goes into the kit (packs.sha256).
+PK2=$(sed -n 's/^PK2="\([^"]*\)".*/\1/p' /src/usb/mu_pull2.sh); [ -n "$PK2" ] || { echo "PK2 line not found in usb/mu_pull2.sh"; exit 1; }
+PV=${IMG#mu-tiny-}; PV=${PV%-x86_64.img}; PKS=mu-tiny-packs-$PV.tar; rm -rf /tmp/packs; mkdir -p /tmp/packs
+apk add -q --root "$R" --no-scripts --cache-dir /tmp/packs $PK2 >/dev/null 2>&1 || apk add --root "$R" --no-scripts --cache-dir /tmp/packs $PK2 | tail -5
+rm -f /tmp/packs/APKINDEX.*; (cd /tmp/packs && tar --numeric-owner -cf "/b/$PKS" *.apk); PSHA=$(sha256sum "/b/$PKS" | cut -d' ' -f1)
+for x in docker-engine mesa-rusticl py3-numpy-[0-9]; do ls /tmp/packs | grep -q "^$x" || { echo "packs file is missing $x"; exit 1; }; done
+echo "packs: $PKS $(ls /tmp/packs | wc -l) files, $(du -sm "/b/$PKS" | cut -f1) MB ($PK2)"
+rm -rf "$R" /tmp/packs
 for x in xz-libs zstd-libs python3-pycache-pyc0; do ls "$D/cache" | grep -q "^$x-[0-9]" || { echo "cache is missing $x"; exit 1; }; done
 echo "cache: $(ls "$D/cache" | wc -l) files, $(du -sm "$D/cache" | cut -f1) MB"
 
 # 2. kit
-cp -a "$W/kit" "$D/mu"; chown -R 0:0 "$D"
+cp -a "$W/kit" "$D/mu"; echo "$PSHA  $PKS" > "$D/mu/packs.sha256"; chown -R 0:0 "$D"
 
 # 3. first-boot overlay (apkovl). Runlevels = the working Asus stick's set, minus services setup installs itself.
 O=/tmp/ovl; rm -rf "$O"; mkdir -p "$O/etc/apk" "$O/etc/network" "$O/etc/lbu/post-package.d" "$O/etc/local.d"

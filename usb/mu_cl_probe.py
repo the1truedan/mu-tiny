@@ -4,7 +4,10 @@
 # One JSON line per GPU. llvmpipe (CPU) is left out on purpose: it is not GPU access.
 # No tinygrad, no pyopencl: plain ctypes on the OpenCL loader; needs py3-numpy opencl mesa-rusticl.
 import ctypes as C, json, os, sys, time
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # numpy arrives with the second pull (mu_pull2.sh, Dan 12/07 "go tinier")
+    print(json.dumps({"error": "no numpy yet (second pull pending: mu_pull2.sh)"})); sys.exit(0)
 
 os.environ.setdefault("RUSTICL_ENABLE", "iris,radeonsi,nouveau,r600")
 cl = None

@@ -48,19 +48,17 @@ EOF
 # Offline PC (no default route): packages from the stick's own cache only. Without --no-network apk kept retrying the
 # mirrors and first boot never finished (12/06 offline VM, Dan: "test on 3 systems that run without my network").
 if ip route 2>/dev/null | grep -q '^default'; then APK=apk; apk update || echo "apk update: a repo did not answer (Asus 12/06: DNS transient error stopped setup here); the stick cache still has every package"; else APK="apk --no-network"; echo "offline: packages from the stick cache only"; fi
-$APK add openssh doas docker chrony e2fsprogs dnsmasq syslinux cifs-utils mesa-egl mesa-gl mesa-gles mesa-dri-gallium libgomp libstdc++	# mesa GL/EGL + libgomp: Flycast (Dreamcast) through the FSR player;	# syslinux: BIOS boot for mu_install_disk.sh; cifs-utils: LAN game share (mu_push.sh --share) (12/06)
+$APK add openssh doas chrony e2fsprogs dnsmasq syslinux cifs-utils mesa-egl mesa-gl mesa-gles mesa-dri-gallium libgomp libstdc++	# mesa GL/EGL + libgomp: Flycast (Dreamcast) through the FSR player;	# syslinux: BIOS boot for mu_install_disk.sh; cifs-utils: LAN game share (mu_push.sh --share) (12/06)
 # MU-USER partition step (mu_user_part.sh): exFAT tools, online partition resize, online ext4 grow
 $APK add exfatprogs util-linux-misc partx sfdisk e2fsprogs-extra	# partx: not in util-linux-misc (12/04 VM: MU-USER stopped after growing MUDATA)
 # Claim the whole stick now, before anything else can stop setup (Asus 12/06: setup died early, 13.6 of 16 GB never used)
 [ -n "$MUDATA" ] && [ -f "$HERE/mu_user_part.sh" ] && { sh "$HERE/mu_user_part.sh" "$U" || echo "WARNING: early MU-USER step failed; retried at the end"; }
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
 # rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
-$APK add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 py3-numpy vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
-# GPU firmware: diskless /lib/firmware is the read-only modloop (the extended ISO already ships it); add packages only if writable
-if touch /lib/firmware/.mu_w 2>/dev/null; then rm -f /lib/firmware/.mu_w
-	$APK add linux-firmware-i915 linux-firmware-amdgpu linux-firmware-radeon linux-firmware-nvidia
-else echo "firmware: /lib/firmware is read-only (modloop); using the firmware it ships"; fi
-[ "${MU_LITE:-0}" = 1 ] || $APK add opencl mesa-rusticl
+$APK add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
+# Docker, OpenCL (rusticl + LLVM/Clang), numpy and disk-install GPU firmware are the second pull (mu_pull2.sh, section 5c), not on
+# the stick (Dan 12/07 "go tinier": 125 MB base cache instead of 473). A stick boot's firmware is the read-only modloop's.
+touch /lib/firmware/.mu_w 2>/dev/null && rm -f /lib/firmware/.mu_w || echo "firmware: /lib/firmware is read-only (modloop); using the firmware it ships"
 
 # 2. Naming + DHCP every boot (also writes /etc/network/interfaces)
 # MU_KEEP_NET=1: a disk install with its own name and static address (e.g. the Acer at .6) keeps them; mu-name not enabled
@@ -73,7 +71,7 @@ rc-update add networking boot
 id "$U" >/dev/null 2>&1 || adduser -D -s /bin/ash "$U"
 # adduser -D leaves "!" (locked): Alpine's sshd (no PAM) then refuses even key logins. "*" = no password, not locked (12/05 VM)
 sed -i -E "s/^($U):!:/\1:*:/" /etc/shadow
-addgroup "$U" wheel; addgroup "$U" docker
+addgroup "$U" wheel; addgroup -S docker 2>/dev/null; addgroup "$U" docker	# group now; Docker itself comes with the second pull
 mkdir -p /etc/doas.d; echo "permit persist :wheel" > /etc/doas.d/00-mu.conf; chmod 0600 /etc/doas.d/00-mu.conf
 addgroup "$U" audio; addgroup "$U" input; addgroup "$U" video; addgroup "$U" netdev	# same groups on every µ node (Dan 12/03)
 [ -f "$HERE/mu_fetch.sh" ] && { install -m 0755 "$HERE/mu_fetch.sh" /usr/local/bin/mu-fetch; echo "[ -x /usr/local/bin/mu-fetch ] && /usr/local/bin/mu-fetch" > /etc/profile.d/mu_fetch.sh; [ -f /etc/motd.alpine ] || cp /etc/motd /etc/motd.alpine 2>/dev/null; : > /etc/motd; }	# µ PETSCII login banner (Dan 12/03)	# 00-: doas uses the LAST match, so a later nopass rule still wins
@@ -100,10 +98,10 @@ if [ -n "$MUDATA" ]; then
 else
 	echo "NOTE: no MUDATA partition: docker images live in RAM and reload from the USB each boot"
 fi
-rc-update add docker default; rc-update add chronyd default
+rc-update add chronyd default	# docker: mu_pull2.sh adds its service once it is installed
 # cgroups first: at first boot docker started before cgroups and setup stopped (12/04 VM)
 rc-update add cgroups boot; rc-service cgroups start || true
-rc-service chronyd start || true; rc-service docker start || echo "WARNING: docker did not start; see /var/log/docker.log"
+rc-service chronyd start || true
 
 # 5. mu-tiny image back into Docker at each boot (diskless RAM forgets it)
 mkdir -p /etc/local.d
@@ -111,6 +109,7 @@ cat > /etc/local.d/mu-mu-tiny.start <<EOF
 #!/bin/sh
 T=$HERE/mu-tiny.tar
 [ -f "\$T" ] || exit 0
+command -v docker >/dev/null || exit 0	# not until the second pull
 for i in 1 2 3 4 5 6 7 8 9 10; do docker info >/dev/null 2>&1 && break; sleep 3; done
 docker image inspect mu-tiny >/dev/null 2>&1 || docker load -i "\$T" >/dev/null
 EOF
@@ -130,6 +129,10 @@ printf '#!/bin/sh\n(exec python3 %s/mu_fbguard.py) >/dev/null 2>&1 &\n' "$HERE" 
 chmod 0755 /etc/local.d/mu-fbguard.start
 rc-update add local default
 /etc/local.d/mu-mu-tiny.start || true
+# 5c. second pull (mu_pull2.sh): now if a packs file or the network is there, else at every boot until it is
+printf '#!/bin/sh\n(MU_U=%s exec sh %s/mu_pull2.sh --wait) >>/var/log/mu_pull2.log 2>&1 &\n' "$U" "$HERE" > /etc/local.d/mu-pull2.start
+chmod 0755 /etc/local.d/mu-pull2.start
+MU_U="$U" sh "$HERE/mu_pull2.sh" || echo "WARNING: second pull stopped; it retries at the next boot"
 # 5b. fleet stats: node-exporter + RAPL watts for Tower Prometheus (Dan 12/03); mu_max.sh reruns it every boot
 sh "$HERE/mu_stats.sh" || true
 

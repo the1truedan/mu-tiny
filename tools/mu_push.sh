@@ -48,6 +48,9 @@ for n in $N; do
 		tar -C "$ROOT/build" -cf - fsr | ssh $SSHO "$n" "set -e; K=/media/mudata/mu; doas -n rm -rf \$K/.fsr_new; doas -n mkdir -p \$K/.fsr_new
 			doas -n tar -x -C \$K/.fsr_new; doas -n rm -rf \$K/fsr.old; [ -d \$K/fsr ] && doas -n mv \$K/fsr \$K/fsr.old; doas -n mv \$K/.fsr_new/fsr \$K/fsr
 			doas -n rm -rf \$K/.fsr_new; echo \"fsr \$(sha256sum \$K/fsr/fsrvk | cut -c1-12) on \$(hostname)\"" || echo "$n: FAILED (fsr)"
+		G=$ROOT/build/ext/gta60/x11_libretro.so	# gta60 core for Crysis/GTA III (12/07), same as the image builder adds
+		[ -f "$G" ] && { cat "$G" | ssh $SSHO "$n" "set -e; D=/media/mudata/mu/ext/gta60; doas -n mkdir -p \$D; doas -n tee \$D/.x11.new >/dev/null
+			doas -n mv -f \$D/.x11.new \$D/x11_libretro.so; echo \"gta60 core \$(sha256sum \$D/x11_libretro.so | cut -c1-12) on \$(hostname)\"" || echo "$n: FAILED (gta60 core)"; }
 	fi
 	if [ $SH = 1 ]; then
 		CR=$HOME/.config/mu-tiny/cifs-ai-data.cred; [ -f "$CR" ] || { echo "$n: no $CR"; continue; }
