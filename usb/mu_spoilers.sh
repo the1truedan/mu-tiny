@@ -12,7 +12,11 @@ kill "$(cat /tmp/mu_dek.pid 2>/dev/null)" 2>/dev/null; sleep 1; for p in $(pidof
 back() { [ -n "$(pidof fsrvk)" ] || (DEK_BOOT=0 nohup sh "$M/mu_dek.sh" > /tmp/mu_dek.out 2>&1 < /dev/null &); }
 trap back EXIT; export DEK_HOLD=1
 res() { echo "== $1 $(grep -aE '^(PLAY\||\?)' /tmp/sp_$1.log | tail -2 | cut -c1-320 | tr '\n' ' ')"; }
-space() { (for t in 1 2 3 4 5; do sleep 30; docker exec mu_cdr sh -c "echo 32 1 > /x/keys; sleep .6; echo 32 0 > /x/keys" 2>/dev/null; done) & }
+k() { docker exec mu_cdr sh -c "echo $1 $2 > /x/keys" 2>/dev/null; }
+# Space every 30 s skips the cutscene; from 160 s on it plays: W held, strafe A/D every 5 s, Space jumps (Dan 12/07: "get
+# some movement this time, not just standing in npc mode")
+space() { (for t in 1 2 3 4 5; do sleep 30; k 32 1; sleep .6; k 32 0; done; sleep 10; k 87 1
+	for i in $(seq 1 14); do k 65 1; sleep 2.5; k 65 0; k 68 1; sleep 2.5; k 68 0; k 32 1; sleep .3; k 32 0; done; k 87 0) & }
 for t in ${ONLY:-dc doomdos c64 crysis gta3}; do
 	case $t in
 	dc)      FRAMES=1800 timeout 200 sh mu_play.sh dc fsr1 120 > /tmp/sp_dc.log 2>&1 ;;
