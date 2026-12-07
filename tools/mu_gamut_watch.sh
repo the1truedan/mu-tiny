@@ -1,12 +1,12 @@
 #!/bin/sh
-# mu_gamut_watch.sh ADDRESS [WAIT_MIN]: wait for a µ-tiny stick to boot at ADDRESS (Alpine answers ssh; the box's usual
-# OS does not count), wait for first-boot setup to finish, run the full test (mu_job.sh gamut) and copy the node's job
+# mu_gamut_watch.sh ADDRESS [WAIT_MIN]: wait for a µ-tiny stick to boot at ADDRESS (the stick kit at /media/mudata/mu with root in RAM; the box's own
+# OS does not count, even an Alpine one like the NUC 12/06), wait for first-boot setup to finish, run the full test (mu_job.sh gamut) and copy the node's job
 # logs to build/gamut/<host>/ (Dan 12/06: "one test mu-tiny full gamut test on mrgpu", Asus stick speeds + game fps).
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd); A=$1; W=${2:-180}; U=${MU_USER:-dtm}
 S="ssh -n -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $U@$A"
 end=$(( $(date +%s) + W * 60 ))
-until $S 'test -f /etc/alpine-release' 2>/dev/null; do [ $(date +%s) -lt $end ] || { echo "NO_BOOT $A in $W min"; exit 1; }; sleep 15; done
+until $S 'test -f /media/mudata/mu/mu_job.sh && [ "$(awk "\$2==\"/\"{print \$3; exit}" /proc/mounts)" = tmpfs ]' 2>/dev/null; do [ $(date +%s) -lt $end ] || { echo "NO_BOOT $A in $W min"; exit 1; }; sleep 15; done
 echo "$(date +%T) µ-tiny up at $A: $($S hostname)"
 end=$(( $(date +%s) + 40 * 60 ))
 until $S 'test -f /media/mudata/mu/.setup_done' 2>/dev/null; do
