@@ -241,11 +241,11 @@ LOGO, FREE = "MU-TINY", "FREE"
 # its beacon answers, else its stats), the centre logo covered only while an alert is fresh.
 SLOTS = [   # name, screen ip (mu node) or None, node-exporter instance, (gpu kind, gpu exporter instance)
     ("M4RV", None, "192.168.1.100:9100", ("m4rv", None)),
-    ("ACER-CB-4G", "192.168.1.6", None, None),
+    ("ACER-CB-4G", "192.168.1.6", "192.168.1.6:9100", None),   # Dan 12/09: stats here when its screen is down
     ("NUC", None, "192.168.1.3:9100", ("igpu", "192.168.1.3:9836")),
     ("TOWER", None, "192.168.1.2:9100", ("nv", "192.168.1.2:9835")),
     (LOGO, None, None, None),
-    ("ACER", None, "192.168.1.6:9100", None),    # Dan 12/03: system stats for the mu nodes too (screens stay in 1-2)
+    ("ML350", None, None, None),   # Dan 12/09: HPE ML350 Gen10, no exporter yet; on a surge strip, no UPS
     ("ASUS GT 745M", "192.168.1.75", "192.168.1.75:9100", None),
     ("APC", None, None, None),   # Dan 12/04: UPS + fleet watts in the free slot
     ("MRGPU", None, "192.168.1.5:9100", ("nv", "192.168.1.5:9835")),
@@ -292,6 +292,14 @@ def poll():   # every 2 s, a handful of queries for all stats slots at once
                               ("gmhz", "m4rv_gpu_frequency_mhz", 1), ("watts", "m4rv_combined_power_milliwatts", 1000),
                               ("temp", "m4rv_smc_temp_max_celsius", 1)):
                 for r in prom(q): m4[key] = float(r["value"][1]) / k
+            try:   # Dan 12/09 UPS strip: node label -> slot instance, fields under "ups"
+                nl = {"tower": "192.168.1.2", "mrgpu": "192.168.1.5", "nuc": "192.168.1.3", "m4rv": "192.168.1.100"}
+                nmap = {x[2].split(":")[0]: x[2] for x in SLOTS if x[2]}
+                for key, q in (("chg", "ups_battery_charge_percent"), ("min", "ups_time_left_minutes"), ("bat", "ups_on_battery")):
+                    for r in prom(q):
+                        inst = nmap.get(nl.get(r["metric"].get("node")))
+                        if inst: d.setdefault(inst, {}).setdefault("ups", {})[key] = float(r["value"][1])
+            except (OSError, ValueError, KeyError): pass
             u = {r["metric"]["instance"]: int(float(r["value"][1])) for r in prom(f'up{{instance=~"{rx}"}}')}
             with lock: stats.clear(); stats.update(d); upmap.update(u)
         except (OSError, ValueError, KeyError):
@@ -397,7 +405,10 @@ def stats_canvas(name, inst, w, h):
     cv = Canvas(w, h, C64["bg"]); sc = max(1, h // 150); st = stats.get(inst) or direct.get(inst)
     cv.rect(0, 0, w, 3, C64["border"]); cv.rect(0, h - 3, w, 3, C64["border"]); cv.rect(0, 0, 3, h, C64["border"]); cv.rect(w - 3, 0, 3, h, C64["border"])
     cv.text(10, 10, name, C64["white"], sc + 1)
-    if not st: cv.text(10, 10 + 20 * sc, "NO DATA", C64["dim"], sc); return cv
+    if not st:
+        cv.text(10, 10 + 20 * sc, "NO EXPORTER YET" if name == "ML350" else "NO DATA", C64["dim"], sc)
+        if name == "ML350": cv.text(10, h - 11, "SURGE ONLY", C64["dim"], 1)
+        return cv
     y = 14 + 18 * sc; lh = 11 * sc
     cv.text(10, y, "CPU %3.0f%%  LOAD %.1f" % (st.get("cpu", 0), st.get("load", 0)), heat(st.get("cpu", 0)), sc); y += lh
     if "total" in st: cv.text(10, y, "RAM %.1f/%.0f GB" % ((st["total"] - st.get("avail", 0)) / 1e9, st["total"] / 1e9), C64["text"], sc); y += lh
@@ -416,6 +427,12 @@ def stats_canvas(name, inst, w, h):
         for k, cpu in enumerate(sorted(cores)):
             v = cores[cpu]; x = 10 + k * bw; cv.rect(x, by, bw - 1, bh, C64["border"]); hh = int(bh * max(0, min(100, v)) / 100); cv.rect(x, by + bh - hh, bw - 1, hh, heat(v))
         cv.text(10, by - 10 * sc, "%d CORES" % n, C64["dim"], sc)
+    u = st.get("ups")   # UPS strip: charge, runtime, red when on battery / under 5 min / under 30 %
+    if u and "chg" in u:
+        onb = u.get("bat", 0) >= 1; low = onb or u.get("min", 99) < 5 or u["chg"] < 30
+        t = ("BAT %.0f%%" % u["chg"]) + ((" %.0fM" % u["min"]) if "min" in u else "") + (" ON BATTERY!" if onb else "")
+        cv.text(10, h - 11, t, C64["red"] if low else C64["green"], 1)
+    elif name == "ML350": cv.text(10, h - 11, "SURGE ONLY", C64["dim"], 1)
     return cv
 
 class StatsTile(Tile):
