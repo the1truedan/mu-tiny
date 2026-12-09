@@ -9,7 +9,7 @@
 # iPXE: pxe/undionly-mu.kpxe (iPXE built with pxe/mu.ipxe embedded: fixed .75 on the Asus, DHCP elsewhere, then
 # chain http://192.168.1.2:8098/boot.ipxe).
 set -eu
-S=$1; MIN=${2:-180}; if [ $# -ge 2 ]; then shift 2; else shift $#; fi; MACS=${*:-40:16:7e:82:c5:1c}
+S=$(cd "$1" 2>/dev/null && pwd) || { echo "no netboot set at $1"; exit 1; }; MIN=${2:-180}; if [ $# -ge 2 ]; then shift 2; else shift $#; fi; MACS=${*:-40:16:7e:82:c5:1c}
 H=$(cd "$(dirname "$0")" && pwd); P=$H/pxe; URL=http://192.168.1.2:8098; IF=br0
 for f in vmlinuz-lts initramfs-lts modloop-lts mu-net.apkovl.tar.gz mudata.tar boot.ipxe; do [ -s "$S/$f" ] || { echo "missing $S/$f"; exit 1; }; done
 [ -s "$P/undionly-mu.kpxe" ] || { echo "missing $P/undionly-mu.kpxe"; exit 1; }

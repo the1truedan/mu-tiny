@@ -9,7 +9,7 @@ Same kernel, initramfs and modloop as the stick, served from Tower. No stick: MU
 
 ## Serve (Tower, root)
 1. Copy the set: `tar -C build/netboot -cf - . | ssh tower "tar -C /mnt/ai-data/vmtest/mu_netboot/set_021 -xf -"`
-2. Start serving: `cd /mnt/ai-data/vmtest/mu_netboot && sh mu_netboot_serve.sh set_021 180 [MAC ...]`
+2. Start serving: `cd /mnt/ai-data/vmtest/mu_netboot && sh mu_netboot_serve.sh set_021 180 [MAC ...]` (the set path is made absolute; a bare name used to become an empty Docker volume, 12/09)``
    - `mu-nbhttp` is busybox-extras httpd on :8098. Alpine's busybox has no httpd.
    - `mu-pxe` is a dnsmasq proxy on br0. It answers only the MACs given, the Asus `40:16:7e:82:c5:1c` by default.
    - Both containers stop themselves after the given number of minutes.
