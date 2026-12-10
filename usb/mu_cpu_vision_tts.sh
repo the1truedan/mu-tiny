@@ -66,5 +66,8 @@ tts("piper en_US-lessac-low (5M)", piper_run); tts("kokoro-82M int8", kokoro_run
 print("\n".join(out))
 PY
 U=/media/mu-user/models; [ -d $U ] || U=$M
-docker run --rm -e HF_HOME=/m/hf -e CACTUS_TELEMETRY=0 -e DO_NOT_TRACK=1 -e HF_HUB_DISABLE_TELEMETRY=1 -v "$M":/m -v "$U":/u:ro -v /tmp/mu_vt.py:/t.py:ro python:3.12-slim sh -c "pip -q install --no-cache-dir openvino piper-tts kokoro-onnx https://github.com/KittenML/KittenTTS/releases/download/0.8.1/kittentts-0.8.1-py3-none-any.whl cactus-compute numpy 2>&1 | grep -v -e notice -e WARNING | tail -2; python /t.py" 2>&1 | tee -a "$R"
+# KittenTTS pulls large dependencies (filled the E6410's 2.2 GB, 12/10): only when Docker's disk has 4 GB free, or MU_KITTEN=1
+F=$(df -Pk "$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')
+KIT=; if [ "${MU_KITTEN:-}" = 1 ] || { [ "${MU_KITTEN:-}" != 0 ] && [ "${F:-0}" -ge 4 ]; }; then KIT=https://github.com/KittenML/KittenTTS/releases/download/0.8.1/kittentts-0.8.1-py3-none-any.whl; else echo "TTS    kitten-tts skipped: Docker disk ${F:-?} GB free, needs 4 (MU_KITTEN=1 forces it)"; fi
+docker run --rm -e KIT="$KIT" -e HF_HOME=/m/hf -e CACTUS_TELEMETRY=0 -e DO_NOT_TRACK=1 -e HF_HUB_DISABLE_TELEMETRY=1 -v "$M":/m -v "$U":/u:ro -v /tmp/mu_vt.py:/t.py:ro python:3.12-slim sh -c "for p in numpy openvino cactus-compute piper-tts kokoro-onnx \$KIT; do pip -q install --root-user-action=ignore --no-cache-dir \$p > /tmp/pip.log 2>&1 || echo \"PIP failed: \${p##*/} (\$(grep -m1 -iE \"error\" /tmp/pip.log | cut -c1-120))\"; done; python /t.py" 2>&1 | tee -a "$R"
 echo "report: $R"
