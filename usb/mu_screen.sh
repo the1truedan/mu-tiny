@@ -7,7 +7,9 @@
 # its stock getty; both print "Welcome to Alpine" / "Login timed out" onto the screen the player draws on. The init
 # script only adds a console getty when no "tty0:" line exists, so the line stays as a harmless "once:/bin/true".
 # Logins on Alt+F2..F6 (tty2-6) and over SSH are untouched. Needs root (the menu and players run as root).
-con() { for v in /sys/class/vtconsole/vtcon*; do grep -q "frame buffer" "$v/name" 2>/dev/null && echo "$1" > "$v/bind" 2>/dev/null; done; }
+# text: on 6.18 writing 1 to the frame buffer vtcon is ignored once it was unbound (E6410 12/09); unbinding the dummy console hands tty1 back
+con() { for v in /sys/class/vtconsole/vtcon*; do if grep -q "frame buffer" "$v/name" 2>/dev/null; then echo "$1" > "$v/bind" 2>/dev/null
+	elif [ "$1" = 1 ] && grep -q "dummy" "$v/name" 2>/dev/null; then echo 0 > "$v/bind" 2>/dev/null; fi; done; }
 case ${1:-game} in
 text) con 1 ;;
 *)

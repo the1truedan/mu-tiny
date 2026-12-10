@@ -118,6 +118,8 @@ chmod 0755 /etc/local.d/mu-mu-tiny.start
 [ "${MU_SLEEP_OK:-0}" = 1 ] || touch "$HERE/nosleep" 2>/dev/null
 # <kit>/menu_at_boot present (MU_MENU_BOOT=1 creates it; stick images default on, Dan 12/06): after the boot bar's READY (/run/mu-ready, max 5 min) the DEK (mu_dek.sh, C64 menu core through FSR 3.1; text launcher if no core) opens on tty1 right after the PWNED screen; ESC leaves it for SHIFT+D/M keys
 [ "${MU_MENU_BOOT:-0}" = 1 ] && touch "$HERE/menu_at_boot" 2>/dev/null
+# first boot: say whether this PC has a Vulkan GPU for the DEK menu and games; without one the menu boots as the text launcher (mu_vkcheck.sh, 12/09)
+echo "vulkan: $(sh "$HERE/mu_vkcheck.sh" -v)"
 printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; sh %s/mu_roast.sh; sh %s/mu_cube.sh; [ -f %s/menu_at_boot ] && { i=0; [ -f /etc/mu/bootbar.sh ] && until [ -f /run/mu-ready ] || [ $i -ge 600 ]; do sleep .5; i=$((i+1)); done; [ -f %s/dek/os/dekmenu.so ] && sh %s/mu_dek.sh || python3 %s/mu_menu.py; }; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
 chmod 0755 /etc/local.d/mu-pwned.start
 # C M (Dan 12/04): camera + mic start OFF every boot (mu_cm.sh boot); mu_perv.sh calls out out loud any program that opens one
