@@ -84,6 +84,15 @@ y, x = np.mgrid[0:N, 0:N].astype(np.float32); v = np.stack([(x + .5) / N, (y + .
 for _ in range(K): v = v * np.float32(ua) + np.float32(ub)
 ref = np.round((v - np.floor(v)) * 255); err = float(np.abs(out.astype(np.float32) - ref).mean())
 alu_ok = err < 2.0
+# same recurrence on the CPU with numpy (in place, float32), and a float32 matmul: how close is the old GPU to this CPU?
+vc = np.stack([(x + .5) / N, (y + .5) / N, np.full_like(x, .25), np.full_like(x, .5)], -1); fa, fb = np.float32(ua), np.float32(ub)
+t = time.perf_counter()
+for _ in range(K): np.multiply(vc, fa, out=vc); np.add(vc, fb, out=vc)
+cpu_alu = N * N * K * 8 / (time.perf_counter() - t) / 1e9
+m = np.random.default_rng(2).random((1024, 1024), dtype=np.float32); m @ m
+t = time.perf_counter(); reps = 3
+for _ in range(reps): m @ m
+cpu_mm = 2 * 1024 ** 3 * reps / (time.perf_counter() - t) / 1e9
 
 # FILL: one constant colour per pixel
 pf = program("precision mediump float; uniform float uA; void main(){ gl_FragColor = vec4(uA, 0.5, 0.25, 1.0); }")
@@ -99,21 +108,38 @@ void main(){{ vec2 p = gl_FragCoord.xy / {N}.0; vec4 s = vec4(0.0);
 def set_t(): gl.glActiveTexture(0x84C0); gl.glBindTexture(0x0DE1, t_src); gl.glUniform1i(gl.glGetUniformLocation(pt, b"uT"), 0)
 t_tex = run(pt, 50, set_t); gtex = N * N * 8 / t_tex / 1e9
 
-# DEC: hardware decode profiles (VA-API), when vainfo is installed
-dec = "vainfo not on this stick"
-try:
-    r = subprocess.run(["vainfo", "--display", "drm", "--device", pick[1]], capture_output=True, text=True, timeout=20).stdout
+# DEC: VA-API profiles (vainfo) and timed decode of clips this box encodes itself (ffmpeg testsrc2, 10 s): CPU vs the GPU's
+# video engine. Missing tools come from apk when the box is online (RAM only; libva-intel-driver = i965 for Gen4-9).
+def have(c): return subprocess.run(["sh", "-c", f"command -v {c}"], capture_output=True).returncode == 0
+if not (have("vainfo") and have("ffmpeg")) and os.geteuid() == 0:
+    subprocess.run(["apk", "add", "-q", "libva-intel-driver", "libva-utils", "ffmpeg"], capture_output=True, timeout=600)
+dec, decl = "vainfo not on this box (offline?)", []
+if have("vainfo"):
+    r = subprocess.run(["vainfo", "--display", "drm", "--device", pick[1]], capture_output=True, text=True, timeout=30).stdout
     prof = sorted({l.split(":")[0].strip().replace("VAProfile", "") for l in r.splitlines() if "VAEntrypointVLD" in l})
     enc = sorted({l.split(":")[0].strip().replace("VAProfile", "") for l in r.splitlines() if "EncSlice" in l})
     dec = ("decode " + " ".join(prof) if prof else "no decode profiles") + ("; encode " + " ".join(enc) if enc else "; no encode")
-except (OSError, subprocess.TimeoutExpired): pass
+def fps(args, frames):
+    t = time.perf_counter(); r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin"] + args + ["-f", "null", "-"], capture_output=True, text=True, timeout=600)
+    return (frames / (time.perf_counter() - t)) if r.returncode == 0 else None
+if have("ffmpeg"):
+    os.makedirs("/tmp/igpu_clips", exist_ok=True)
+    for name, size, codec in (("h264_720p", "1280x720", ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast"]),
+                              ("h264_1080p", "1920x1080", ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast"]),
+                              ("mpeg2_1080p", "1920x1080", ["-c:v", "mpeg2video", "-b:v", "12M"])):
+        f = f"/tmp/igpu_clips/{name}.mkv"
+        if not os.path.exists(f): subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-f", "lavfi", "-i", f"testsrc2=size={size}:rate=30:duration=10"] + codec + ["-y", f], timeout=900)
+        cpu = fps(["-threads", "0", "-i", f], 300)
+        gpu = fps(["-hwaccel", "vaapi", "-hwaccel_device", pick[1], "-hwaccel_output_format", "vaapi", "-i", f], 300)
+        decl.append(f"{name}: CPU {cpu:.0f} fps / GPU {gpu:.0f} fps" if cpu and gpu else f"{name}: CPU {cpu and round(cpu)} fps / GPU {'failed' if not gpu else round(gpu)}")
 
 host = socket.gethostname()
 rep = [f"host       {host}", f"gpu node   {pick[1]} ({pick[0]})", f"renderer   {REN}", f"GLES       {VER}",
        f"extensions {len(EXT)}; float textures {'yes' if 'GL_OES_texture_float' in EXT else 'no'}; half float {'yes' if 'GL_OES_texture_half_float' in EXT else 'no'}",
        f"ALU        {gflops:.2f} GFLOPS ({N}x{N} px, {K} vec4 FMA/px, {t_alu * 1e3:.2f} ms/pass); check vs numpy: {'OK' if alu_ok else 'MISMATCH'} (mean err {err:.2f}/255)",
-       f"FILL       {mpix:.0f} Mpixel/s", f"TEX        {gtex:.2f} Gtexel/s (8 taps/px, RGBA8 1024^2)", f"DEC        {dec}"]
+       f"CPU numpy  same math {cpu_alu:.2f} GFLOPS (GPU is {gflops / cpu_alu:.1f}x); float32 matmul 1024^2 {cpu_mm:.2f} GFLOPS (GPU is {gflops / cpu_mm:.2f}x)",
+       f"FILL       {mpix:.0f} Mpixel/s", f"TEX        {gtex:.2f} Gtexel/s (8 taps/px, RGBA8 1024^2)", f"DEC        {dec}"] + [f"DECODE     {d}" for d in decl]
 os.makedirs(f"{KIT}/reports", exist_ok=True)
 with open(f"{KIT}/reports/{host}.igpu.txt", "w") as f: f.write(time.strftime("%F %T") + "\n" + "\n".join(rep) + "\n")
 print("\n".join(rep))
-print(f"PLAY|IGPU {REN.split('(')[0].strip()[:28]}: {gflops:.1f} GFLOPS {'OK' if alu_ok else 'BAD'}, {mpix:.0f} Mpix/s, {gtex:.2f} Gtex/s")
+print(f"PLAY|IGPU {REN.split('(')[0].strip()[:28]}: {gflops:.1f} GFLOPS {'OK' if alu_ok else 'BAD'}, {mpix:.0f} Mpix/s, {gtex:.2f} Gtex/s; numpy {cpu_alu:.1f}/{cpu_mm:.1f} GFLOPS")
