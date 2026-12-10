@@ -4,7 +4,7 @@ M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; t=${1:-nes}; mode=${2:-aug}; s=${3:-
 [ "$t" = snes ] && [ -z "$2" ] && mode=fsr1   # SNES with Scale2x misses 60 at 1440x1080 on the GT 745M
 export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin EMUSYS=$K/doom EMUOPT=prboom-resolution=320x200 TITLE="$(echo "$t" | tr a-z A-Z)" UP=1
 # GPU: the NVIDIA card when nouveau drives one (Asus Kepler), else Intel (Acer Broadwell); MU_GPU overrides (name fragment)
-if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
+if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; elif sh "$M/mu_vkcheck.sh"; then GPU=Intel; else GPU=llvmpipe; fi   # no Vulkan GPU (Ironlake E6410, 12/10): lavapipe on the CPU, not a crash
 # auto-tune (Dan 12/02): no mode given -> the mode mu_tune.sh saved for this title on this node
 if [ -z "${2:-}" ] && [ -z "${NOTUNE:-}" ]; then tm=$(awk -v t="$t" '$1 == t {print $2}' "$M/reports/tune_$(hostname).conf" 2>/dev/null | tail -1); [ -n "$tm" ] && mode=$tm; fi
 # no mode and nothing tuned: DOOM titles start at native 320x200 -> FSR 1 to the panel (NATIVE_FSR1_RUNBOOK, Dan 12/03)

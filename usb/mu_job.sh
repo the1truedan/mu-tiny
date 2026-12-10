@@ -8,7 +8,11 @@
 #   sh mu_job.sh disk              this stick: sequential read and write MB/s (write = a 128 MB temp file, removed)
 #   sh mu_job.sh bench             dek_bench.sh: game FPS, FSR off / FSR 1 / FSR 3.1 (stops the menu, starts it again)
 #   sh mu_job.sh ai                mu_cpu_ai_test.sh: speech-to-text + small LLM on the CPU (Docker; models kept on the stick)
-#   sh mu_job.sh gamut             all of the above, in that order (Dan 12/06: "full gamut test")
+#   sh mu_job.sh igpu              ext/igpu: GLES2 GPU math vs numpy, fill, texture, video decode CPU vs VA-API
+#   sh mu_job.sh vision            mu_cpu_vision_tts.sh: YOLO26 on OpenVINO + Piper / Kokoro / Kitten text-to-speech
+#   sh mu_job.sh video             mu_video_test.sh: transcode speeds a Tdarr node would run (HEVC, 720p H.264, AV1, VA-API)
+#   sh mu_job.sh llm2              the extra small LLMs (Llama 3.2 1B, LFM2.5 1.2B), models on MU-USER
+#   sh mu_job.sh gamut             all of the above, in that order (Dan 12/06 "full gamut test"; 12/10 "full sweep")
 #   sh mu_job.sh spoilers          heavy titles hands-free off Tower's share: Dreamcast, DOS DOOM, C64, Crysis, GTA III
 #   sh mu_job.sh run -- CMD ...    any command
 #   sh mu_job.sh list              the last 15 runs
@@ -50,7 +54,7 @@ step() {	# step NAME CMD...: one job, its own log + index line
 	n=$1; shift; L=$D/$(date +%Y%m%d_%H%M%S)_${H}_$n.log; s=$(date +%s); w=$(date '+%F %T')
 	{ echo "== $n on $H, $(date '+%F %T'), kernel $(uname -r)"; "$@"; } > "$L" 2>&1 < /dev/null; rc=$?
 	e=$(date +%s); printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$(date '+%F %T')" "$H" "$n" $rc $((e - s)) "${L##*/}" >> "$I"
-	echo "$n rc=$rc $((e - s))s  $(grep -aE 'MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|^== |^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
+	echo "$n rc=$rc $((e - s))s  $(grep -aE 'MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|PLAY\|IGPU|DECODE|VISION|^TTS|^VIDEO|^== |^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
 	sync; return $rc; }
 case $J in
 numpy) step numpy numpy ;;
@@ -59,8 +63,12 @@ pwned) step pwned sh -c "sh '$K/mu_pwned.sh'; cat '$K/reports/$H.txt'" ;;
 disk)  step disk disk ;;
 bench) step bench sh "$K/dek_bench.sh" ;;
 ai)    step ai timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
+igpu)  step igpu sh "$K/ext/igpu/run.sh" ;;
+vision) step vision timeout 2400 sh "$K/mu_cpu_vision_tts.sh" ;;
+video) step video timeout 3600 sh "$K/mu_video_test.sh" ;;
+llm2)  step llm2 env MU_SKIP_ASR=1 MU_LLMS="llama-3.2-1b-q4_k_m.gguf lfm2.5-1.2b-q4_k_m.gguf" MU_MODELS="$(if [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)" timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
 spoilers) step spoilers sh "$K/mu_spoilers.sh" ;;
-gamut) echo "gamut on $H, logs in $D"; for x in smoke pwned disk numpy bench ai; do sh "$0" $x; done; echo GAMUT_END ;;
+gamut) echo "gamut on $H, logs in $D"; for x in smoke pwned disk numpy igpu bench ai llm2 vision video; do sh "$0" $x; done; echo GAMUT_END ;;
 run)   [ $# -gt 0 ] || { echo "run needs a command"; exit 1; }; step run "$@" ;;
 *)     sed -n 2,16p "$0"; exit 1 ;;
 esac

@@ -4,7 +4,7 @@
 # One TSV row per run -> <kit>/reports/dek_bench_<host>.tsv. Nothing installed. Refuses (BUSY) if a game is on screen; stops and
 # restarts the DEK menu itself. Env: OUT=960x720 FR=900 QFR=600 MODES="off fsr1 fsr3" PASSES="speed qc" FORCE=1
 M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; L=${1:-$M/dek/os/bench.dek}; OUT=${OUT:-960x720}; R=$M/reports; mkdir -p $R; T=$R/dek_bench_$(hostname).tsv
-if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=Intel; fi
+if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; elif sh "$M/mu_vkcheck.sh"; then GPU=Intel; else GPU=llvmpipe; fi   # no Vulkan GPU: lavapipe (12/10)
 dek=0; for p in $(pidof fsrvk); do if grep -q dekmenu /proc/$p/cmdline 2>/dev/null; then dek=1; elif [ -z "${FORCE:-}" ]; then echo "BUSY: a game is on screen (pid $p); FORCE=1 to override"; exit 2; fi; done
 [ $dek = 1 ] && { kill "$(cat /tmp/mu_dek.pid 2>/dev/null)" 2>/dev/null; sleep 2; }
 [ -s $T ] || printf 'when\thost\tcpu\tgpu\tplayer\ttitle\tpass\tmode\tin\tout\ttarget\tfps\tlow1\tgpu_ms\tgpu_busy\tcpu_pct\tlate\tframes\tstart_s\n' > $T
