@@ -42,6 +42,9 @@ get https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_
 getv() { get "$1" "$2"; [ -s "$M/$2" ] && { echo "$3  $M/$2" | sha256sum -c -s || { echo "LLM $2 SHA-256 mismatch, removed"; rm -f "$M/$2"; }; }; }
 getv https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf qwen3.5-0.8b-q4_k_m.gguf bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517
 getv https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf qwen3.5-2b-q4_k_m.gguf aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+# CPU picks from the 2026 small-model roundups (Dan 12/09): only fetched when named in MU_LLMS (they add 1.5 GB)
+case " ${MU_LLMS:-} " in *llama-3.2-1b*) getv https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf llama-3.2-1b-q4_k_m.gguf 3f5a22426976ab26cfe84dba63c1d08391717abb1af893e10f1b2968d862dcc1 ;; esac
+case " ${MU_LLMS:-} " in *lfm2.5-1.2b*) getv https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_K_M.gguf lfm2.5-1.2b-q4_k_m.gguf b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5 ;; esac
 for g in ${MU_LLMS:-qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf qwen3.5-0.8b-q4_k_m.gguf qwen3.5-2b-q4_k_m.gguf}; do
 	[ -s "$M/$g" ] || { echo "LLM $g missing"; continue; }
 	docker rm -f mu-llm >/dev/null 2>&1
