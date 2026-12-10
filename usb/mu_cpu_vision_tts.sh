@@ -62,12 +62,12 @@ def kokoro_run():
 def kitten_run():
     from kittentts import KittenTTS
     m = KittenTTS("KittenML/kitten-tts-nano-0.8-int8"); return m.generate(txt), 24000
-tts("piper en_US-lessac-low (5M)", piper_run); tts("kokoro-82M int8", kokoro_run); tts("kitten-tts nano 0.8 int8 (15M)", kitten_run)
+tts("piper en_US-lessac-low (5M)", piper_run); tts("kokoro-82M int8", kokoro_run); tts("kitten-tts nano 0.8 int8 (15M)", kitten_run) if __import__("os").environ.get("KIT") else None
 print("\n".join(out))
 PY
 U=/media/mu-user/models; [ -d $U ] || U=$M
-# KittenTTS pulls large dependencies (filled the E6410's 2.2 GB, 12/10): only when Docker's disk has 4 GB free, or MU_KITTEN=1
+# KittenTTS: its misaki[en] extra pulls torch and filled the E6410 (12/10), so the wheel and misaki go in with --no-deps plus the light deps (427 MB, tested 12/10); needs 1 GB free, MU_KITTEN=1 forces, 0 skips
 F=$(df -Pk "$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')
-KIT=; if [ "${MU_KITTEN:-}" = 1 ] || { [ "${MU_KITTEN:-}" != 0 ] && [ "${F:-0}" -ge 4 ]; }; then KIT=https://github.com/KittenML/KittenTTS/releases/download/0.8.1/kittentts-0.8.1-py3-none-any.whl; else echo "TTS    kitten-tts skipped: Docker disk ${F:-?} GB free, needs 4 (MU_KITTEN=1 forces it)"; fi
-docker run --rm -e KIT="$KIT" -e HF_HOME=/m/hf -e CACTUS_TELEMETRY=0 -e DO_NOT_TRACK=1 -e HF_HUB_DISABLE_TELEMETRY=1 -v "$M":/m -v "$U":/u:ro -v /tmp/mu_vt.py:/t.py:ro python:3.12-slim sh -c "for p in numpy openvino cactus-compute piper-tts kokoro-onnx \$KIT; do pip -q install --root-user-action=ignore --no-cache-dir \$p > /tmp/pip.log 2>&1 || echo \"PIP failed: \${p##*/} (\$(grep -m1 -iE \"error\" /tmp/pip.log | cut -c1-120))\"; done; python /t.py" 2>&1 | tee -a "$R"
+KIT=; if [ "${MU_KITTEN:-}" = 1 ] || { [ "${MU_KITTEN:-}" != 0 ] && [ "${F:-0}" -ge 1 ]; }; then KIT=https://github.com/KittenML/KittenTTS/releases/download/0.8.1/kittentts-0.8.1-py3-none-any.whl; else echo "TTS    kitten-tts skipped: Docker disk ${F:-?} GB free, needs 1 (MU_KITTEN=1 forces it)"; fi
+docker run --rm -e KIT="$KIT" -e HF_HOME=/m/hf -e CACTUS_TELEMETRY=0 -e DO_NOT_TRACK=1 -e HF_HUB_DISABLE_TELEMETRY=1 -v "$M":/m -v "$U":/u:ro -v /tmp/mu_vt.py:/t.py:ro python:3.12-slim sh -c "for p in numpy openvino cactus-compute piper-tts kokoro-onnx; do pip -q install --root-user-action=ignore --no-cache-dir \$p > /tmp/pip.log 2>&1 || echo \"PIP failed: \${p##*/} (\$(grep -m1 -iE \"error\" /tmp/pip.log | cut -c1-120))\"; done; [ -z \"\$KIT\" ] || { pip -q install --root-user-action=ignore --no-cache-dir --no-deps \$KIT misaki > /tmp/pip.log 2>&1 && pip -q install --root-user-action=ignore --no-cache-dir addict regex num2words spacy espeakng_loader phonemizer-fork soundfile huggingface_hub >> /tmp/pip.log 2>&1 || echo \"PIP failed: kitten (\$(grep -m1 -iE error /tmp/pip.log | cut -c1-120))\"; }; python /t.py" 2>&1 | tee -a "$R"
 echo "report: $R"
