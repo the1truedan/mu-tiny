@@ -4,7 +4,7 @@
 # (381 MB f32/f16, exported 12/03) and tok.txt (4 tokenized decisions: 31, 67, 36 and 645 tokens) in <usb>/models/julia.
 # Times each decision 3 times at 1, 2 and all threads; prints ms per decision and the choice (same choices as the NUC/Asus/Acer).
 set -u
-HERE=$(cd "$(dirname "$0")" && pwd); J=${MU_JULIA:-$HERE/../models/julia}; H=$(hostname); R=$HERE/reports/$H.julia.txt; mkdir -p "$HERE/reports"
+HERE=$(cd "$(dirname "$0")" && pwd); J=${MU_JULIA:-$HERE/../models/julia}; [ -s "$J/julia1.jbin" ] || [ ! -s /media/mu-user/julia/julia1.jbin ] || J=/media/mu-user/julia; H=$(hostname); R=$HERE/reports/$H.julia.txt; mkdir -p "$HERE/reports"
 [ -s "$J/julia1.jbin" ] && [ -s "$J/tok.txt" ] && [ -s "$J/julia_nhm_static" ] || { echo "JULIA not on this stick ($J)" | tee "$R"; exit 0; }
 B=/tmp/mu_julia; cp "$J/julia_nhm_static" $B && chmod +x $B	# MU-USER (exFAT) cannot run programs, so run it from RAM
 echo "== $H $(date '+%F %T') threads=$(nproc) cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//')" | tee "$R"

@@ -9,7 +9,9 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); M=${MU_MODELS:-$HERE/../models}; mkdir -p "$M"; M=$(cd "$M" && pwd)
 T=$(nproc); echo "== $(hostname) $(date '+%F %T') threads=$T governor=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)"
-get() { [ -s "$M/$2" ] || { echo "download $2"; wget -q -O "$M/$2.part" "$1" && mv "$M/$2.part" "$M/$2"; }; }
+get() { [ -s "$M/$2" ] || { echo "download $2"; wget -q -O "$M/$2.part" "$1" && mv "$M/$2.part" "$M/$2" || { rm -f "$M/$2.part"; echo "download $2 failed (free: $(df -h "$M" | awk 'NR==2{print $4}'))"; }; }; }
+LL=${MU_LLMS:-qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf qwen3.5-0.8b-q4_k_m.gguf qwen3.5-2b-q4_k_m.gguf}
+want() { case " $LL " in *" $1 "*) return 0;; esac; return 1; }	# only fetch what this run tests (llm2 re-fetched 3.3 GB of Qwen into MU-USER and filled it, Dan 12/10)
 
 # --- ASR
 P=sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
@@ -36,19 +38,19 @@ EOF
 [ "${MU_SKIP_ASR:-0}" = 1 ] || docker run --rm -v "$M:/m" python:3.12-slim sh -c "pip install -q --root-user-action=ignore sherpa-onnx numpy 2>&1 | tail -1; python /m/asr.py /m/$P $T" 2>&1 | grep -E "^ASR|rror"
 
 # --- LLM
-get https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf qwen3-0.6b-q4_k_m.gguf
-get https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf qwen3-1.7b-q4_k_m.gguf
+want qwen3-0.6b-q4_k_m.gguf && get https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf qwen3-0.6b-q4_k_m.gguf
+want qwen3-1.7b-q4_k_m.gguf && get https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf qwen3-1.7b-q4_k_m.gguf
 # Qwen3.5 small series (Feb 2026; thinking off by default), checked against Hugging Face's SHA-256 (Dan 12/09)
 getv() { get "$1" "$2"; [ -s "$M/$2" ] && { echo "$3  $M/$2" | sha256sum -c -s || { echo "LLM $2 SHA-256 mismatch, removed"; rm -f "$M/$2"; }; }; }
-getv https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf qwen3.5-0.8b-q4_k_m.gguf bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517
-getv https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf qwen3.5-2b-q4_k_m.gguf aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+want qwen3.5-0.8b-q4_k_m.gguf && getv https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf qwen3.5-0.8b-q4_k_m.gguf bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517
+want qwen3.5-2b-q4_k_m.gguf && getv https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf qwen3.5-2b-q4_k_m.gguf aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
 # CPU picks from the 2026 small-model roundups (Dan 12/09): only fetched when named in MU_LLMS (they add 1.5 GB)
 case " ${MU_LLMS:-} " in *llama-3.2-1b*) getv https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf llama-3.2-1b-q4_k_m.gguf 3f5a22426976ab26cfe84dba63c1d08391717abb1af893e10f1b2968d862dcc1 ;; esac
 case " ${MU_LLMS:-} " in *lfm2.5-1.2b*) getv https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_K_M.gguf lfm2.5-1.2b-q4_k_m.gguf b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5 ;; esac
 case " ${MU_LLMS:-} " in *smollm2-1.7b*) getv https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf smollm2-1.7b-q4_k_m.gguf decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33 ;; esac
 case " ${MU_LLMS:-} " in *gemma-3-1b*) getv https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf gemma-3-1b-q4_k_m.gguf 8270790f3ab69fdfe860b7b64008d9a19986d8df7e407bb018184caa08798ebd ;; esac
 case " ${MU_LLMS:-} " in *granite-4.0-1b*) getv https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/resolve/main/granite-4.0-1b-Q4_K_M.gguf granite-4.0-1b-q4_k_m.gguf 22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1 ;; esac
-for g in ${MU_LLMS:-qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf qwen3.5-0.8b-q4_k_m.gguf qwen3.5-2b-q4_k_m.gguf}; do
+for g in $LL; do
 	[ -s "$M/$g" ] || { echo "LLM $g missing"; continue; }
 	docker rm -f mu-llm >/dev/null 2>&1
 	docker run -d --name mu-llm -p 127.0.0.1:8099:8080 -v "$M:/m" ghcr.io/ggml-org/llama.cpp:server \
@@ -66,6 +68,7 @@ for g in ${MU_LLMS:-qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf qwen3.5-0.8b-q
 	body='{"prompt":"Write a short note to a caregiver about checking the front door lock each night.","n_predict":128,"temperature":0}'
 	out=$(wget -q -O- --header 'Content-Type: application/json' --post-data "$body" 127.0.0.1:8099/completion)
 	pp=$(echo "$out" | sed -nE 's/.*"prompt_per_second":([0-9.]+).*/\1/p'); tg=$(echo "$out" | sed -nE 's/.*"predicted_per_second":([0-9.]+).*/\1/p')
+	[ -n "$tg" ] || echo "LLM $g speed run gave no answer (server died? free RAM $(free -m | awk 'NR==2{print $7}') MB)"
 	echo "LLM TOTAL $g decisions $ok/3, prompt ${pp%.*} tok/s, generate $(printf '%.1f' "${tg:-0}") tok/s, $T threads"
 	docker rm -f mu-llm >/dev/null 2>&1
 done
