@@ -69,6 +69,11 @@ install -m 0755 "$HERE/mu-name" /etc/init.d/mu-name
 if [ "${MU_KEEP_NET:-0}" = 1 ]; then echo "MU_KEEP_NET=1: hostname $(hostname) and /etc/network/interfaces kept"
 else rc-update add mu-name boot; rc-service mu-name start; fi
 rc-update add networking boot
+# 2b. network watcher from the kit (Dan 12/10 hotplug fix): USB drivers for late or reset docks, DHCP retry, no route
+# through a card without a link. /etc/mu keeps a copy for a boot where the kit is missing; lbu saves both.
+mkdir -p /etc/mu /etc/local.d; install -m 0755 "$HERE/mu_netwatch.sh" /etc/mu/mu_netwatch.sh
+printf '#!/bin/sh\nfor K in /media/mudata/mu/mu_netwatch.sh /etc/mu/mu_netwatch.sh; do [ -f $K ] && { (exec sh $K) >/dev/null 2>&1 & exit 0; }; done\n' > /etc/local.d/01-mu-netwatch.start
+chmod 0755 /etc/local.d/01-mu-netwatch.start
 
 # 3. User, doas, ssh keys only
 id "$U" >/dev/null 2>&1 || adduser -D -s /bin/ash "$U"

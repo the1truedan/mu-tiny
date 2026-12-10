@@ -100,6 +100,9 @@ chmod 0755 "$O/etc/local.d/00-mu-firstboot.start"
 # later or slow links. ~90 s after boot it appends mu-boot.log to MU-TINY (FAT32: readable on a Mac or PC) (Dan 12/06).
 cat > "$O/etc/local.d/01-mu-netwatch.start" <<'E'
 #!/bin/sh
+# The kit copy wins when there is one (Dan 12/10 hotplug fix): the watcher then updates with a kit push, not a re-flash.
+# Below it is the image's own loop, for a stick with no kit yet.
+for K in /media/mudata/mu/mu_netwatch.sh /etc/mu/mu_netwatch.sh; do [ -f $K ] && { (exec sh $K) >/dev/null 2>&1 & exit 0; }; done
 mu_bootlog() {
 	d=$(findfs LABEL=MU-TINY 2>/dev/null) || return 0
 	m=$(awk -v d="$d" '$1==d{print $2; exit}' /proc/mounts); t=""
