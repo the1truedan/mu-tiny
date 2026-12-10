@@ -11,7 +11,8 @@
 #   sh mu_job.sh igpu              ext/igpu: GLES2 GPU math vs numpy, fill, texture, video decode CPU vs VA-API
 #   sh mu_job.sh vision            mu_cpu_vision_tts.sh: YOLO26 on OpenVINO + Piper / Kokoro / Kitten text-to-speech
 #   sh mu_job.sh video             mu_video_test.sh: transcode speeds a Tdarr node would run (HEVC, 720p H.264, AV1, VA-API)
-#   sh mu_job.sh llm2              the extra small LLMs (Llama 3.2 1B, LFM2.5 1.2B), models on MU-USER
+#   sh mu_job.sh llm2              the extra small LLMs (Llama 3.2 1B, LFM2.5 1.2B, SmolLM2 1.7B, Gemma 3 1B, Granite 4.0 1B), models on MU-USER
+#   sh mu_job.sh julia             mu_julia_test.sh: Julia-1 ("drunk Julia", 144M decision model) time to a decision, 1/2/all threads
 #   sh mu_job.sh gamut             all of the above, in that order (Dan 12/06 "full gamut test"; 12/10 "full sweep")
 #   sh mu_job.sh spoilers          heavy titles hands-free off Tower's share: Dreamcast, DOS DOOM, C64, Crysis, GTA III
 #   sh mu_job.sh run -- CMD ...    any command
@@ -54,7 +55,7 @@ step() {	# step NAME CMD...: one job, its own log + index line
 	n=$1; shift; L=$D/$(date +%Y%m%d_%H%M%S)_${H}_$n.log; s=$(date +%s); w=$(date '+%F %T')
 	{ echo "== $n on $H, $(date '+%F %T'), kernel $(uname -r)"; "$@"; } > "$L" 2>&1 < /dev/null; rc=$?
 	e=$(date +%s); printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$(date '+%F %T')" "$H" "$n" $rc $((e - s)) "${L##*/}" >> "$I"
-	echo "$n rc=$rc $((e - s))s  $(grep -aE 'MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|PLAY\|IGPU|DECODE|VISION|^TTS|^VIDEO|^== |^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
+	echo "$n rc=$rc $((e - s))s  $(grep -aE 'MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|PLAY\|IGPU|^JULIA|DECODE|VISION|^TTS|^VIDEO|^== |^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
 	sync; return $rc; }
 case $J in
 numpy) step numpy numpy ;;
@@ -66,9 +67,10 @@ ai)    step ai timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
 igpu)  step igpu sh "$K/ext/igpu/run.sh" ;;
 vision) step vision timeout 2400 sh "$K/mu_cpu_vision_tts.sh" ;;
 video) step video timeout 3600 sh "$K/mu_video_test.sh" ;;
-llm2)  step llm2 env MU_SKIP_ASR=1 MU_LLMS="llama-3.2-1b-q4_k_m.gguf lfm2.5-1.2b-q4_k_m.gguf" MU_MODELS="$(if [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)" timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
+llm2)  step llm2 env MU_SKIP_ASR=1 MU_LLMS="llama-3.2-1b-q4_k_m.gguf lfm2.5-1.2b-q4_k_m.gguf smollm2-1.7b-q4_k_m.gguf gemma-3-1b-q4_k_m.gguf granite-4.0-1b-q4_k_m.gguf" MU_MODELS="$(if [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)" timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
+julia) step julia sh "$K/mu_julia_test.sh" ;;
 spoilers) step spoilers sh "$K/mu_spoilers.sh" ;;
-gamut) echo "gamut on $H, logs in $D"; for x in smoke pwned disk numpy igpu bench ai llm2 vision video; do sh "$0" $x; done; echo GAMUT_END ;;
+gamut) echo "gamut on $H, logs in $D"; for x in smoke pwned disk numpy igpu bench ai llm2 julia vision video; do sh "$0" $x; done; echo GAMUT_END ;;
 run)   [ $# -gt 0 ] || { echo "run needs a command"; exit 1; }; step run "$@" ;;
 *)     sed -n 2,16p "$0"; exit 1 ;;
 esac
