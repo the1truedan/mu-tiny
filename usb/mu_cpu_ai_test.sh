@@ -3,7 +3,7 @@
 # Runs in Docker (glibc images) because the prebuilt wheels and binaries do not run on Alpine's musl.
 #   ASR: Parakeet-TDT-0.6B-v3 int8 (sherpa-onnx export of nvidia/parakeet-tdt-0.6b-v3) on the model's own test WAVs
 #        (public sample audio shipped in the tarball, nothing of ours). Prints RTF = compute s / audio s.
-#   LLM: Qwen3 0.6B and 1.7B Q4_K_M on llama.cpp's CPU server: prompt and generation tokens/s, plus three yes/no
+#   LLM: Qwen3 0.6B/1.7B and Qwen3.5 0.8B/2B Q4_K_M on llama.cpp's CPU server: prompt and generation tokens/s, plus three yes/no
 #        decision prompts with known answers (no thinking, temperature 0).
 # Models are kept on the stick (<usb>/models) so a re-run skips the download. Usage: doas sh mu_cpu_ai_test.sh
 set -u
@@ -38,7 +38,11 @@ EOF
 # --- LLM
 get https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf qwen3-0.6b-q4_k_m.gguf
 get https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf qwen3-1.7b-q4_k_m.gguf
-for g in qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf; do
+# Qwen3.5 small series (Feb 2026; thinking off by default), checked against Hugging Face's SHA-256 (Dan 12/09)
+getv() { get "$1" "$2"; [ -s "$M/$2" ] && { echo "$3  $M/$2" | sha256sum -c -s || { echo "LLM $2 SHA-256 mismatch, removed"; rm -f "$M/$2"; }; }; }
+getv https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf qwen3.5-0.8b-q4_k_m.gguf bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517
+getv https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf qwen3.5-2b-q4_k_m.gguf aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+for g in ${MU_LLMS:-qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf qwen3.5-0.8b-q4_k_m.gguf qwen3.5-2b-q4_k_m.gguf}; do
 	[ -s "$M/$g" ] || { echo "LLM $g missing"; continue; }
 	docker rm -f mu-llm >/dev/null 2>&1
 	docker run -d --name mu-llm -p 127.0.0.1:8099:8080 -v "$M:/m" ghcr.io/ggml-org/llama.cpp:server \
