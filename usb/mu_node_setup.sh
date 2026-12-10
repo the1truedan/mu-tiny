@@ -55,7 +55,7 @@ $APK add exfatprogs util-linux-misc partx sfdisk e2fsprogs-extra	# partx: not in
 [ -n "$MUDATA" ] && [ -f "$HERE/mu_user_part.sh" ] && { sh "$HERE/mu_user_part.sh" "$U" || echo "WARNING: early MU-USER step failed; retried at the end"; }
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
 # rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
-$APK add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
+$APK add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau mesa-vulkan-swrast
 # Docker, OpenCL (rusticl + LLVM/Clang), numpy and disk-install GPU firmware are the second pull (mu_pull2.sh, section 5c), not on
 # the stick (Dan 12/07 "go tinier": 125 MB base cache instead of 473). A stick boot's firmware is the read-only modloop's.
 touch /lib/firmware/.mu_w 2>/dev/null && rm -f /lib/firmware/.mu_w || echo "firmware: /lib/firmware is read-only (modloop); using the firmware it ships"
