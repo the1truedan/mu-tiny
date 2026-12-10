@@ -3,7 +3,9 @@
 # "tiny tts"), next to mu_cpu_ai_test.sh (speech-to-text + small LLMs). Docker (glibc) because the wheels do not run on musl.
 #   VISION: YOLO26 through OpenVINO on the CPU (works down to SSE4.2, no AVX needed), static 640x640 input, OpenVINO IR from
 #           <usb>/models/yolo26l_640_openvino_model (exported on the NUC from its own yolo26l.pt). Warm-up, then 5 timed
-#           inferences on a synthetic frame: ms/frame, frames/s, and how long a 60 s clip at 1 frame/s would take.
+#           inferences on a synthetic frame: ms/frame, frames/s, and how long a 60 s clip at 1 frame/s would take. Every
+#           yolo26*_openvino_model on the stick runs, nano first (Dan 12/10). Then Mirage (Cactus, 2-bit, 21 MB .cact from
+#           <usb>/models/mirage or MU-USER/models/mirage) describes <usb>/models/bus.jpg; telemetry off (CACTUS_TELEMETRY=0).
 #   TTS:    the same fixed sentence through each small voice: Piper (en_US lessac low), Kokoro-82M int8 (kokoro-onnx),
 #           KittenTTS nano 0.8 int8 (15M): real-time factor = compute s / audio s, lower is faster (Dan 12/09 tiny-TTS list).
 # Models stay on the stick (<usb>/models). Usage: doas sh mu_cpu_vision_tts.sh
@@ -19,17 +21,30 @@ get $K/kokoro-v1.0.int8.onnx kokoro/kokoro-v1.0.int8.onnx; get $K/voices-v1.0.bi
 cat > /tmp/mu_vt.py <<'PY'
 import glob, json, os, time, wave, numpy as np
 out = []
-x = glob.glob("/m/yolo26*_openvino_model/*.xml")
-if x:
+xs = sorted(glob.glob("/m/yolo26*_openvino_model/*.xml"), key=os.path.getsize)   # nano first, then large
+if xs:
     import openvino as ov
-    core = ov.Core(); cm = core.compile_model(x[0], "CPU", {"PERFORMANCE_HINT": "LATENCY"})
-    shp = list(cm.input(0).shape); img = np.random.default_rng(0).random(shp, dtype=np.float32)
-    req = cm.create_infer_request(); req.infer({0: img})
-    t = time.perf_counter(); n = 5
-    for _ in range(n): req.infer({0: img})
-    ms = (time.perf_counter() - t) / n * 1000
-    out.append(f"VISION {os.path.basename(os.path.dirname(x[0]))} input {shp} on CPU (OpenVINO {ov.__version__}): {ms:.0f} ms/frame = {1000 / ms:.2f} fps; a 60 s clip at 1 frame/s takes {60 * ms / 1000:.0f} s")
+    core = ov.Core()
+    for x in xs:
+        cm = core.compile_model(x, "CPU", {"PERFORMANCE_HINT": "LATENCY"})
+        shp = list(cm.input(0).shape); img = np.random.default_rng(0).random(shp, dtype=np.float32)
+        req = cm.create_infer_request(); req.infer({0: img})
+        t = time.perf_counter(); n = 5
+        for _ in range(n): req.infer({0: img})
+        ms = (time.perf_counter() - t) / n * 1000
+        out.append(f"VISION {os.path.basename(os.path.dirname(x))} on CPU (OpenVINO {ov.__version__.split('-')[0]}): {ms:.0f} ms/frame = {1000 / ms:.2f} fps; a 60 s clip at 1 frame/s takes {60 * ms / 1000:.0f} s")
 else: out.append("VISION no OpenVINO YOLO model in /m")
+mc = glob.glob("/m/mirage/mirage.cact") + glob.glob("/u/mirage/mirage.cact")
+if mc and os.path.exists("/m/bus.jpg"):
+    try:
+        import cactus
+        t = time.perf_counter(); mi = cactus.Mirage(weights=mc[0]); r = mi.describe("/m/bus.jpg"); first = time.perf_counter() - t
+        t = time.perf_counter(); n = 3
+        for _ in range(n): r = mi.describe("/m/bus.jpg")
+        ms = (time.perf_counter() - t) / n * 1000
+        out.append(f"VISION mirage (Cactus, 2-bit, 21 MB) bus.jpg: {ms:.0f} ms/image ({first:.1f} s first call incl. load)")
+        out.append("MIRAGE " + json.dumps(r)[:600])
+    except Exception as e: out.append(f"VISION mirage failed: {type(e).__name__}: {str(e)[:200]}")
 txt = "Good morning. This is a test of a small voice running on an old laptop."
 def tts(name, fn):
     try:
@@ -50,5 +65,6 @@ def kitten_run():
 tts("piper en_US-lessac-low (5M)", piper_run); tts("kokoro-82M int8", kokoro_run); tts("kitten-tts nano 0.8 int8 (15M)", kitten_run)
 print("\n".join(out))
 PY
-docker run --rm -e HF_HOME=/m/hf -v "$M":/m -v /tmp/mu_vt.py:/t.py:ro python:3.12-slim sh -c "pip -q install --no-cache-dir openvino piper-tts kokoro-onnx https://github.com/KittenML/KittenTTS/releases/download/0.8.1/kittentts-0.8.1-py3-none-any.whl numpy 2>&1 | grep -v -e notice -e WARNING | tail -2; python /t.py" 2>&1 | tee -a "$R"
+U=/media/mu-user/models; [ -d $U ] || U=$M
+docker run --rm -e HF_HOME=/m/hf -e CACTUS_TELEMETRY=0 -e DO_NOT_TRACK=1 -e HF_HUB_DISABLE_TELEMETRY=1 -v "$M":/m -v "$U":/u:ro -v /tmp/mu_vt.py:/t.py:ro python:3.12-slim sh -c "pip -q install --no-cache-dir openvino piper-tts kokoro-onnx https://github.com/KittenML/KittenTTS/releases/download/0.8.1/kittentts-0.8.1-py3-none-any.whl cactus-compute numpy 2>&1 | grep -v -e notice -e WARNING | tail -2; python /t.py" 2>&1 | tee -a "$R"
 echo "report: $R"

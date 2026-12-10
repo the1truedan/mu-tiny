@@ -122,6 +122,10 @@ chmod 0755 /etc/local.d/mu-mu-tiny.start
 echo "vulkan: $(sh "$HERE/mu_vkcheck.sh" -v)"
 printf '#!/bin/sh\n(sh %s/mu_max.sh; sh %s/mu_pwned.sh --boot; sh %s/mu_roast.sh; sh %s/mu_cube.sh; [ -f %s/menu_at_boot ] && { i=0; [ -f /etc/mu/bootbar.sh ] && until [ -f /run/mu-ready ] || [ $i -ge 600 ]; do sleep .5; i=$((i+1)); done; [ -f %s/dek/os/dekmenu.so ] && sh %s/mu_dek.sh || python3 %s/mu_menu.py; }; python3 %s/mu_keyd.py) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-pwned.start
 chmod 0755 /etc/local.d/mu-pwned.start
+# <kit>/autotest_at_boot present (Dan 12/10 "reboot and do full tests"): once READY, run the full sweep (mu_job.sh gamut) once
+# per machine, in the background; reports/<host>.autotest_done marks it done (delete it to run again); log /tmp/mu_autotest.log
+printf '#!/bin/sh\n[ -f %s/autotest_at_boot ] || exit 0\nD=%s/reports/$(hostname).autotest_done; [ -f "$D" ] && exit 0\n(i=0; until [ -f /run/mu-ready ] || [ $i -ge 1200 ]; do sleep .5; i=$((i+1)); done; sleep 60; sh %s/mu_job.sh gamut > /tmp/mu_autotest.log 2>&1; date "+%%F %%T" > "$D"; sync) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-autotest.start
+chmod 0755 /etc/local.d/mu-autotest.start
 # C M (Dan 12/04): camera + mic start OFF every boot (mu_cm.sh boot); mu_perv.sh calls out out loud any program that opens one
 printf '#!/bin/sh\n(sh %s/mu_cm.sh boot; exec sh %s/mu_perv.sh) >/dev/null 2>&1 &\n' "$HERE" "$HERE" > /etc/local.d/mu-perv.start
 chmod 0755 /etc/local.d/mu-perv.start
