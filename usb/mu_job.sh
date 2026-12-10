@@ -70,7 +70,10 @@ video) step video timeout 3600 sh "$K/mu_video_test.sh" ;;
 llm2)  step llm2 env MU_SKIP_ASR=1 MU_LLMS="llama-3.2-1b-q4_k_m.gguf lfm2.5-1.2b-q4_k_m.gguf smollm2-1.7b-q4_k_m.gguf gemma-3-1b-q4_k_m.gguf granite-4.0-1b-q4_k_m.gguf" MU_MODELS="$(if [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)" timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
 julia) step julia sh "$K/mu_julia_test.sh" ;;
 spoilers) step spoilers sh "$K/mu_spoilers.sh" ;;
-gamut) echo "gamut on $H, logs in $D"; for x in smoke pwned disk numpy igpu bench ai llm2 julia vision video; do sh "$0" $x; done; echo GAMUT_END ;;
+gamut) echo "gamut on $H, logs in $D"; n=0; for x in smoke pwned disk numpy igpu bench ai llm2 julia vision video; do n=$((n+1))
+		python3 "$K/mu_busy.py" "TESTS RUNNING: $x ($n OF 11)" 2>/dev/null	# one frame, black + the cube (Dan 12/10), no CPU after
+		sh "$0" $x; done
+	python3 "$K/mu_busy.py" "ALL TESTS DONE. LOGS IN MU-USER/JOBS" 2>/dev/null; echo GAMUT_END ;;
 run)   [ $# -gt 0 ] || { echo "run needs a command"; exit 1; }; step run "$@" ;;
 *)     sed -n 2,16p "$0"; exit 1 ;;
 esac
