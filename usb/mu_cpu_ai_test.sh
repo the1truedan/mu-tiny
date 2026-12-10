@@ -51,7 +51,7 @@ for g in ${MU_LLMS:-qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf qwen3.5-0.8b-q
 	ok=0
 	for q in "Is 17 a prime number?|yes" "Is a mile shorter than a kilometer?|no" "If the stove is on and nobody is home, should someone be called?|yes"; do
 		want=${q#*|}; ask=${q%|*}
-		body=$(printf '{"messages":[{"role":"user","content":"%s Answer with one word, yes or no. /no_think"}],"temperature":0,"max_tokens":24}' "$ask")
+		body=$(printf '{"messages":[{"role":"user","content":"%s Answer with one word, yes or no. /no_think"}],"temperature":0,"max_tokens":24,"chat_template_kwargs":{"enable_thinking":false}}' "$ask")
 		out=$(wget -q -O- --header 'Content-Type: application/json' --post-data "$body" 127.0.0.1:8099/v1/chat/completions)
 		a=$(echo "$out" | sed -nE 's/.*"content":"([^"]*)".*/\1/p' | sed 's/<think>.*<\/think>//; s/\\n//g' | tr 'A-Z' 'a-z' | grep -oE 'yes|no' | head -1)
 		[ "$a" = "$want" ] && ok=$((ok+1))
