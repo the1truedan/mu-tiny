@@ -48,7 +48,18 @@ def writers():
                     if ln.rstrip().endswith("/dev/fb0") and ln.split()[1][1] == "w": w = True; break
         except OSError: continue
         if w: out.append(int(p))
-    return out
+    # a child holding the parent's inherited fb0 handle is the same draw, not an intruder: fsrvk opens /dev/fb0 without
+    # O_CLOEXEC and then starts aplay, which the guard killed as a second writer (E6410 12/09, the menu lost its sound)
+    def ppid(q):
+        try: return int(open(f"/proc/{q}/stat").read().rsplit(")", 1)[1].split()[1])
+        except (OSError, IndexError, ValueError): return 0
+    def under(q, ws):
+        q = ppid(q)
+        while q > 1:
+            if q in ws: return True
+            q = ppid(q)
+        return False
+    return [q for q in out if not under(q, out)]
 
 
 def boot_check():
