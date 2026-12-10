@@ -77,6 +77,17 @@ _nics() {	# wired NICs with real hardware behind them
 	done
 }
 
+_live() {	# the wired NICs that have a link (cable in, switch on); all of them if none has one yet (Dan 12/10: the Asus's
+	# built-in NIC died and kept its fixed .75 on the same subnet as the USB dock's DHCP, so the dock got no traffic)
+	for i in $(_nics); do ip link set "$i" up 2>/dev/null; done
+	t=0; while [ $t -lt 8 ]; do
+		l=$(for i in $(_nics); do [ "$(cat /sys/class/net/"$i"/carrier 2>/dev/null)" = 1 ] && echo "$i"; done)
+		[ -n "$l" ] && { echo "$l"; return; }
+		sleep 1; t=$((t+1))
+	done
+	_nics
+}
+
 start() {
 	ebegin "Naming this mu node"
 	first=$(_nics | head -1)
@@ -94,7 +105,7 @@ start() {
 	echo "127.0.1.1 $name # mu-name" >> /etc/hosts
 
 	{	echo "auto lo"; echo "iface lo inet loopback"
-		for i in $(_nics); do
+		for i in $(_live); do
 			mac=$(tr A-F a-f < /sys/class/net/"$i"/address 2>/dev/null)
 			st=$({ echo "$MU_STATIC"; grep -v '^ *#' /etc/mu/static.tsv 2>/dev/null; } | awk -v m="$mac" 'tolower($1) == m {print $2, $3; exit}')
 			echo; echo "auto $i"
