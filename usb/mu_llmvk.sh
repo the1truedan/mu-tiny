@@ -17,19 +17,16 @@ HOLD=$(sh "$K/mu_hold.sh" hold $$ 2>/dev/null)
 bench() {	# bench DEVICE_INDEX|cpu MODEL EXTRA...: prints "pp tg" or nothing; the device line goes to $E
 	i=$1; m=$2; shift 2
 	if [ "$i" = cpu ]; then env=; a="-ngl 0 -dev none"; else env="-e GGML_VK_VISIBLE_DEVICES=$i"; a="-ngl 99"; fi
-	docker run --rm --device /dev/dri $env -v "$MD:/b:ro" $IMG llama-bench -m "/b/$m" $a -t "$T" -p 512 -n 128 -r 2 -o csv "$@" 2>"$E" |
-		awk -F, '{gsub(/"/,"")} $(NF-2)=="pp512"{p=$(NF-1)} $(NF-2)=="tg128"{g=$(NF-1)} END{if(p!=""&&g!="")printf "%.1f %.1f\n",p,g}'; }
+	docker run --rm --device /dev/dri $env -v "$MD:/b:ro" $IMG llama-bench -m "/b/$m" $a -t "$T" -p 512 -n 128 -r 2 -o md "$@" 2>"$E" |
+		awk -F"|" 'NF>4{t=$(NF-2); gsub(/ /,"",t); split($(NF-1),v," ")} t=="pp512"{p=v[1]} t=="tg128"{g=v[1]} END{if(p!=""&&g!="")printf "%.1f %.1f\n",p,g}'; }
 : > "$OUT.new"
+docker run --rm --device /dev/dri $IMG llama-bench --list-devices 2>&1 | grep -a "^ggml_vulkan: [0-9] =" > /tmp/llmvk.dev
 for m in $MODELS; do
 	[ -s "$MD/$m" ] || { echo "LLMVK $m missing in $MD" >> "$OUT.new"; continue; }
 	n=${m%%-q4*}
 	c=$(bench cpu "$m"); [ -n "$c" ] && echo "LLMVK $n cpu: pp512 ${c% *} tok/s, generate ${c#* } tok/s" >> "$OUT.new" || echo "LLMVK $n cpu failed: $(grep -ai 'error\|fail' $E | head -1 | cut -c1-120)" >> "$OUT.new"
-	for i in 0 1 2 3; do
-		x=""; case $i in 0) ;; *) [ -n "$dev0" ] || break ;; esac
-		# the device name comes from ggml's own line; Haswell gets -ub 64
-		docker run --rm --device /dev/dri -e GGML_VK_VISIBLE_DEVICES=$i -v "$MD:/b:ro" $IMG llama-bench -m "/b/$m" -ngl 99 -p 1 -n 1 -r 1 -o csv 2>&1 >/dev/null | grep -a "^ggml_vulkan: 0 =" > /tmp/llmvk.dev
-		[ -s /tmp/llmvk.dev ] || break
-		dev=$(sed 's/^ggml_vulkan: 0 = //; s/ | .*//' /tmp/llmvk.dev | cut -c1-60); dev0=$dev
+	for i in $(sed -n 's/^ggml_vulkan: \([0-9]\) = .*/\1/p' /tmp/llmvk.dev); do
+		dev=$(sed -n "s/^ggml_vulkan: $i = //; s/ | .*//p" /tmp/llmvk.dev | cut -c1-60)
 		case $dev in *llvmpipe*|*lavapipe*) continue ;; esac
 		ub=; case $dev in *Haswell*|*HSW*|*"HD Graphics 4"*|*NVK*) ub="-ub 64" ;; esac
 		g=$(bench $i "$m" $ub)
