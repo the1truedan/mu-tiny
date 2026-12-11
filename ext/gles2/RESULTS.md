@@ -99,3 +99,22 @@ DEK menu through mu_dek.sh with KMS: 50.0 fps, 0 late, 0 underruns, no fbguard i
 - The GPU times this run are about twice the step 3 table above (EASU 81 vs 43 ms, sharp 4.5 vs 3.4) in BOTH modes,
   so it is the chip's state that changed (likely the Ironlake's shared CPU/GPU power limit: IPS), not the code. Recheck cold.
 - FSR 1 on the Ironlake is still far from 60 fps even with KMS; sharp stays the default there.
+
+# glplay: presets, system dir, CRT, log interface (Dan 12/11)
+- Core options: EMUOPT ("k=v;k=v": the title's own + presets/<title>.opt from mu_play.sh) answered through GET_VARIABLE; system
+  dir = EMUSYS, as fsrvk. The end line says how many the core asked for ("options 1 of 2 used (prboom-resolution not asked ...)").
+- GET_LOG_INTERFACE: prboom calls the log callback without checking, so it segfaulted in retro_load_game; now answered.
+- crt mode: sharp + scanlines whose width follows brightness + slot mask, one GLES2 pass. mu_play.sh `crt` uses it on the GPU
+  player (lavapipe used to drop CRT altogether). Burn-in and F7 degauss are fsrvk only.
+- Dreamcast (flycast needs a GL core context) stays on fsrvk.
+
+E6410 via mu_play.sh, 10 s each, KMS scanout, sound on:
+| Title | Mode | fps | GPU ms | Notes |
+|---|---|---|---|---|
+| NES (Nestopia) | sharp | 60.0 | 4.5 | preset nestopia_nospritelimit used |
+| NES | crt | 60.0 | 7.1 | 0 late |
+| SNES (bsnes) | sharp | 60.0 | 4.7 | 1 underrun |
+| Genesis (ClownMDEmu) | sharp | 60.0 | 8.3 | |
+| Freedoom (prboom) | sharp | 59.5 | 7.9 | title screen correct |
+| DOOM DOS (dosbox) | - | - | - | not tested: the E6410 has no /mnt/ai-data games share |
+Freedoom's KEYS=fps keyboard layout (fsrvk) is not in glplay yet: it plays on the joypad keys.

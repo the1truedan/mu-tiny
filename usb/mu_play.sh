@@ -9,7 +9,7 @@ if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && gr
 if [ -z "${2:-}" ] && [ -z "${NOTUNE:-}" ]; then tm=$(awk -v t="$t" '$1 == t {print $2}' "$M/reports/tune_$(hostname).conf" 2>/dev/null | tail -1); [ -n "$tm" ] && mode=$tm; fi
 # no mode and nothing tuned: DOOM titles start at native 320x200 -> FSR 1 to the panel (NATIVE_FSR1_RUNBOOK, Dan 12/03)
 [ -z "${2:-}" ] && [ -z "${tm:-}" ] && case $t in freedoom|doom1|doomdos) mode=fsr1 ;; esac
-[ "$mode" = crt ] && export CRT=1;   # FSR 1 + scanlines, glow, slow burn-in that shows when idle, F7 degauss (Dan 12/04)
+[ "$mode" = crt ] && export CRT=1 && GLCRT=1;   # FSR 1 + scanlines, glow, slow burn-in that shows when idle, F7 degauss (Dan 12/04)
 [ "$mode" = aug ] && export AUG=1; [ "$mode" = fsr3 ] && export UP=3; [ "$mode" = off ] && export UP=0
 [ "$GPU" = llvmpipe ] && [ "$mode" != off ] && [ -z "${MU_CPU_FSR:-}" ] && { echo "CPU Vulkan (lavapipe): FSR off, 120-210 fps vs 14 with FSR 1 on the E6410 (12/10); MU_CPU_FSR=1 keeps it"; mode=off; unset AUG CRT; export UP=0; }
 case $t in nes) c=emu/nestopia_libretro.so r=emu/MUTINY.NES ;; sms) c=emu/gearsystem_libretro.so r=emu/MUTINY.SMS ;; genesis) c=emu/clownmdemu_libretro.so r=emu/MUTINY.MD ;; snes) c=emu/bsnes_libretro.so r=emu/MUTINY.SFC ;; freedoom) c=doom/prboom_libretro.so r=doom/freedoom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doom1) c=doom/prboom_libretro.so r=doom/doom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doomdos) c=doom/dosbox_libretro.so r=${MU_DOS:-/mnt/ai-data/games/dos}/doom_sw.conf; export ESCHOLD=1 ;; dc) G=${MU_DC:-/mnt/ai-data/games/dc}; c=$G/flycast_libretro.so r=$(ls "$G"/thps2/*.cue | head -1); PK=$G/fsr; export LD_LIBRARY_PATH=$PK SPV=$PK/spv FONT=$PK/font8x8.bin EMUSYS=$G/sys EGL_PLATFORM=surfaceless EMUOPT=reicast_internal_resolution=${DC_RES:-640x480} WARM=0 ESCHOLD=1 ;; c64) G=${MU_C64:-/mnt/ai-data/games/c64}; c=$G/c64core_musl.so r=$G/FREDDY.PRG; export EMUSYS=$G/roms ESCHOLD=1 ;; *) echo "?FILE NOT FOUND"; exit 1 ;; esac   # c64: Frantic Freddie + the C64 core off the LAN share (Dan 12/06)
@@ -31,8 +31,10 @@ trap '[ -n "$GP" ] && { kill $GP 2>/dev/null; wait $GP 2>/dev/null; }; exit 143'
 # the player is a waited child so a stop of this script (timeout, the menu, a job) ends the game too: before, TERM ended only
 # the shell and the game ran on with no parent (the Freedoom that "came back" after a kill on the Inspiron, 12/10)
 # no Vulkan GPU (CPU lavapipe): the GLES2 player draws on the GPU instead (ext/gles2/glplay.py, Dan 12/11; E6410 NES 60 fps in sharp
-# mode). Core presets (EMUOPT) are not read by it yet. MU_GLPLAY=0 keeps fsrvk on the CPU. GLPLAY_MODE=fsr|easu|sharp.
-GLP=; [ "$GPU" = llvmpipe ] && [ "${MU_GLPLAY:-1}" = 1 ] && [ -f "$M/ext/gles2/glplay.py" ] && [ -e /dev/dri/renderD128 ] && GLP=1
+# mode, KMS scanout). It reads EMUOPT (presets) and EMUSYS like fsrvk; crt mode -> its GLES2 CRT pass. MU_GLPLAY=0 keeps fsrvk
+# on the CPU. GLPLAY_MODE=fsr|easu|sharp|crt. Dreamcast (flycast needs a GL core context) stays on fsrvk.
+GLP=; [ "$GPU" = llvmpipe ] && [ "$t" != dc ] && [ "${MU_GLPLAY:-1}" = 1 ] && [ -f "$M/ext/gles2/glplay.py" ] && [ -e /dev/dri/renderD128 ] && GLP=1
 aplay -l 2>/dev/null | grep -q "^card " && AUDC=1
-GP=; if [ -n "$GLP" ]; then ${NO:+unshare -n} python3 -I "$M/ext/gles2/glplay.py" "$C" "$R" --mode "${GLPLAY_MODE:-sharp}" --out "${W}x${H}" ${AUDC:+--sound default} --seconds "$s" & GP=$!
+GM=${GLPLAY_MODE:-sharp}; [ -n "${GLCRT:-}" ] && [ -z "${GLPLAY_MODE:-}" ] && GM=crt   # lavapipe drops CRT above; the GPU player keeps it
+GP=; if [ -n "$GLP" ]; then ${NO:+unshare -n} python3 -I "$M/ext/gles2/glplay.py" "$C" "$R" --mode "$GM" --out "${W}x${H}" ${AUDC:+--sound default} --seconds "$s" & GP=$!
 else ${NO:+unshare -n} "${PK:-$K}/fsrvk" "$GPU" /tmp play "$C" "$R" "$W" "$H" "$s" & GP=$!; fi; wait $GP; wait $GP 2>/dev/null; GP=; chvt 2 2>/dev/null; chvt 1 2>/dev/null

@@ -3,12 +3,13 @@
 ext/gles2/PLAN.md (Dan 12/11 "build the GLES2 path, turn on the gpu"): libretro core -> GLES2 texture -> FSR 1 (EASU + RCAS,
 fsr1_gles2.py, on the GPU) -> read back -> the panel (/dev/fb0), 4:3 centred. Host loop after prototypes/carts/play.py.
 
-  python3 glplay.py CORE.so ROM [--mode fsr|easu|sharp|cpu] [--out WxH] [--prx 0|1] [--sound default] [--seconds N]
+  python3 glplay.py CORE.so ROM [--mode fsr|easu|sharp|crt|cpu] [--out WxH] [--prx 0|1] [--sound default] [--seconds N]
 Modes: fsr = EASU + RCAS (best picture), easu = FSR 1 upscale without the sharpen pass, sharp = one-pass sharp-bilinear on the
-GPU (pixel-art clean, fastest), cpu = nearest scale with numpy (no GPU, for comparison).
+GPU (pixel-art clean, fastest), crt = sharp + scanlines and slot mask, cpu = nearest scale with numpy (no GPU, for comparison).
 Keys: arrows, Z = B, X = A, A = Y, S = X, Q/W = L/R, ENTER = START, RIGHT SHIFT or BACKSPACE = SELECT, ESC = quit.
 Colour: XRGB8888 frames go to the GPU as they are (bytes B,G,R,X). FSR 1's luma weights red and blue the same, so the result
 comes back in the panel's own BGRX order: no colour work on the CPU. RGB565 / 0RGB1555 frames are widened with numpy first.
+Core options: EMUOPT ("k=v;k=v", mu_play.sh adds presets/<title>.opt), system dir EMUSYS, as fsrvk.
 Prints "GLPLAY ..." lines (fps, emulate ms, GPU FSR ms, copy-out ms) every 2 s and at the end.
 """
 import ctypes as C, mmap, os, select, struct, sys, time
@@ -29,14 +30,21 @@ SHARP_FS = b"""precision highp float; uniform sampler2D t; uniform vec2 isz; uni
 void main(){   // sharp bilinear: integer prescale, then one bilinear tap -> crisp pixels, no shimmer (one fetch per pixel)
   vec2 uv = floor(gl_FragCoord.xy) + 0.5; vec2 tx = uv * isz / osz; float s = max(1.0, floor(osz.y / isz.y));
   vec2 f = fract(tx); vec2 r = clamp((f - 0.5) * s + 0.5, 0.0, 1.0); vec2 p = floor(tx) + r;
-  gl_FragColor = vec4(texture2D(t, p / isz).rgb, 1.0); }"""
+  vec3 c = texture2D(t, p / isz).rgb;
+#ifdef CRT
+  // CRT (mu_play.sh crt, Dan 12/04, GLES2 version): dark gap between source lines, the bright parts bloom into it, slot mask
+  float y = fract(tx.y) - 0.5; float l = dot(c, vec3(0.299, 0.587, 0.114));
+  float beam = exp(-y * y * mix(22.0, 9.0, l)); float mask = 0.88 + 0.12 * step(1.0, mod(floor(gl_FragCoord.x), 3.0));
+  c = c * beam * mask * 1.25;
+#endif
+  gl_FragColor = vec4(c, 1.0); }"""
 
 
 class SharpGL(FsrGL):
     """One pass on the GPU; same EGL/texture/FBO setup as FsrGL, its own program (linear filtering on the input)."""
-    def __init__(s, node, w, h, W, H):
+    def __init__(s, node, w, h, W, H, crt=False):
         FsrGL.__init__(s, node, w, h, W, H, False); g = s.gl
-        s.ps = s.prog(SHARP_FS); g.glUseProgram(s.ps)
+        s.ps = s.prog((b"#define CRT 1\n" if crt else b"") + SHARP_FS); g.glUseProgram(s.ps)
         g.glUniform2f(g.glGetUniformLocation(s.ps, b"isz"), w, h); g.glUniform2f(g.glGetUniformLocation(s.ps, b"osz"), W, H); g.glUniform1i(g.glGetUniformLocation(s.ps, b"t"), 0)
         g.glBindTexture(0xDE1, s.t[0]); g.glTexParameteri(0xDE1, 0x2800, 0x2601); g.glTexParameteri(0xDE1, 0x2801, 0x2601)
     def run(s, sync_between=False):
@@ -60,6 +68,17 @@ ENV = C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_void_p); VID = C.CFUNCTYPE(None, C.c_v
 AU = C.CFUNCTYPE(None, C.c_int16, C.c_int16); AB = C.CFUNCTYPE(C.c_size_t, C.POINTER(C.c_int16), C.c_size_t); PO = C.CFUNCTYPE(None)
 IN = C.CFUNCTYPE(C.c_int16, C.c_uint, C.c_uint, C.c_uint, C.c_uint)
 SAVE = os.environ.get("MU_SAVE", "/tmp").encode(); pad = [0] * 16; held = set(); quit_req = [False]; kbcb = [None]
+# core options as fsrvk takes them (Dan 12/02 presets): EMUOPT="key=value;key=value", the title's own first, presets/<title>.opt after
+OPTS = dict(kv.split("=", 1) for kv in os.environ.get("EMUOPT", "").split(";") if "=" in kv); used = set()
+OPTB = {k: C.c_char_p(v.strip().encode()) for k, v in OPTS.items()}   # kept alive: the core holds the pointer
+OPTS = {k.strip(): v for k, v in OPTS.items()}; OPTB = {k.strip(): b for k, b in OPTB.items()}
+SYSDIR = os.environ.get("EMUSYS", "").encode() or SAVE
+LOGF = C.CFUNCTYPE(None, C.c_int, C.c_char_p)   # retro_log_printf_t is variadic: only level + format are read (x86-64 SysV)
+@LOGF
+def logcb(lv, fm):
+    if lv >= 3: print("GLPLAY core error:", (fm or b"").decode(errors="replace").strip()[:160], flush=True)
+class LogIf(C.Structure): _fields_ = [("log", LOGF)]
+class Var(C.Structure): _fields_ = [("key", C.c_char_p), ("value", C.c_char_p)]
 ESCHOLD = os.environ.get("ESCHOLD") == "1"   # as fsrvk: ESC goes to the core; held 1.5 s it ends the player (DEK: text launcher)
 class KbCb(C.Structure): _fields_ = [("cb", C.CFUNCTYPE(None, C.c_bool, C.c_uint, C.c_uint32, C.c_uint16))]
 # evdev code -> RETROK (libretro keyboard ids are SDL 1.2 style: ASCII for printable keys)
@@ -73,7 +92,14 @@ RK.update({59 + i: 282 + i for i in range(10)}); RK.update({87: 292, 88: 293})
 def env(cmd, d):
     global fmt
     if cmd == 10: fmt = C.cast(d, C.POINTER(C.c_int))[0]; return fmt in (0, 1, 2)
-    if cmd in (9, 31): C.cast(d, C.POINTER(C.c_char_p))[0] = SAVE; return True
+    if cmd == 9: C.cast(d, C.POINTER(C.c_char_p))[0] = SYSDIR; return True      # system dir: EMUSYS (BIOS, DOS conf, wads) as fsrvk
+    if cmd == 31: C.cast(d, C.POINTER(C.c_char_p))[0] = SAVE; return True
+    if cmd == 15:                                                             # GET_VARIABLE: EMUOPT (title options + presets/<title>.opt)
+        v = C.cast(d, C.POINTER(Var))[0]; k = (v.key or b"").decode(errors="replace")
+        if k in OPTS: C.cast(d, C.POINTER(Var))[0].value = OPTB[k]; used.add(k); return True
+        return False
+    if cmd == 17: C.cast(d, C.POINTER(C.c_bool))[0] = False; return True       # GET_VARIABLE_UPDATE: options never change mid-run
+    if cmd == 27: C.cast(d, C.POINTER(LogIf))[0].log = logcb; return True       # GET_LOG_INTERFACE: prboom calls it unchecked (segfault)
     if cmd == 3: C.cast(d, C.POINTER(C.c_bool))[0] = True; return True       # can dupe frames
     if cmd == 7: quit_req[0] = True; return True                            # SHUTDOWN (the DEK menu after a pick)
     if cmd == 12: kbcb[0] = C.cast(d, C.POINTER(KbCb))[0].cb; return True     # SET_KEYBOARD_CALLBACK
@@ -181,7 +207,7 @@ try:
             if (w, h) != (gw, gh):
                 if KMS: KMS.close(); KMS = None
                 node = "/dev/dri/card0" if USEKMS else "/dev/dri/renderD128"
-                mk = lambda nd: SharpGL(nd, w, h, OW, OH) if MODE == "sharp" else FsrGL(nd, w, h, OW, OH, PRX)
+                mk = lambda nd: SharpGL(nd, w, h, OW, OH, MODE == "crt") if MODE in ("sharp", "crt") else FsrGL(nd, w, h, OW, OH, PRX)
                 G = mk(node); gw, gh = w, h
                 if USEKMS:
                     try:
@@ -220,4 +246,5 @@ finally:
     fbv[:] = 0; del fbv; fbm.close(); fbf.close()
 wall = max(1e-6, time.time() - t0 if not snd else n / HZ)
 print(f"GLPLAY done {n} frames: emulate {1000 * Te / max(1, n):.2f} ms, GPU {1000 * Tg / max(1, n):.2f} ms, copy out {1000 * Tc / max(1, n):.2f} ms a frame; "
+      f"options {len(used)} of {len(OPTS)} used{(' (' + ','.join(sorted(set(OPTS) - used)) + ' not asked by the core)') if set(OPTS) - used else ''}; "
       f"{'GPU ' + G.name if G else 'CPU nearest'} mode {MODE} {OW}x{OH} {'KMS scanout, ' + str(KMS.flips) + ' flips, flip wait ' + format(1000 * KMS.waits / max(1, n), '.2f') + ' ms' if KMS else 'fb0 copy'}; late {late}", flush=True)
