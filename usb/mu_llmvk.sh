@@ -28,7 +28,7 @@ for m in $MODELS; do
 	n=${m%%-q4*}
 	c=$(bench cpu "$m"); [ -n "$c" ] && echo "LLMVK $n cpu: pp512 ${c% *} tok/s, generate ${c#* } tok/s" >> "$OUT.new" || echo "LLMVK $n cpu failed: $(grep -ai 'error\|fail' $E | head -1 | cut -c1-120)" >> "$OUT.new"
 	for i in $(sed -n 's/^ggml_vulkan: \([0-9]\) = .*/\1/p' /tmp/llmvk.dev); do
-		dev=$(sed -n "s/^ggml_vulkan: $i = //; s/ | .*//p" /tmp/llmvk.dev | cut -c1-60)
+		dev=$(grep -a "^ggml_vulkan: $i = " /tmp/llmvk.dev | sed "s/^ggml_vulkan: $i = //; s/ | .*//" | cut -c1-60)
 		case $dev in *llvmpipe*|*lavapipe*) continue ;; esac
 		ub=; case $dev in *Haswell*|*HSW*|*"HD Graphics 4"*|*NVK*) ub="-ub 64" ;; esac
 		g=$(bench $i "$m" $ub)
