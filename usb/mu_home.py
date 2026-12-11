@@ -147,10 +147,14 @@ def lines():
     nready = sum(1 for b in board if b[3] == "READY")
     L.append(("", DIM)); L.append((f"FLEET {len(board)} MU NODES, {nready} READY  (RANKED BY GFLOPS)", CYAN))
     for i, (_, h, u, s, bg, bt) in enumerate(sorted(board, key=lambda b: -b[0])[:5]):
-        L.append((f"{i + 1}. {h[:24]:<24} {u:<9} {s:<5} {f'{bg:g} GFLOPS' if bg else '- GFLOPS':>13} {f'{bt:g} TOK/S' if bt else '- TOK/S':>11}",
-                  GREEN if s == "READY" else DIM))
-    L.append(("", DIM)); L.append(("ENTER = DEK: GAMES + FSR      ALL UR MOTH-BALLED UNITS BELONG TO MU-S", DIM))
-    return L
+        L.append((f"{i + 1}.\t{h[:24]}\t{u}\t{s}\t{f'{bg:g} GFLOPS' if bg else '- GFLOPS'}\t{f'{bt:g} tok/s' if bt else '- tok/s'}",
+                  GREEN if s == "READY" else DIM, (0, 30, 330, 450, 540, 700)))
+    L.append(("", DIM)); L.append(("ENTER = DEK: GAMES + FSR\tAll ur moth-balled units belong to µs", DIM, (0, 330)))
+    out = []   # label column (Dan 12/11 low-vision font): "CPU   value" -> label, tab, value
+    for item in L:
+        m = re.match(r"^(CPU|RAM|GPU|VIDEO|DISK|CAN|NEEDS)?\s+(?=\S)", item[0]) if len(item) == 2 else None
+        out.append((f"{m.group(1) or ''}\t{item[0][m.end():]}", item[1], (0, 92)) if m else item)
+    return out
 
 
 def fb():
@@ -168,7 +172,7 @@ def base(W, H, S):
         src = open(f"{HERE}/mu_cube.fb", "rb").read(); SW = 1376
         x0, y0, x1, y1 = 474, 62, 890, 570                   # cube + M.U.T.I.N.Y. title box in mu_cube.fb (as mu_busy.py)
         cw, ch = x1 - x0, y1 - y0
-        k = max(1, -(-ch // max(1, int(H * 0.30))))          # integer downscale to about 30% of the panel height
+        k = max(1, -(-ch // max(1, int(H * 0.24))))          # integer downscale to about a quarter of the panel height
         ow, oh = cw // k, ch // k; ox, oy = (W - ow) // 2, 8
         for y in range(oh):
             sy = y0 + y * k; srow = src[sy * SW * 4:(sy + 1) * SW * 4]
@@ -180,10 +184,43 @@ def base(W, H, S):
         return frame, 16
 
 
-def draw(frame, W, S, top, L, font, rowh):
+class Atlas:
+    """fonts/<name>.bin + .json: 8-bit coverage per glyph (cell = advance), made on the Mac from Atkinson Hyperlegible Bold 20 px
+    (low-vision font, Braille Institute, SIL OFL; Dan 12/11). Each glyph is blended onto black once per colour, then drawn as row copies."""
+    def __init__(s, base):
+        m = json.load(open(base + ".json", encoding="utf-8")); s.blob = open(base + ".bin", "rb").read(); s.h, s.g, s.c = m["h"], m["glyphs"], {}
+
+    def glyph(s, ch, col):
+        k = (ch, col)
+        if k not in s.c:
+            off, w, adv = s.g.get(ch) or s.g["?"]; rows = []
+            for y in range(s.h):
+                a = s.blob[off + y * w:off + (y + 1) * w]
+                rows.append(bytes(v for p in a for v in (col[0] * p // 255, col[1] * p // 255, col[2] * p // 255, 0)) if any(a) else None)
+            s.c[k] = (rows, adv)
+        return s.c[k]
+
+
+def draw_atlas(frame, W, S, top, L, A, rowh):
+    frame[top * S:] = bytes(len(frame) - top * S); Hf = len(frame) // S; x0 = 24
+    for n, item in enumerate(L):
+        text, col = item[0], item[1]; tabs = item[2] if len(item) > 2 else (0,); ty = top + n * rowh
+        if ty + A.h > Hf: break
+        for k, seg in enumerate(text.split("\t")):
+            x = x0 + tabs[min(k, len(tabs) - 1)] + (0 if k < len(tabs) else 12 * (k - len(tabs) + 1))
+            for ch in seg:
+                rows, adv = A.glyph(ch, col)
+                if x + adv > W - 8: break
+                for y, r in enumerate(rows):
+                    if r: o = (ty + y) * S + x * 4; frame[o:o + len(r)] = r
+                x += adv
+
+
+def draw(frame, W, S, top, L, font, rowh):   # fallback: the kit's 8x8 font, 2x, upper case
     frame[top * S:] = bytes(len(frame) - top * S)
     maxc = W // 16 - 2; x0 = 16
-    for n, (text, col) in enumerate(L):
+    for n, item in enumerate(L):
+        text, col = item[0].replace("\t", "  ").replace("µ", "MU"), item[1]
         ty = top + n * rowh
         if ty + 16 > len(frame) // S: break
         for i, ch in enumerate(text.upper()[:maxc]):
@@ -220,12 +257,13 @@ def keyboards():
 
 def main():
     if "--text" in sys.argv:                                  # print the screen as text (ssh check, no fb)
-        for t, _ in lines(): print(t)
+        for t in lines(): print(t[0].replace("\t", "  "))
         return
     f = fb()
     if not f or f[3] != 32: sys.exit("mu_home: no 32 bpp framebuffer")
     W, H, S, _ = f; frame0, top = base(W, H, S)
-    font = open(f"{HERE}/fsr/font8x8.bin", "rb").read(); rowh = 19 if H >= 760 else 17
+    try: A = Atlas(f"{HERE}/fonts/atkinson_bold_20"); rowh = A.h + 2
+    except (OSError, ValueError, KeyError): A = None; font = open(f"{HERE}/fsr/font8x8.bin", "rb").read(); rowh = 19 if H >= 760 else 17
     kb = keyboards(); EV = struct.Struct("llHHi"); last = None; t_last = 0
     open("/tmp/mu_home.pid", "w").write(str(os.getpid()))
     while True:
@@ -236,7 +274,8 @@ def main():
             if not os.path.exists("/run/mu-hold"):
                 L = lines()
                 if L != last:
-                    frame = bytearray(frame0); draw(frame, W, S, top, L, font, rowh)
+                    frame = bytearray(frame0)
+                    draw_atlas(frame, W, S, top, L, A, rowh) if A else draw(frame, W, S, top, L, font, rowh)
                     try:
                         with open("/dev/tty1", "w") as t: t.write("\033[?25l")
                     except OSError: pass
