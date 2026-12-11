@@ -22,6 +22,8 @@ games on lavapipe (CPU), with FSR off (~15 fps with it on). Test box: Latitude E
    same env and keys as fsrvk play. mu_dek.sh: no Vulkan GPU but GLES2 works -> this player instead of lavapipe.
 4. **mu_vkcheck sibling (mu_glcheck.sh):** per boot, cached in /run/mu-gl, so the menu/games pick GPU-GL over CPU-Vulkan.
 
+## Step 1 DONE 12/11: ext/gles2/RESULTS.md (fsr1_gles2.py; SSIM 0.99985 vs fsrvk, 720p->1080p 115 ms GPU vs 274 ms lavapipe, 320x200->1066x800 47.6 ms)
+
 ## State on 12/11 (mu-tiny 1a1173f, pushed to Forgejo)
 - mu_dek.sh: no Vulkan GPU -> DEK on CPU (llvmpipe) at 5 fps, 960x600; deck_text_at_boot keeps text.
 - Menus show uptime and mu nodes READY for compute jobs (MUTINY2 beacon).
