@@ -6,6 +6,9 @@ Writes /tmp/mu_lan.txt (atomic) every 2 s, read by dekmenu and mu_menu.py once a
   M <uptime s> <READY|BUSY> <RAM GB>                         this node (Dan 12/11: uptime + nodes ready for compute jobs)
   P <HOST> <ip> <seconds since last heard> <uptime s> <READY|BUSY|?> <RAM GB>
 Beacon "MUTINY2 <host> <uptime s> <READY|BUSY> <RAM GB>"; an old node's "MUTINY1 <host>" still counts (state ?).
+Second datagram "MUSTAT <host> <best GFLOPS> <best LLM tok/s>" (0 = not measured) from reports/<host>.caps.json, for the FLEET race
+board on mu_home.py (Dan 12/11 "GFLOPS all the mothballed units, tok/s speed run race"); old nodes ignore it. Written as
+  S <HOST> <GFLOPS> <tok/s>
 BUSY = a mu_job step, a bench, or a screen hold (/run/mu-hold) is running; READY = free for a compute job.
   T <host:port> <nodes or ?>
 One process, stdlib only, sleeps in select(): no measurable CPU. Peer names are untrusted: A-Z 0-9 - . only, 24 chars.
@@ -40,6 +43,13 @@ def ram_gb():
             if l.startswith("MemTotal:"): return max(1, round(int(l.split()[1]) / 1048576))
     except (OSError, ValueError): pass
     return 0
+
+def my_stats():   # (best GFLOPS, best LLM generate tok/s) from this node's compute report; 0 = not measured
+    try: c = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "reports", socket.gethostname() + ".caps.json")))
+    except (OSError, ValueError): return 0.0, 0.0
+    g = [v for v in ((c.get("gpu_math") or {}).get("gles2_gflops"), (c.get("gpu_math") or {}).get("opencl_gflops")) if v]
+    t = [float(x) for l in (c.get("measured") or {}).get("llm", []) for x in re.findall(r"generate ([\d.]+) tok/s", str(l))]
+    return round(max(g), 2) if g else 0.0, round(max(t), 2) if t else 0.0
 
 def state():   # READY = free for a compute job; BUSY = a job step, bench or screen hold is running
     if os.path.exists("/run/mu-hold"): return "BUSY"
@@ -197,12 +207,15 @@ def main():
     s.bind(("", PORT))
     peers, clusters = {}, {}     # ip -> (host, last heard, uptime then, state, RAM GB); host:port -> nodes
     st, ram = "READY", ram_gb()
-    t_say = t_write = t_td = 0.0
+    t_say = t_write = t_td = t_stat = 0.0; stats, mystat = {}, (0.0, 0.0)
     while True:
         now = time.monotonic()
         if now >= t_say:
             st = state()
-            try: s.sendto(f"MUTINY2 {me} {uptime()} {st} {ram}".encode(), ("255.255.255.255", PORT))
+            if now >= t_stat: mystat, t_stat = my_stats(), now + 60
+            try:
+                s.sendto(f"MUTINY2 {me} {uptime()} {st} {ram}".encode(), ("255.255.255.255", PORT))
+                s.sendto(f"MUSTAT {me} {mystat[0]:g} {mystat[1]:g}".encode(), ("255.255.255.255", PORT))
             except OSError: pass     # no network yet: keep trying
             t_say = now + SAY
         if now >= t_td:
@@ -215,12 +228,16 @@ def main():
             for ip in [ip for ip, v in peers.items() if now - v[1] > GONE]: del peers[ip]
             lines = [f"M {uptime()} {st} {ram}"]
             lines += [f"P {h} {ip} {int(now - t)} {up + int(now - t) if up >= 0 else -1} {ps} {pr}" for ip, (h, t, up, ps, pr) in sorted(peers.items())[:16]]
+            lines += [f"S {h} {g:g} {t:g}" for h, (g, t) in list(stats.items())[:32]]
             lines += [f"T {re.sub(r'[^A-Za-z0-9.:-]', '', hp)[:32]} {n}" for hp, n in list(clusters.items())[:8]]
             tmp = OUT + ".new"
             with open(tmp, "w") as f: f.write("\n".join(lines) + "\n")
             os.replace(tmp, OUT); t_write = now + WRITE
         if select.select([s], [], [], 1.0)[0]:
             data, (ip, _) = s.recvfrom(128)
+            ms = re.fullmatch(rb"MUSTAT (\S{1,40}) (\d{1,6}(?:\.\d{1,3})?) (\d{1,5}(?:\.\d{1,3})?)", data)
+            if ms and (len(stats) < 64 or clean(ms.group(1).decode("ascii", "replace")) in stats):
+                stats[clean(ms.group(1).decode("ascii", "replace"))] = (float(ms.group(2)), float(ms.group(3)))
             m = re.fullmatch(rb"MUTINY[12] (\S{1,40})(?: (\d{1,9}) (READY|BUSY) (\d{1,4}))?", data)
             if m and (ip in peers or len(peers) < 64) and clean(m.group(1).decode("ascii", "replace")) != me:
                 up = int(m.group(2)) if m.group(2) else -1

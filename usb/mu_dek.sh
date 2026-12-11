@@ -2,6 +2,13 @@
 # mu_dek.sh: the DEK on tty1 (Dan 12/02 "PWN IT c64 style"). The menu is a libretro core (dek/os/dekmenu.so) played by the
 # FSR player, so its C64-size frame (384x272, 50 Hz) is upscaled by FSR 3.1. A pick writes /tmp/dek_choice; this loop runs it,
 # then shows the menu again (DEK_MOUSE=1: C64 mouse in the menu only, never in games, Dan 12/03). First run plays the C64 boot with the sound and FSR tests. Hold ESC in the menu: the text launcher.
+# Compute home first (Dan 12/11 "the starter image is just what can this system do, what is needed, and here it is on the network"):
+# a boot run (DEK_BOOT unset) shows mu_home.py; ENTER there starts this script again with DEK_BOOT=1. dek_at_boot (file) skips it.
+H0=$(cd "$(dirname "$0")" && pwd)
+if [ -z "${DEK_BOOT:-}" ] && [ ! -e "$H0/dek_at_boot" ] && [ -f "$H0/mu_home.py" ]; then
+	(setsid python3 -I "$H0/mu_lan.py" > /tmp/mu_lan.log 2>&1 < /dev/null &)
+	sh "$H0/mu_screen.sh" game; (setsid python3 -I "$H0/mu_home.py" > /tmp/mu_home.log 2>&1 < /dev/null &); exit 0
+fi
 echo $$ > /tmp/mu_dek.pid   # restart: sh mu_hold.sh stop, then start this again (stops by pid; pkill -x missed fsrvk, 12/10)
 M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; D=$M/dek/os; first=${DEK_BOOT:-1}
 # no Vulkan GPU (older Intel such as Ironlake/Sandy Bridge, Dan 12/09 Latitude E6410): fsrvk has no GPU device.
