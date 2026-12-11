@@ -2,11 +2,11 @@
 # dek_bench.sh [list] : speed run + FPS QC of the DEK titles on this node, FSR off / FSR 1 / FSR 3.1, all to OUT (960x720).
 # speed = no frame cap, same FRAMES every row (Doom: the built-in demos, like doombench.sh). qc = paced at the title's own rate.
 # One TSV row per run -> <kit>/reports/dek_bench_<host>.tsv. Nothing installed. Refuses (BUSY) if a game is on screen; stops and
-# restarts the DEK menu itself. Env: OUT=960x720 FR=900 QFR=600 MODES="off fsr1 fsr3" PASSES="speed qc" FORCE=1
+# restarts the DEK menu itself (mu_hold.sh). Env: OUT=960x720 FR=900 QFR=600 MODES="off fsr1 fsr3" PASSES="speed qc" FORCE=1
 M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; L=${1:-$M/dek/os/bench.dek}; OUT=${OUT:-960x720}; R=$M/reports; mkdir -p $R; T=$R/dek_bench_$(hostname).tsv
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; elif GPU=$(sh "$M/mu_vkcheck.sh" -g); then :; else GPU=llvmpipe; fi   # no Vulkan GPU: lavapipe (12/10)
-dek=0; for p in $(pidof fsrvk); do if grep -q dekmenu /proc/$p/cmdline 2>/dev/null; then dek=1; elif [ -z "${FORCE:-}" ]; then echo "BUSY: a game is on screen (pid $p); FORCE=1 to override"; exit 2; fi; done
-[ $dek = 1 ] && { kill "$(cat /tmp/mu_dek.pid 2>/dev/null)" 2>/dev/null; sleep 2; }
+for p in $(pidof fsrvk); do grep -q dekmenu /proc/$p/cmdline 2>/dev/null || [ -n "${FORCE:-}" ] || { echo "BUSY: a game is on screen (pid $p); FORCE=1 to override"; exit 2; }; done
+HOLD=$(sh "$M/mu_hold.sh" hold $$); trap '[ "$HOLD" = held ] && sh "$M/mu_hold.sh" release $$' EXIT; trap 'exit 143' TERM INT HUP   # menu off, panel black; back after (12/10)
 [ -s $T ] || printf 'when\thost\tcpu\tgpu\tplayer\ttitle\tpass\tmode\tin\tout\ttarget\tfps\tlow1\tgpu_ms\tgpu_busy\tcpu_pct\tlate\tframes\tstart_s\n' > $T
 CPU=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo | sed 's/(R)//g; s/(TM)//g; s/ CPU//; s/ @.*//' | tr ' ' _); PS=$(sha256sum $K/fsrvk | cut -c1-12)
 up() { cut -d' ' -f1 /proc/uptime; }
@@ -23,5 +23,4 @@ grep -v '^#' "$L" | while IFS='|' read -r name core content opt; do [ -n "$name"
 		tail -1 $T | cut -f6-8,12,13,19 | tr '\t' ' '
 	done; done
 done
-[ $dek = 1 ] && (cd $M && DEK_BOOT=0 nohup sh mu_dek.sh > /tmp/mu_dek.out 2>&1 < /dev/null &)
 echo "BENCH_DONE $T"

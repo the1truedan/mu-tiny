@@ -61,5 +61,5 @@ for n in $N; do
 			[ \"\$(awk '\$2==\"/\"{print \$3; exit}' /proc/mounts)\" = tmpfs ] && doas -n lbu commit -d
 			echo \"share \$(ls /mnt/ai-data/games/cdr | wc -l) cdr files on \$(hostname)\"" < "$CR" || echo "$n: FAILED (share)"
 	fi
-	[ $RM = 1 ] && ssh $SSHO "$n" "doas -n sh -c 'kill \$(cat /tmp/mu_dek.pid) 2>/dev/null; pkill -x fsrvk; sleep 1; cd /media/mudata/mu && DEK_BOOT=0 nohup sh mu_dek.sh > /tmp/mu_dek.out 2>&1 < /dev/null &'; echo menu restarted" || true
+	[ $RM = 1 ] && ssh $SSHO "$n" "doas -n sh -c 'sh /media/mudata/mu/mu_hold.sh stop; cd /media/mudata/mu && DEK_BOOT=0 nohup sh mu_dek.sh > /tmp/mu_dek.out 2>&1 < /dev/null &'; echo menu restarted" || true
 done

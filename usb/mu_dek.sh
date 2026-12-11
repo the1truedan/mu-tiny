@@ -2,7 +2,7 @@
 # mu_dek.sh: the DEK on tty1 (Dan 12/02 "PWN IT c64 style"). The menu is a libretro core (dek/os/dekmenu.so) played by the
 # FSR player, so its C64-size frame (384x272, 50 Hz) is upscaled by FSR 3.1. A pick writes /tmp/dek_choice; this loop runs it,
 # then shows the menu again (DEK_MOUSE=1: C64 mouse in the menu only, never in games, Dan 12/03). First run plays the C64 boot with the sound and FSR tests. Hold ESC in the menu: the text launcher.
-echo $$ > /tmp/mu_dek.pid   # restart: kill $(cat /tmp/mu_dek.pid); pkill -x fsrvk
+echo $$ > /tmp/mu_dek.pid   # restart: sh mu_hold.sh stop, then start this again (stops by pid; pkill -x missed fsrvk, 12/10)
 M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; D=$M/dek/os; first=${DEK_BOOT:-1}
 # no Vulkan GPU (older Intel such as Ironlake/Sandy Bridge, Dan 12/09 Latitude E6410): fsrvk cannot start, so go straight to the text launcher
 sh "$M/mu_vkcheck.sh" || { sh "$M/mu_screen.sh" text; exec python3 "$M/mu_menu.py"; }
