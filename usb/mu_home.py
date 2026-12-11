@@ -38,7 +38,7 @@ def caps_for(host):
 
 def best(c):
     """(best GFLOPS of any engine, best LLM generate tok/s) from a caps report."""
-    g = [v for v in ((c.get("gpu_math") or {}).get("gles2_gflops"), (c.get("gpu_math") or {}).get("opencl_gflops")) if v]
+    g = [v for v in ((c.get("gpu_math") or {}).get("gles2_gflops"), (c.get("gpu_math") or {}).get("opencl_gflops"), (c.get("gpu_math") or {}).get("glcompute_gflops")) if v]
     meas = c.get("measured") or {}
     for k, v in meas.items():
         for l in (v if isinstance(v, list) else [v]):
@@ -119,7 +119,8 @@ def lines():
         L.append((f"GPU   {short_gpu(g.get('name', '-'))}", WHITE))
     api = [f"VULKAN {(vk[0].get('driver') or vk[0].get('device') or 'YES').split('(')[0].strip()}" if vk else "VULKAN NONE",
            f"GLES2 {gm['gles2_gflops']:g} GFLOPS" if gm.get("gles2_gflops") else "GLES2 -",
-           f"OPENCL {gm['opencl_gflops']:g} GFLOPS" if gm.get("opencl_gflops") else "OPENCL NONE"]
+           f"OPENCL {gm['opencl_gflops']:g} GFLOPS" if gm.get("opencl_gflops") else "OPENCL NONE",
+           f"MATMUL {gm['glcompute_gflops']:g} GFLOPS" if gm.get("glcompute_gflops") else "MATMUL -"]
     if os.path.exists(os.path.join(HERE, "ext/gles2/fsr1_gles2.py")) and not vk: api.append("FSR1 ON GLES2")
     L.append(("      " + " | ".join(api), WHITE))
     ve = c.get("video_engine") or {}

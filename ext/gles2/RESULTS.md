@@ -1,7 +1,7 @@
 # GLES2 step 1: FSR 1 on the GPU of a no-Vulkan laptop (Dan 12/11)
 
 Node: Latitude E6410, i5 M 460, Intel HD (Ironlake, ILK), Mesa GLES 2.0, offscreen (EGL on renderD128 + GBM).
-Code: `fsr1_gles2.py` (EASU + RCAS as two GLSL ES 1.00 fragment passes, port of AMD ffx_fsr1.h 32-bit path).
+Code: `usb/ext/gles2/fsr1_gles2.py` (moved into the kit 12/11) (EASU + RCAS as two GLSL ES 1.00 fragment passes, port of AMD ffx_fsr1.h 32-bit path).
 Reference: fsrvk `fsr1` mode on lavapipe (llvmpipe Vulkan, same node, kit fsr/spv), same input frame:
 fsrvk's analytic scene at t=5, 1280x720, dumped by its own `scene()` code built with Alpine musl g++ -O2.
 Sharpness 0.2 stops, as fsrvk.
@@ -34,3 +34,21 @@ Cost follows output pixels, not input size. EASU is about 80% of it (12 nearest 
 - The Ironlake GPU now does FSR 1 and frees the CPU. PRX=0 is 2.4x faster than lavapipe at 1080p, and the CPU stays free for the emulator.
 - It is not 60 fps: about 21 to 23 fps at the panel's 4:3 size. For step 3 (the player), use PRX=0 by default and test lower output sizes (800x600) or EASU-only. Keep PRX=1 for checks against fsrvk.
 - Re-run: `PRX=0 python3 fsr1_gles2.py /dev/dri/renderD128 in.raw 320 200 1066 800 /tmp/out 40`
+
+# GLES2 step 2: matmul on the GPU, checked against numpy (Dan 12/11)
+Code: `usb/ext/gles2/glcompute.py`, job `sh mu_job.sh glcompute` (also in `gamut`), report `reports/<host>.glcompute.txt`,
+read by mu_caps.py (`gpu_math.glcompute_gflops`, tool "gles matmul"), the home screen (MATMUL) and the MUSTAT race beacon.
+- GLES3 chips: float RGBA32F render targets, 4 outputs per fragment, K in blocks of 64 texels with ping-pong partial sums.
+- GLES 2.0-only chips (no float color buffer): one output per fragment, whole K in one loop, the float32 written as 4 exact bytes
+  (sign+exponent, 24-bit mantissa) and decoded on the CPU; row bands of draws keep each draw short (Gen5 has no preemption).
+
+| Node | GPU | Path | 256^3 | 1024^3 | max rel err vs numpy | numpy on its CPU, same run |
+|---|---|---|---|---|---|---|
+| Latitude E6410 | Ironlake HD (ILK) | packed RGBA8, GLES2 | 2.66 GFLOPS | 2.97 GFLOPS (723 ms) | 6.7e-06 | 20.4 GFLOPS |
+| Inspiron 5555 | Radeon R5 Kabini (radeonsi) | float, GLES3 | 18.8 | 22.3 (96 ms) | 7.5e-07 | 34.6 |
+| Asus Q550LF | GT 745M Kepler (nouveau NVE7) | float, GLES3 | 40.5 | 50.1 (43 ms) | 1.3e-06 | 110.6 |
+
+- Every result is correct (gate: max error < 1e-4 of the largest value).
+- The Kepler does 50 GFLOPS through GLES3, against 28.7 GFLOPS from OpenCL (rusticl, kit kernel) on the same card.
+- The Ironlake matmul is fetch-bound (2 texture reads per 4 multiply-adds): 3 GFLOPS of its 17.9 GFLOPS shader peak, and below
+  its own CPU. It still adds a second engine that runs while the CPU works. Next for it: 2 outputs per fragment in RG8+BA8 halves.

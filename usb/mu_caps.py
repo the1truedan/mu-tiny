@@ -107,6 +107,13 @@ def gpu_math():
             g["opencl_gflops"] = float(x.group(1)) if x else None
     if g["opencl_line"] == "no igpu report yet":
         g["opencl_line"] = "no OpenCL on this GPU"
+    gr = os.path.join(K, "reports", H + ".glcompute.txt")   # ext/gles2 matmul (job glcompute, Dan 12/11)
+    g["glcompute_gflops"], g["glcompute_line"] = None, "no glcompute report yet"
+    if os.path.exists(gr):
+        ls = [l.strip() for l in open(gr, errors="replace") if l.startswith("GLCOMPUTE") and " OK " in l]
+        if ls:
+            best = max(ls, key=lambda l: float((re.search(r"([\d.]+) GFLOPS", l) or [0, 0])[1]))
+            g["glcompute_gflops"] = float(re.search(r"([\d.]+) GFLOPS", best).group(1)); g["glcompute_line"] = best[:200]
     return g
 
 
@@ -188,6 +195,9 @@ def tools(c, r, g, va, vk, cl, m):
     if cl["opencl_gflops"]:
         add("opencl (Mesa rusticl)", "GPU math: matmul, darktable, OpenCL tools", "measured",
             f"{cl['opencl_gflops']:g} GFLOPS matmul, checked against numpy")
+    if cl.get("glcompute_gflops"):
+        add("gles matmul (mu glcompute)", "matrix multiply on the GPU without Vulkan/OpenCL (GLES2 packed or GLES3 float)",
+            "measured", f"{cl['glcompute_gflops']:g} GFLOPS 1024^3, checked against numpy")
     if cl["gles2_gflops"]:
         add("gles2 shader math (mu igpu)", "GPU math through plain OpenGL ES 2: works where Vulkan/OpenCL do not",
             "measured", f"{cl['gles2_gflops']:g} GFLOPS, checked against numpy")
@@ -237,7 +247,7 @@ def main():
          f"VIDEO decode {', '.join(va['decode']) or 'none'} | encode {', '.join(va['encode']) or 'none'}"
          f"{' | scaler' if va['scaler'] else ''}  ({va['driver'] or 'no VA-API'})",
          f"VULKAN {', '.join(x['device'] + ' / ' + x['driver'] for x in vk) or 'none'}",
-         f"GPU MATH gles2 {cl['gles2_gflops'] or '-'} GFLOPS | opencl {cl['opencl_gflops'] or '-'} GFLOPS", "", "TOOLS (measured = this node ran it; ready = hardware path present, not run yet)"]
+         f"GPU MATH gles2 {cl['gles2_gflops'] or '-'} GFLOPS | opencl {cl['opencl_gflops'] or '-'} GFLOPS | gles matmul {cl.get('glcompute_gflops') or '-'} GFLOPS", "", "TOOLS (measured = this node ran it; ready = hardware path present, not run yet)"]
     order = {"measured": 0, "ready": 1, "no": 2}
     for t in sorted(rep["tools"], key=lambda t: order[t["status"]]):
         L.append(f"  [{t['status']:8}] {t['tool']:34} {t['use']}  -- {t['why']}")

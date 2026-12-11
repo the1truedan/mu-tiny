@@ -47,7 +47,7 @@ def ram_gb():
 def my_stats():   # (best GFLOPS, best LLM generate tok/s) from this node's compute report; 0 = not measured
     try: c = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "reports", socket.gethostname() + ".caps.json")))
     except (OSError, ValueError): return 0.0, 0.0
-    g = [v for v in ((c.get("gpu_math") or {}).get("gles2_gflops"), (c.get("gpu_math") or {}).get("opencl_gflops")) if v]
+    g = [v for v in ((c.get("gpu_math") or {}).get("gles2_gflops"), (c.get("gpu_math") or {}).get("opencl_gflops"), (c.get("gpu_math") or {}).get("glcompute_gflops")) if v]
     t = [float(x) for l in (c.get("measured") or {}).get("llm", []) for x in re.findall(r"generate ([\d.]+) tok/s", str(l))]
     return round(max(g), 2) if g else 0.0, round(max(t), 2) if t else 0.0
 

@@ -24,6 +24,8 @@ games on lavapipe (CPU), with FSR off (~15 fps with it on). Test box: Latitude E
 
 ## Step 1 DONE 12/11: ext/gles2/RESULTS.md (fsr1_gles2.py; SSIM 0.99985 vs fsrvk, 720p->1080p 115 ms GPU vs 274 ms lavapipe, 320x200->1066x800 47.6 ms)
 
+## Step 2 DONE 12/11: usb/ext/gles2/glcompute.py + job glcompute (E6410 2.97, Inspiron 22.3, Asus 50.1 GFLOPS 1024^3, all checked vs numpy)
+
 ## State on 12/11 (mu-tiny 1a1173f, pushed to Forgejo)
 - mu_dek.sh: no Vulkan GPU -> DEK on CPU (llvmpipe) at 5 fps, 960x600; deck_text_at_boot keeps text.
 - Menus show uptime and mu nodes READY for compute jobs (MUTINY2 beacon).
