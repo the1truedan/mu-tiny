@@ -4,8 +4,14 @@
 # then shows the menu again (DEK_MOUSE=1: C64 mouse in the menu only, never in games, Dan 12/03). First run plays the C64 boot with the sound and FSR tests. Hold ESC in the menu: the text launcher.
 echo $$ > /tmp/mu_dek.pid   # restart: sh mu_hold.sh stop, then start this again (stops by pid; pkill -x missed fsrvk, 12/10)
 M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; D=$M/dek/os; first=${DEK_BOOT:-1}
-# no Vulkan GPU (older Intel such as Ironlake/Sandy Bridge, Dan 12/09 Latitude E6410): fsrvk cannot start, so go straight to the text launcher
-sh "$M/mu_vkcheck.sh" || { sh "$M/mu_screen.sh" text; exec python3 "$M/mu_menu.py"; }
+# no Vulkan GPU (older Intel such as Ironlake/Sandy Bridge, Dan 12/09 Latitude E6410): fsrvk has no GPU device.
+# Dan 12/11 "push that little laptop": draw the DEK on the CPU instead (fsrvk llvmpipe device = lavapipe, 20 fps at 960x600), so old
+# laptops get the same menu. deck_text_at_boot (file next to this script) or MU_DECK_CPU=0 keeps the text launcher; a CPU player
+# that dies without a pick still lands on the text launcher (loop end below).
+if ! sh "$M/mu_vkcheck.sh"; then
+	{ [ -e "$M/deck_text_at_boot" ] || [ "${MU_DECK_CPU:-1}" = 0 ]; } && { sh "$M/mu_screen.sh" text; exec python3 "$M/mu_menu.py"; }
+	MU_GPU=${MU_GPU:-llvmpipe}; DEK_FPS=${DEK_FPS:-20}; DEK_OUTRES=${DEK_OUTRES:-960x600}   # 12/11 E6410 i5 M 460: 30 fps 1280x720 = 90% CPU
+fi
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=$(sh "$M/mu_vkcheck.sh" -g) || GPU=Intel; fi   # AMD RADV too (Inspiron 5555, 12/10)
 # FSR 3.1 mid size: Intel Broadwell GT1 holds PAL 50 with 576x408 + FSR 1 (50.5 fps vs 43.9 at 768x544, 12/02); others 768x544
 [ "$GPU" = Intel ] && MID=${DEK_MID:-576x408} || MID=${DEK_MID:-768x544}
