@@ -1,0 +1,22 @@
+--- anv_device.c.orig	2026-12-10 22:55:46.974759279 -0600
++++ anv_device.c	2026-12-10 22:55:46.978759267 -0600
+@@ -200,7 +200,7 @@
+ 
+    *ext = (struct vk_device_extension_table) {
+       .KHR_8bit_storage                      = device->info.ver >= 8,
+-      .KHR_16bit_storage                     = device->info.ver >= 8 && !device->instance->no_16bit,
++      .KHR_16bit_storage                     = device->info.verx10 >= 75 && !device->instance->no_16bit,
+       .KHR_bind_memory2                      = true,
+       .KHR_buffer_device_address             = device->has_a64_buffer_access,
+       .KHR_calibrated_timestamps             = device->has_reg_timestamp,
+@@ -410,8 +410,8 @@
+       .inheritedQueries                         = true,
+ 
+       /* Vulkan 1.1 */
+-      .storageBuffer16BitAccess            = pdevice->info.ver >= 8 && !pdevice->instance->no_16bit,
+-      .uniformAndStorageBuffer16BitAccess  = pdevice->info.ver >= 8 && !pdevice->instance->no_16bit,
++      .storageBuffer16BitAccess            = pdevice->info.verx10 >= 75 && !pdevice->instance->no_16bit,
++      .uniformAndStorageBuffer16BitAccess  = pdevice->info.verx10 >= 75 && !pdevice->instance->no_16bit,
+       .storagePushConstant16               = pdevice->info.ver >= 8,
+       .storageInputOutput16                = false,
+       .multiview                           = true,

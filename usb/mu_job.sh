@@ -54,9 +54,11 @@ disk() {	# the stick this node booted from: MUDATA's disk
 	df -h /media/mudata /media/mu-user 2>/dev/null | sed 1d; }
 step() {	# step NAME CMD...: one job, its own log + index line
 	n=$1; shift; L=$D/$(date +%Y%m%d_%H%M%S)_${H}_$n.log; s=$(date +%s); w=$(date '+%F %T')
-	{ echo "== $n on $H, $(date '+%F %T'), kernel $(uname -r)"; "$@"; } > "$L" 2>&1 < /dev/null; rc=$?
+	# mu_watch: status ping every 60 s into the log, stops a job with no output and no CPU for MU_STALL (900 s; 60 s once
+	# the kernel logs a GPU hang) or past MU_HARD (7200 s); rc 125 = stall, 124 = hard timeout (Dan 12/10)
+	{ echo "== $n on $H, $(date '+%F %T'), kernel $(uname -r)"; sh "$K/mu_watch.sh" -n "$n" -- "$@"; } > "$L" 2>&1 < /dev/null; rc=$?
 	e=$(date +%s); printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$w" "$(date '+%F %T')" "$H" "$n" $rc $((e - s)) "${L##*/}" >> "$I"
-	echo "$n rc=$rc $((e - s))s  $(grep -aE 'MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|PLAY\|IGPU|^JULIA|DECODE|VISION|^TTS|^VIDEO|^== |^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
+	echo "$n rc=$rc $((e - s))s  $(grep -aE 'WATCH.(STALL|TIMEOUT)|MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|PLAY\|IGPU|^JULIA|DECODE|VISION|^TTS|^VIDEO|^== |^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
 	sync; return $rc; }
 case $J in
 numpy) step numpy numpy ;;
