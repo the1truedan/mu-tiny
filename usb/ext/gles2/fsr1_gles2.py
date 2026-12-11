@@ -98,6 +98,7 @@ class FsrGL:
     e.eglChooseConfig.argtypes = [P, P, P, C.c_int, P]; e.eglCreateContext.restype = P; e.eglCreateContext.argtypes = [P, P, P, P]; e.eglMakeCurrent.argtypes = [P] * 4
     s.fd = os.open(node, os.O_RDWR | os.O_CLOEXEC); dev = P(gbm.gbm_create_device(s.fd))
     gp = e.eglGetProcAddress(b"eglGetPlatformDisplayEXT"); d = P(C.CFUNCTYPE(P, C.c_uint, P, P)(gp)(0x31D7, dev, None))
+    s.gbm, s.e, s.dev, s.d = gbm, e, dev, d   # kept for kms.py (scanout buffers on the same GBM device + EGL display)
     assert d.value and e.eglInitialize(d, None, None), "no EGL"; e.eglBindAPI(0x30A0); cfg = P(); n = C.c_int()
     assert e.eglChooseConfig(d, (C.c_int * 3)(0x3040, 4, 0x3038), C.byref(cfg), 1, C.byref(n)) and n.value
     cx = P(e.eglCreateContext(d, cfg, None, (C.c_int * 3)(0x3098, 2, 0x3038))); assert cx.value and e.eglMakeCurrent(d, None, None, cx)

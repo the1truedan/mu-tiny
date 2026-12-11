@@ -15,11 +15,15 @@ import ctypes as C, mmap, os, select, struct, sys, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from fsr1_gles2 import FsrGL
+KMS = None
 
 A = sys.argv[1:]; core, rom = A[0], A[1]
 opt = lambda k, d=None: A[A.index(k) + 1] if k in A else d
 PRX = opt("--prx", "0") == "1"; SOUND = opt("--sound"); SECS = float(opt("--seconds", "0")); MODE = opt("--mode", os.environ.get("GLPLAY_MODE", "sharp"))
 NOFSR = MODE == "cpu"
+# --kms 1 (default when /dev/dri/card0 exists): the last pass is drawn into a scanout buffer and page-flipped (kms.py), no read
+# back and no fb0 copy. --kms 0, or any KMS failure, keeps the read back + /dev/fb0 copy.
+USEKMS = not NOFSR and opt("--kms", os.environ.get("GLPLAY_KMS", "1")) == "1" and os.path.exists("/dev/dri/card0")
 
 SHARP_FS = b"""precision highp float; uniform sampler2D t; uniform vec2 isz; uniform vec2 osz;
 void main(){   // sharp bilinear: integer prescale, then one bilinear tap -> crisp pixels, no shimmer (one fetch per pixel)
@@ -175,14 +179,28 @@ try:
             out = img.reshape(h, w, 4)[sy][:, sx].reshape(OH, OW * 4); a2 = a3 = time.perf_counter()
         else:
             if (w, h) != (gw, gh):
-                G = SharpGL("/dev/dri/renderD128", w, h, OW, OH) if MODE == "sharp" else FsrGL("/dev/dri/renderD128", w, h, OW, OH, PRX); gw, gh = w, h
-                print(f"GLPLAY gpu {G.name}, input {w}x{h}", flush=True)
+                if KMS: KMS.close(); KMS = None
+                node = "/dev/dri/card0" if USEKMS else "/dev/dri/renderD128"
+                mk = lambda nd: SharpGL(nd, w, h, OW, OH) if MODE == "sharp" else FsrGL(nd, w, h, OW, OH, PRX)
+                G = mk(node); gw, gh = w, h
+                if USEKMS:
+                    try:
+                        from kms import Kms; KMS = Kms(G)
+                    except Exception as ex:
+                        import traceback; traceback.print_exc()
+                        print(f"GLPLAY kms off ({ex}): fb0 copy", flush=True); USEKMS = False; G = mk("/dev/dri/renderD128")
+                print(f"GLPLAY gpu {G.name}, input {w}x{h}, out {'KMS scanout' if KMS else 'fb0 copy'}", flush=True)
             G.upload(img.tobytes())
             if MODE == "easu": G.run_easu()
             else: G.run(False)
             a2 = time.perf_counter()
-            out = np.frombuffer(G.read(0 if MODE == "easu" else 1), np.uint8).reshape(OH, OW * 4); a3 = time.perf_counter()
-        fbv[OY:OY + OH, OX * 4:(OX + OW) * 4] = out; a4 = time.perf_counter()
+            if KMS:
+                KMS.show(G.t[1] if MODE == "easu" else G.t[2]); out = None
+                if n == 120 and os.environ.get("GLPLAY_SHOT"): KMS.shot(os.environ["GLPLAY_SHOT"])   # test: what the panel shows
+            else: out = np.frombuffer(G.read(0 if MODE == "easu" else 1), np.uint8).reshape(OH, OW * 4)
+            a3 = time.perf_counter()
+        if out is not None: fbv[OY:OY + OH, OX * 4:(OX + OW) * 4] = out
+        a4 = time.perf_counter()
         Te += a1 - a0; Tg += a2 - a1; Tc += a4 - a2; Se += a1 - a0; Sg += a2 - a1; Sc += a4 - a2; n += 1
         if snd and pend:
             b = b"".join(pend); pend.clear(); snd.put(b)
@@ -198,7 +216,8 @@ try:
         if SECS and now - t0 >= SECS and not snd: break
         if SECS and snd and n >= SECS * HZ: break
 finally:
+    if KMS: KMS.close()
     fbv[:] = 0; del fbv; fbm.close(); fbf.close()
 wall = max(1e-6, time.time() - t0 if not snd else n / HZ)
 print(f"GLPLAY done {n} frames: emulate {1000 * Te / max(1, n):.2f} ms, GPU {1000 * Tg / max(1, n):.2f} ms, copy out {1000 * Tc / max(1, n):.2f} ms a frame; "
-      f"{'GPU ' + G.name if G else 'CPU nearest'} mode {MODE} {OW}x{OH}; late {late}", flush=True)
+      f"{'GPU ' + G.name if G else 'CPU nearest'} mode {MODE} {OW}x{OH} {'KMS scanout, ' + str(KMS.flips) + ' flips, flip wait ' + format(1000 * KMS.waits / max(1, n), '.2f') + ' ms' if KMS else 'fb0 copy'}; late {late}", flush=True)

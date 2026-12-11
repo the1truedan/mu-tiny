@@ -77,3 +77,25 @@ Full flow on the E6410 with sound: DEK menu 50.0 fps (GPU 3.2 ms, copy 11.4 ms, 
 - Default is sharp: the Ironlake does FSR 1 correctly (step 1) but not at 60 fps. FSR modes stay selectable for slow-rate titles.
 - The copy out (glReadPixels + framebuffer write, 11-12 ms at 1066x800) is now the biggest cost. Next: KMS scanout from a GBM
   surface (no read back), which also frees time for EASU.
+
+# KMS scanout for the GLES2 player (Dan 12/11 "go")
+Code: `usb/ext/gles2/kms.py`, used by glplay.py by default (`--kms 0` or `GLPLAY_KMS=0` = the old read back + fb0 copy).
+Two GBM buffers (XBGR8888 to GL, the same memory to KMS as XRGB8888, so the player's B,G,R,X bytes reach the panel unchanged),
+each an EGLImage texture + FBO on card0; a one-tap blit of the final pass at the 4:3 offset, then drmModePageFlip; console
+framebuffer put back on exit. Any setup failure falls back to the fb0 copy with a "GLPLAY kms off (...)" line.
+
+E6410 (Ironlake), NES cart 256x240 -> 1066x800, 4 s each, ms per frame ("copy out" = blit + flip wait with KMS):
+| Mode | KMS | GPU | Copy out | fps |
+|---|---|---|---|---|
+| sharp | on | 4.5 | **3.2** | 59.5, 2 late |
+| sharp | off | 4.7 | 12.0 | 55.7, 16 late |
+| easu | on | 80.7 | 3.1 | 11.8 |
+| easu | off | 81.1 | 11.4 | 10.7 |
+| fsr | on | 98.7 | 3.1 | 9.7 |
+| fsr | off | 99.3 | 11.4 | 8.9 |
+DEK menu through mu_dek.sh with KMS: 50.0 fps, 0 late, 0 underruns, no fbguard incident; screen grab of the scanout buffer correct.
+
+- KMS removes 8-9 ms a frame in every mode.
+- The GPU times this run are about twice the step 3 table above (EASU 81 vs 43 ms, sharp 4.5 vs 3.4) in BOTH modes,
+  so it is the chip's state that changed (likely the Ironlake's shared CPU/GPU power limit: IPS), not the code. Recheck cold.
+- FSR 1 on the Ironlake is still far from 60 fps even with KMS; sharp stays the default there.

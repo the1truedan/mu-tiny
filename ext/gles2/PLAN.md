@@ -28,6 +28,8 @@ games on lavapipe (CPU), with FSR off (~15 fps with it on). Test box: Latitude E
 
 ## Step 3 DONE 12/11: usb/ext/gles2/glplay.py, wired into mu_dek.sh + mu_play.sh (E6410: DEK menu 50 fps, NES 60 fps on the GPU, sharp mode; FSR 1 there is 15-31 fps)
 
+## KMS scanout DONE 12/11: usb/ext/gles2/kms.py (GBM scanout buffers + page flip, no read back): copy out 11-12 ms -> 3 ms on the E6410
+
 ## State on 12/11 (mu-tiny 1a1173f, pushed to Forgejo)
 - mu_dek.sh: no Vulkan GPU -> DEK on CPU (llvmpipe) at 5 fps, 960x600; deck_text_at_boot keeps text.
 - Menus show uptime and mu nodes READY for compute jobs (MUTINY2 beacon).
