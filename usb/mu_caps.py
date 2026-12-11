@@ -141,6 +141,12 @@ def measured():
                 if l.strip() not in m[k]:
                     m[k].append(l.strip()[:200])
         m.setdefault("logs", []).append(os.path.basename(logs[-1]))
+    gr = os.path.join(K, "reports", H + ".llmvk.txt")   # job llmvk: llama.cpp on each Vulkan GPU (Dan 12/11)
+    for l in (open(gr, errors="replace") if os.path.exists(gr) else []):
+        x = re.match(r"LLMVK (\S+) (.+?): pp512 ([\d.]+) tok/s, generate ([\d.]+) tok/s", l)
+        if x and x.group(2) != "cpu":   # the race beacon takes the max "generate" of lines holding "decisions"
+            m.setdefault("llm", []).append(f"LLM TOTAL {x.group(1)} decisions vulkan {x.group(2)}, prompt {x.group(3)} tok/s, generate {x.group(4)} tok/s")
+            m.setdefault("llmvk", []).append(l.strip()[:200])
     return m
 
 
@@ -189,6 +195,11 @@ def tools(c, r, g, va, vk, cl, m):
                           ("whisper.cpp vulkan", "speech-to-text on the GPU"),
                           ("ncnn-vulkan (Real-ESRGAN, RIFE)", "upscale old video/photos, frame interpolation"),
                           ("fsr / vkbasalt", "game upscaling (gaming bonus)")):
+            if tool == "llama.cpp vulkan" and m.get("llmvk"):
+                for l in m["llmvk"]:
+                    x = re.match(r"LLMVK (\S+) (.+?): pp512 ([\d.]+) tok/s, generate ([\d.]+) tok/s", l)
+                    add(tool, use, "measured", f"{x.group(1)} on {x.group(2)}: prompt {x.group(3)} tok/s, generate {x.group(4)} tok/s")
+                continue
             add(tool, use, "ready", f"Vulkan on {vks}: Mesa driver in the image, no vendor install")
     else:
         add("vulkan compute", "llama.cpp / whisper.cpp / ncnn on the GPU", "no", "no Vulkan GPU (too old for any Vulkan driver, or none)")
@@ -202,7 +213,7 @@ def tools(c, r, g, va, vk, cl, m):
         add("gles2 shader math (mu igpu)", "GPU math through plain OpenGL ES 2: works where Vulkan/OpenCL do not",
             "measured", f"{cl['gles2_gflops']:g} GFLOPS, checked against numpy")
     # CPU paths
-    llm = m.get("llm", [])
+    llm = [l for l in m.get("llm", []) if " vulkan " not in l]   # CPU best only; GPU lines come from the llmvk report
     best = max(((float(x.group(2)), x.group(1)) for x in (re.search(r"LLM TOTAL (\S+).*generate ([\d.]+) tok/s", l) for l in llm) if x and float(x.group(2)) > 0), default=None)
     broken = [re.search(r"LLM TOTAL (\S+)", l).group(1) for l in llm if re.search(r"generate 0\.0 tok/s", l)]
     if best:

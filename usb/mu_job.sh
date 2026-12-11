@@ -14,6 +14,7 @@
 #   sh mu_job.sh llm2              the extra small LLMs (Llama 3.2 1B, LFM2.5 1.2B, SmolLM2 1.7B, Gemma 3 1B, Granite 4.0 1B), models on MU-USER
 #   sh mu_job.sh julia             mu_julia_test.sh: Julia-1 ("drunk Julia", 144M decision model) time to a decision, 1/2/all threads
 #   sh mu_job.sh glcompute         ext/gles2: matmul on the GPU through GLES2/3 (no Vulkan/OpenCL needed), GFLOPS checked vs numpy
+#   sh mu_job.sh llmvk             mu_llmvk.sh: llama.cpp on each Vulkan GPU vs the CPU (Qwen3 0.6B), reports/<host>.llmvk.txt (Dan 12/11)
 #   sh mu_job.sh caps              mu_caps.py: compute report for M.A.N.A.G.E.R. (chipset, video engine, Vulkan, measured speeds -> tools)
 #   sh mu_job.sh gamut             all of the above, in that order (Dan 12/06 "full gamut test"; 12/10 "full sweep")
 #   sh mu_job.sh spoilers          heavy titles hands-free off Tower's share: Dreamcast, DOS DOOM, C64, Crysis, GTA III
@@ -76,11 +77,12 @@ video) step video timeout 3600 sh "$K/mu_video_test.sh" ;;
 llm2)  step llm2 env MU_SKIP_ASR=1 MU_LLMS="llama-3.2-1b-q4_k_m.gguf lfm2.5-1.2b-q4_k_m.gguf smollm2-1.7b-q4_k_m.gguf gemma-3-1b-q4_k_m.gguf granite-4.0-1b-q4_k_m.gguf" MU_MODELS="$(if [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)" timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
 julia) step julia sh "$K/mu_julia_test.sh" ;;
 glcompute) step glcompute sh "$K/ext/gles2/run.sh" ;;
+llmvk) step llmvk timeout 3000 sh "$K/mu_llmvk.sh" ;;
 caps)  step caps python3 -I "$K/mu_caps.py" ;;
 spoilers) step spoilers sh "$K/mu_spoilers.sh" ;;
 gamut) echo "gamut on $H, logs in $D"; HOLD=$(sh "$K/mu_hold.sh" hold $$); n=0;   # menu off for the whole sweep: the cube frame is the only picture (12/10)
-	 for x in smoke pwned disk numpy igpu glcompute bench ai llm2 julia vision video caps; do n=$((n+1))
-		python3 "$K/mu_busy.py" "TESTS RUNNING: $x ($n OF 13)" 2>/dev/null	# one frame, black + the cube (Dan 12/10), no CPU after
+	 for x in smoke pwned disk numpy igpu glcompute bench ai llm2 julia vision video llmvk caps; do n=$((n+1))
+		python3 "$K/mu_busy.py" "TESTS RUNNING: $x ($n OF 14)" 2>/dev/null	# one frame, black + the cube (Dan 12/10), no CPU after
 		sh "$0" $x; done
 	python3 "$K/mu_busy.py" "ALL TESTS DONE. LOGS IN MU-USER/JOBS" 2>/dev/null; [ "$HOLD" = held ] && sh "$K/mu_hold.sh" release $$; echo GAMUT_END ;;
 run)   [ $# -gt 0 ] || { echo "run needs a command"; exit 1; }; step run "$@" ;;
