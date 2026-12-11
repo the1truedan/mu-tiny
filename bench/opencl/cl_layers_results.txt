@@ -1,0 +1,8 @@
+OpenCL matmul gap, layer by layer (Dan 12/11). Script: cl_layers.py (same dir). n=1024 unless noted; every matmul checked vs numpy (all OK).
+NUC i3-10110U UHD 620 (CML GT2, 24 EU), GT clock 300-1000 MHz, hit 967-1000 while busy; host load 7-9 (parent's llama CPU test running)
+  theoretical fp32: 24 EU x 16 flop/clk x 1.0 GHz = 384 GFLOPS
+  rusticl (Mesa 26.3.2): FMA peak 352.6 (92%), naive 10.0, kit tiled16 26.2 (2048: 26.3), reg4x4/64 59.7 (2048: 58.8)
+  NEO 23.43 (ubuntu:24.04): FMA peak 1355 INVALID (compiler folded the constant mad chain), naive 19.2, kit 31.8 (2048: 31.6), reg4x4 72.2 (2048: 72.7)
+Asus GT 745M (GK107 Kepler, 2 SMX x 192), nouveau pstate already 0f: core 836 MHz, mem 1800 MHz (boot level 07 = 405 MHz)
+  theoretical fp32: 384 x 2 x 0.836 GHz = 642 GFLOPS
+  rusticl (Mesa 26.1.6): FMA peak 394 (61%) both before/after writing 0f (it was already 0f), naive 6.8, kit tiled16 28.7 (2048: 28.3), reg4x4/64 30.6 (2048: 30.8)

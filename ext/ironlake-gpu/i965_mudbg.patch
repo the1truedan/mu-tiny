@@ -1,0 +1,42 @@
+diff --git a/src/i965_post_processing.c b/src/i965_post_processing.c
+index c604c71..4ff6887 100644
+--- a/src/i965_post_processing.c
++++ b/src/i965_post_processing.c
+@@ -4267,6 +4267,7 @@ ironlake_post_processing(
+ )
+ {
+     VAStatus va_status;
++    if (getenv("MUFORCE")) { int f = atoi(getenv("MUFORCE")); fprintf(stderr, "MUDBG force pp_index %d -> %d\n", pp_index, f); pp_index = f; }
+ 
+     va_status = ironlake_pp_initialize(ctx, pp_context,
+                                        src_surface,
+@@ -4276,6 +4277,7 @@ ironlake_post_processing(
+                                        pp_index,
+                                        filter_param);
+ 
++    fprintf(stderr, "MUDBG ironlake_pp pp_index=%d init_status=%d\n", pp_index, va_status);
+     if (va_status == VA_STATUS_SUCCESS) {
+         ironlake_pp_states_setup(ctx, pp_context);
+         ironlake_pp_pipeline_setup(ctx, pp_context);
+@@ -4762,7 +4764,12 @@ i965_post_processing_internal(
+     } else {
+         va_status = VA_STATUS_ERROR_UNIMPLEMENTED;
+     }
+-
++    fprintf(stderr, "MUDBG pp_internal pp_index=%d src %dx%d fourcc=%.4s -> dst %dx%d fourcc=%.4s status=%d\n", pp_index,
++            src_rect ? src_rect->width : -1, src_rect ? src_rect->height : -1,
++            src_surface && src_surface->type == I965_SURFACE_TYPE_SURFACE ? (char *)&((struct object_surface *)src_surface->base)->fourcc : "img ",
++            dst_rect ? dst_rect->width : -1, dst_rect ? dst_rect->height : -1,
++            dst_surface && dst_surface->type == I965_SURFACE_TYPE_SURFACE ? (char *)&((struct object_surface *)dst_surface->base)->fourcc : "img ",
++            va_status);
+     return va_status;
+ }
+ 
+@@ -6077,6 +6084,7 @@ i965_proc_picture(VADriverContextP ctx,
+     }
+ 
+     status = i965_proc_picture_fast(ctx, proc_context, proc_state);
++    fprintf(stderr, "MUDBG proc_picture_fast status=%d (%s)\n", status, status == VA_STATUS_ERROR_UNIMPLEMENTED ? "falls through to pp" : "handled");
+     if (status != VA_STATUS_ERROR_UNIMPLEMENTED)
+         return status;
+ 
