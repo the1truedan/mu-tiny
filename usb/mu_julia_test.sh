@@ -24,5 +24,7 @@ for th in 1 2 $(nproc); do
 	done
 done | sort -u -t' ' -k3,4 | tee -a "$R"
 done
+# right answers + confidence + C-vs-torch parity on Dan's 16 AgentsView test asks (node-local julia_test16.txt, 12/10)
+OMP_NUM_THREADS=$(nproc) python3 -I "$HERE/mu_julia_score.py" $B "$J" 2>&1 | tee -a "$R" | grep '^JULIA16'
 rm -f $B
 echo "report: $R"
