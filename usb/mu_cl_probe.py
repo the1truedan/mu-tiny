@@ -41,6 +41,32 @@ __kernel void mm(__global const float*a, __global const float*b, __global float*
     for (int k = 0; k < T; k++) s += As[ty][k] * Bs[k][tx];
     barrier(CLK_LOCAL_MEM_FENCE); }
   c[i*n+j] = s; }"""
+# reg4 (Dan 12/11): 64x64 tiles, 4x4 outputs per work-item kept in registers, so each local-memory read feeds 4 FMAs
+# instead of 1. bench/opencl: NUC UHD 620 26.2 -> 59.7 GFLOPS (rusticl), Asus GT 745M 28.7 -> 30.6; raw FMA peaks 353 / 394.
+# run() tries mm4 first and falls back to the 16x16 kernel above if it fails to build or gives a wrong answer.
+SRC4 = b"""#define TS 64
+#define TSK 16
+#define WPT 4
+#define RTS 16
+__kernel __attribute__((reqd_work_group_size(16,16,1)))
+void mm4(__global const float*A, __global const float*B, __global float*Cm, int n){
+  int tx = get_local_id(0), ty = get_local_id(1);
+  int gx = get_group_id(0)*TS, gy = get_group_id(1)*TS, lid = ty*16 + tx;
+  __local float As[TS][TSK+1]; __local float Bs[TSK][TS+1];
+  float acc[WPT][WPT];
+  for (int y = 0; y < WPT; y++) for (int x = 0; x < WPT; x++) acc[y][x] = 0.0f;
+  for (int t = 0; t < n; t += TSK) {
+    for (int l = 0; l < 4; l++) { int idx = lid + l*256; int r = idx / TSK, c = idx % TSK; As[r][c] = A[(gy+r)*n + t + c]; }
+    for (int l = 0; l < 4; l++) { int idx = lid + l*256; int r = idx / TS, c = idx % TS; Bs[r][c] = B[(t+r)*n + gx + c]; }
+    barrier(CLK_LOCAL_MEM_FENCE);
+    for (int k = 0; k < TSK; k++) {
+      float bv[WPT];
+      for (int x = 0; x < WPT; x++) bv[x] = Bs[k][tx + x*RTS];
+      for (int y = 0; y < WPT; y++) { float av = As[ty + y*RTS][k]; for (int x = 0; x < WPT; x++) acc[y][x] = mad(av, bv[x], acc[y][x]); }
+    }
+    barrier(CLK_LOCAL_MEM_FENCE); }
+  for (int y = 0; y < WPT; y++) for (int x = 0; x < WPT; x++) Cm[(gy+ty+y*RTS)*n + gx+tx+x*RTS] = acc[y][x]; }
+"""
 
 def info(dev, key, kind="str"):
     buf = C.create_string_buffer(256)
@@ -48,14 +74,20 @@ def info(dev, key, kind="str"):
     return buf.value.decode(errors="replace").strip() if kind == "str" else C.cast(buf, C.POINTER(C.c_uint)).contents.value
 
 def run(dev, n=1024):
+    r = run1(dev, n, SRC4, b"mm4", (n // 4, n // 4))
+    if r.get("ok"):
+        r["kernel"] = "reg4x4_64"; return r
+    r16 = run1(dev, n, SRC, b"mm", (n, n)); r16["kernel"] = "tiled16"; r16["reg4"] = r.get("why", "wrong result"); return r16
+
+def run1(dev, n, SRCK, name, gsz):
     err = C.c_int(0); d = P(dev)
     ctx = cl.clCreateContext(None, 1, C.byref(d), None, None, C.byref(err))
     q = cl.clCreateCommandQueue(P(ctx), d, C.c_uint64(0), C.byref(err))
-    src = C.c_char_p(SRC)
+    src = C.c_char_p(SRCK)
     prog = cl.clCreateProgramWithSource(P(ctx), 1, C.byref(src), None, C.byref(err))
     if cl.clBuildProgram(P(prog), 1, C.byref(d), None, None, None) != 0:
         return {"ok": False, "why": "kernel build failed"}
-    k = cl.clCreateKernel(P(prog), b"mm", C.byref(err))
+    k = cl.clCreateKernel(P(prog), name, C.byref(err))
     a = np.random.rand(n, n).astype(np.float32); b = np.random.rand(n, n).astype(np.float32)
     out = np.empty_like(a); nb = a.nbytes
     RO_COPY, WO = (1 << 2) | (1 << 5), 1 << 1
@@ -65,7 +97,7 @@ def run(dev, n=1024):
     for i, m in enumerate(bufs):
         mp = P(m); cl.clSetKernelArg(P(k), i, C.sizeof(P), C.byref(mp))
     ni = C.c_int(n); cl.clSetKernelArg(P(k), 3, C.sizeof(ni), C.byref(ni))
-    gs = (C.c_size_t * 2)(n, n); ls = (C.c_size_t * 2)(16, 16)
+    gs = (C.c_size_t * 2)(*gsz); ls = (C.c_size_t * 2)(16, 16)
     def go():
         if cl.clEnqueueNDRangeKernel(P(q), P(k), 2, None, gs, ls, 0, None, None) != 0:
             raise RuntimeError("enqueue failed")
