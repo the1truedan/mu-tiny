@@ -1,8 +1,8 @@
 #!/bin/sh
 # mu_llmvk.sh: GPU LLM speed race (Dan 12/11): llama.cpp on every Vulkan GPU of this node (Mesa only, no vendor install) against the CPU,
 # in the mu/llm-vk:edge deck (alpine:edge llama-bench + libggml-vulkan + RADV/NVK/hasvk, hasvk16 patch for Haswell HD 4400: ext/hasvk16).
-# Qwen3 0.6B Q4_K_M by default (MU_LLMVK_MODELS="qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf"), -p 512 -n 128 -r 2, -ub 64 on Haswell
-# (a bigger batch hangs the i915 render ring). Writes reports/<host>.llmvk.txt: one "LLMVK <model> <device>: pp512 P tok/s, generate G tok/s"
+# Qwen3 0.6B Q4_K_M by default (MU_LLMVK_MODELS="qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf"), -p 512 -n 128 -r 2, -ub 64 on Haswell and NVK Kepler
+# (a bigger batch hangs the i915 ring / times out the nouveau channel). Writes reports/<host>.llmvk.txt: one "LLMVK <model> <device>: pp512 P tok/s, generate G tok/s"
 # line per device, plus the CPU line. mu_caps.py turns them into the "llama.cpp vulkan" tool and measured.llm lines the race beacon reads.
 K=$(cd "$(dirname "$0")" && pwd); H=$(hostname); R=$K/reports; mkdir -p "$R"; OUT=$R/$H.llmvk.txt; IMG=mu/llm-vk:edge
 MODELS=${MU_LLMVK_MODELS:-qwen3-0.6b-q4_k_m.gguf}; T=$(nproc); E=/tmp/llmvk.err
@@ -16,7 +16,7 @@ fi
 HOLD=$(sh "$K/mu_hold.sh" hold $$ 2>/dev/null)
 bench() {	# bench DEVICE_INDEX|cpu MODEL EXTRA...: prints "pp tg" or nothing; the device line goes to $E
 	i=$1; m=$2; shift 2
-	if [ "$i" = cpu ]; then env="-e GGML_VK_VISIBLE_DEVICES=-1"; a="-ngl 0"; else env="-e GGML_VK_VISIBLE_DEVICES=$i"; a="-ngl 99"; fi
+	if [ "$i" = cpu ]; then env=; a="-ngl 0 -dev none"; else env="-e GGML_VK_VISIBLE_DEVICES=$i"; a="-ngl 99"; fi
 	docker run --rm --device /dev/dri $env -v "$MD:/b:ro" $IMG llama-bench -m "/b/$m" $a -t "$T" -p 512 -n 128 -r 2 -o csv "$@" 2>"$E" |
 		awk -F, '{gsub(/"/,"")} $(NF-2)=="pp512"{p=$(NF-1)} $(NF-2)=="tg128"{g=$(NF-1)} END{if(p!=""&&g!="")printf "%.1f %.1f\n",p,g}'; }
 : > "$OUT.new"
@@ -31,7 +31,7 @@ for m in $MODELS; do
 		[ -s /tmp/llmvk.dev ] || break
 		dev=$(sed 's/^ggml_vulkan: 0 = //; s/ | .*//' /tmp/llmvk.dev | cut -c1-60); dev0=$dev
 		case $dev in *llvmpipe*|*lavapipe*) continue ;; esac
-		ub=; case $dev in *Haswell*|*HSW*|*"HD Graphics 4"*) ub="-ub 64" ;; esac
+		ub=; case $dev in *Haswell*|*HSW*|*"HD Graphics 4"*|*NVK*) ub="-ub 64" ;; esac
 		g=$(bench $i "$m" $ub)
 		if [ -n "$g" ]; then echo "LLMVK $n $dev: pp512 ${g% *} tok/s, generate ${g#* } tok/s ${ub:+($ub)}" >> "$OUT.new"
 		else echo "LLMVK $n $dev failed: $(grep -ai 'error\|fail\|lost\|hang' $E | head -1 | cut -c1-120)" >> "$OUT.new"; fi
