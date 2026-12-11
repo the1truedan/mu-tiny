@@ -30,4 +30,9 @@ trap '[ -n "$GP" ] && { kill $GP 2>/dev/null; wait $GP 2>/dev/null; }; exit 143'
 [ -f "$(dirname "$R")/NONET" ] && NONET=1; [ "${NONET:-0}" = 1 ] && NO=1 && echo "NONET: player has no network"
 # the player is a waited child so a stop of this script (timeout, the menu, a job) ends the game too: before, TERM ended only
 # the shell and the game ran on with no parent (the Freedoom that "came back" after a kill on the Inspiron, 12/10)
-GP=; ${NO:+unshare -n} "${PK:-$K}/fsrvk" "$GPU" /tmp play "$C" "$R" "$W" "$H" "$s" & GP=$!; wait $GP; wait $GP 2>/dev/null; GP=; chvt 2 2>/dev/null; chvt 1 2>/dev/null
+# no Vulkan GPU (CPU lavapipe): the GLES2 player draws on the GPU instead (ext/gles2/glplay.py, Dan 12/11; E6410 NES 60 fps in sharp
+# mode). Core presets (EMUOPT) are not read by it yet. MU_GLPLAY=0 keeps fsrvk on the CPU. GLPLAY_MODE=fsr|easu|sharp.
+GLP=; [ "$GPU" = llvmpipe ] && [ "${MU_GLPLAY:-1}" = 1 ] && [ -f "$M/ext/gles2/glplay.py" ] && [ -e /dev/dri/renderD128 ] && GLP=1
+aplay -l 2>/dev/null | grep -q "^card " && AUDC=1
+GP=; if [ -n "$GLP" ]; then ${NO:+unshare -n} python3 -I "$M/ext/gles2/glplay.py" "$C" "$R" --mode "${GLPLAY_MODE:-sharp}" --out "${W}x${H}" ${AUDC:+--sound default} --seconds "$s" & GP=$!
+else ${NO:+unshare -n} "${PK:-$K}/fsrvk" "$GPU" /tmp play "$C" "$R" "$W" "$H" "$s" & GP=$!; fi; wait $GP; wait $GP 2>/dev/null; GP=; chvt 2 2>/dev/null; chvt 1 2>/dev/null

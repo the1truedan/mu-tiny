@@ -142,6 +142,9 @@ class FsrGL:
     g.glBindFramebuffer(0x8D40, s.f[1]); g.glUseProgram(s.pr); g.glBindTexture(0xDE1, s.t[1]); g.glDrawArrays(5, 0, 4); g.glFinish()
     t2 = time.perf_counter(); return 1000 * (t1 - t0), 1000 * (t2 - t1)
 
+  def run_easu(s):   # EASU only (no RCAS sharpen), result in FBO 0
+    g = s.gl; g.glBindFramebuffer(0x8D40, s.f[0]); g.glUseProgram(s.pe); g.glBindTexture(0xDE1, s.t[0]); g.glDrawArrays(5, 0, 4); g.glFinish()
+
   def read(s, which):
     g = s.gl; buf = C.create_string_buffer(s.W * s.H * 4); g.glBindFramebuffer(0x8D40, s.f[which]); g.glReadPixels(0, 0, s.W, s.H, 0x1908, 0x1401, buf)
     err = g.glGetError(); assert not err, hex(err); return buf.raw

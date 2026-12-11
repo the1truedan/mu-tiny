@@ -52,3 +52,28 @@ read by mu_caps.py (`gpu_math.glcompute_gflops`, tool "gles matmul"), the home s
 - The Kepler does 50 GFLOPS through GLES3, against 28.7 GFLOPS from OpenCL (rusticl, kit kernel) on the same card.
 - The Ironlake matmul is fetch-bound (2 texture reads per 4 multiply-adds): 3 GFLOPS of its 17.9 GFLOPS shader peak, and below
   its own CPU. It still adds a second engine that runs while the CPU works. Next for it: 2 outputs per fragment in RG8+BA8 halves.
+
+# GLES2 step 3: the GLES2 game player (Dan 12/11)
+Code: `usb/ext/gles2/glplay.py` (libretro host after prototypes/carts/play.py): core -> GLES2 texture -> GPU scale -> read back ->
+/dev/fb0, 4:3 centred; keys via evdev (joypad + libretro keyboard callback), SHUTDOWN, hold-ESC like fsrvk, ALSA sound pacing.
+XRGB8888 frames go up as raw BGRX bytes; FSR 1's luma weights R and B equally, so the output comes back in the panel's BGRX order.
+Wired in: `mu_dek.sh` (no Vulkan GPU -> the DEK menu through glplay at 50 fps; `MU_GLPLAY=0` keeps fsrvk on lavapipe) and
+`mu_play.sh` (no Vulkan GPU -> emulator picks through glplay; core presets are not read by it yet). `GLPLAY_MODE=fsr|easu|sharp`.
+
+E6410 (Ironlake), NES cart 256x240, 8 s each, ms per frame:
+| Mode | Output | GPU | Copy out | Result |
+|---|---|---|---|---|
+| sharp (one-pass sharp bilinear, GPU) | 1066x800 | 3.4 | 11.5 | **60 fps, 1 late of 480** |
+| sharp | 800x600 | 2.4 | 6.9 | 60 fps, 1 late |
+| easu (FSR 1 without RCAS) | 800x600 | 24.9 | 6.9 | about 31 fps |
+| fsr (EASU + RCAS) | 800x600 | 30.5 | 6.9 | about 27 fps |
+| easu | 1066x800 | 43.2 | 11.2 | about 18 fps |
+| fsr | 1066x800 | 53.0 | 11.2 | 15.3 fps |
+| cpu nearest (numpy, no GPU) | 1066x800 | 33.4 (CPU) | 1.5 | 27.6 fps |
+
+Full flow on the E6410 with sound: DEK menu 50.0 fps (GPU 3.2 ms, copy 11.4 ms, 0 late, 0 underruns), was 5 fps on lavapipe;
+`mu_play.sh nes` pick 60.0 fps, 0 late, 0 underruns.
+
+- Default is sharp: the Ironlake does FSR 1 correctly (step 1) but not at 60 fps. FSR modes stay selectable for slow-rate titles.
+- The copy out (glReadPixels + framebuffer write, 11-12 ms at 1066x800) is now the biggest cost. Next: KMS scanout from a GBM
+  surface (no read back), which also frees time for EASU.

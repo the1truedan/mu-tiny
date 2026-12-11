@@ -240,7 +240,7 @@ def others_running():
         if not p.isdigit() or int(p) == os.getpid(): continue
         try: cl = open(f"/proc/{p}/cmdline", "rb").read()
         except OSError: continue
-        if b"fsrvk" in cl or b"mu_menu.py" in cl: return True
+        if b"fsrvk" in cl or b"mu_menu.py" in cl or b"glplay.py" in cl: return True
     return False
 
 

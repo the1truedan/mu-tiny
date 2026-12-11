@@ -18,6 +18,9 @@ M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; D=$M/dek/os; first=${DEK_BOOT:-1}
 if ! sh "$M/mu_vkcheck.sh"; then
 	{ [ -e "$M/deck_text_at_boot" ] || [ "${MU_DECK_CPU:-1}" = 0 ]; } && { sh "$M/mu_screen.sh" text; exec python3 "$M/mu_menu.py"; }
 	MU_GPU=${MU_GPU:-llvmpipe}; DEK_FPS=${DEK_FPS:-5}; DEK_OUTRES=${DEK_OUTRES:-960x600}   # Dan 12/11 "5fps menu is ok": E6410 i5 M 460 30 fps 1280x720 = 90% CPU, 20 fps 960x600 = 85%
+	# GLES2 player (ext/gles2/glplay.py, PLAN step 3, Dan 12/11 "turn on the gpu"): the menu on the GPU through GLES2 at the core's
+	# own 50 fps (E6410 Ironlake: sharp scale 3.5 ms + copy 12 ms a frame) instead of 5 fps on the CPU. MU_GLPLAY=0 keeps the CPU player.
+	[ "${MU_GLPLAY:-1}" = 1 ] && [ -f "$M/ext/gles2/glplay.py" ] && [ -e /dev/dri/renderD128 ] && { GLP=1; DEK_FPS=50; }
 fi
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; else GPU=$(sh "$M/mu_vkcheck.sh" -g) || GPU=Intel; fi   # AMD RADV too (Inspiron 5555, 12/10)
 # FSR 3.1 mid size: Intel Broadwell GT1 holds PAL 50 with 576x408 + FSR 1 (50.5 fps vs 43.9 at 768x544, 12/02); others 768x544
@@ -35,8 +38,10 @@ OH=$PH; OW=$((OH * 384 / 272 / 2 * 2)); [ "$OW" -gt "$PW" ] && { OW=$PW; OH=$((O
 DEK_RES=${DEK_RES:-320x200}; DEK_FPS=${DEK_FPS:-69.420}; OUTR=${DEK_OUTRES:-1280x720}
 [ "$OUTR" = panel ] || { OW=${OUTR%x*}; OH=${OUTR#*x}; [ "$OW" -gt "$PW" ] || [ "$OH" -gt "$PH" ] && { OW=$((PW / 2 * 2)); OH=$((PH / 2 * 2)); }; }
 MODE="$MODE ${DEK_RES} > ${OW}X${OH} @ ${DEK_FPS}"
+[ -n "${GLP:-}" ] && MODE="GLES2 $(echo "${GLPLAY_MODE:-sharp}" | tr a-z A-Z) ON THE GPU @ 50"
 CARD=$(sed -n 's/^defaults.pcm.card //p' /etc/asound.conf 2>/dev/null); CARD=${CARD:-0}   # the card aplay really uses
 AUD=$(aplay -l 2>/dev/null | grep -m1 "^card $CARD:" | sed 's/^card [0-9]*: //; s/, device.*//' | cut -c1-32 | tr a-z A-Z); [ -n "$AUD" ] || AUD="NO SOUND CARD FOUND"
+aplay -l 2>/dev/null | grep -q "^card " && AUDC=1   # glplay: sound only when there is a card
 CSS=$D/css/c64.dekcss:$D/css/hellfire.dekcss:$D/css/neoncity.dekcss:$D/css/augment.dekcss:$D/css/nanovisor.dekcss
 sh "$M/mu_unmute.sh" 2>/dev/null
 # LAN beacon for the menu's VHS tape + DANPARTY page (Dan 12/02): one tiny process, single-instance via /tmp/mu_lan.pid
@@ -47,9 +52,11 @@ mkdir -p "$M/reports"; BLV=; [ "${first:-1}" != 0 ] && [ "$(cut -d. -f1 /proc/up
 sh "$M/mu_screen.sh" game   # menu and games own the whole screen, no console text under them (Dan 12/06)
 while :; do
 	rm -f /tmp/dek_choice
+	if [ -n "${GLP:-}" ]; then set -- python3 -I "$M/ext/gles2/glplay.py" "$D/dekmenu.so" "$D/menu.dek" --mode "${GLPLAY_MODE:-sharp}"; [ -n "${AUDC:-}" ] && set -- "$@" --sound default
+	else set -- "$K/fsrvk" "$GPU" /tmp play "$D/dekmenu.so" "$D/menu.dek" "$OW" "$OH" 86400; fi
 	env LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin DEKHOME=$M DEKCSS=$CSS DEK_THEME=${DEK_THEME:-1} \
 		DEK_BOOT=$first DEK_RES=$DEK_RES DEK_FPS=$DEK_FPS PACE_HZ=$DEK_FPS DEK_OUT="${OW}X${OH}" DEK_AUDIO="AUDIO: $AUD" $UPV DEK_FONT=/tmp/dek_font.psf DEK_MODE="$MODE" DEK_GPU="$GPU" NOSTATS=1 ESCHOLD=1 WARM=0 TITLE=DEK DEK_MOUSE=${DEK_MOUSE:-1} $BLV \
-		"$K/fsrvk" "$GPU" /tmp play "$D/dekmenu.so" "$D/menu.dek" "$OW" "$OH" 86400 > /tmp/dek_play.log 2>&1 &
+		"$@" > /tmp/dek_play.log 2>&1 &
 	pp=$!; wait $pp; wait $pp 2>/dev/null; pp=
 	[ $stopped = 1 ] && exit 0
 	first=0; BLV=; c=$(cat /tmp/dek_choice 2>/dev/null)
