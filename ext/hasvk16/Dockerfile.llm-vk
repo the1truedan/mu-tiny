@@ -1,0 +1,6 @@
+FROM mu/llm-vk:edge
+# hasvk16 (Dan 12/10): Mesa 26.1.6 hasvk with 16-bit storage on Haswell (mu-tiny ext/hasvk16, 3-line patch), replacing the
+# stock hasvk at the path its ICD json already names. HD 4400 then runs llama.cpp Vulkan; use -ub 64 (i915 heartbeat).
+COPY libvulkan_intel_hasvk.so /usr/lib/libvulkan_intel_hasvk.so
+RUN grep -o '"library_path": *"[^"]*"' /usr/share/vulkan/icd.d/intel_hasvk_icd.x86_64.json && echo "hasvk16 mesa-26.1.6 hsw_16bit_storage_step1" >> /etc/mu-llm-vk.pkgs
+LABEL org.mutiny.dek="llm-vk" org.mutiny.hasvk16="16-bit storage on Haswell (HD 4400): use -ub 64"
