@@ -16,8 +16,8 @@ fi
 HOLD=$(sh "$K/mu_hold.sh" hold $$ 2>/dev/null)
 bench() {	# bench DEVICE_INDEX|cpu MODEL EXTRA...: prints "pp tg" or nothing; the device line goes to $E
 	i=$1; m=$2; shift 2
-	if [ "$i" = cpu ]; then env=; a="-ngl 0 -dev none"; else env="-e GGML_VK_VISIBLE_DEVICES=$i"; a="-ngl 99"; fi
-	docker run --rm --device /dev/dri $env -v "$MD:/b:ro" $IMG llama-bench -m "/b/$m" $a -t "$T" -p 512 -n 128 -r 2 -o md "$@" 2>"$E" |
+	if [ "$i" = cpu ]; then env=; a="-ngl 0 -dev none"; dri=; else env="-e GGML_VK_VISIBLE_DEVICES=$i"; a="-ngl 99"; dri="--device /dev/dri"; fi
+	docker run --rm $dri $env -v "$MD:/b:ro" $IMG llama-bench -m "/b/$m" $a -t "$T" -p 512 -n 128 -r 2 -o md "$@" 2>"$E" |
 		awk -F"|" 'NF>4{t=$(NF-2); gsub(/ /,"",t); split($(NF-1),v," ")} t=="pp512"{p=v[1]} t=="tg128"{g=v[1]} END{if(p!=""&&g!="")printf "%.1f %.1f\n",p,g}'; }
 : > "$OUT.new"
 docker run --rm --device /dev/dri $IMG llama-bench --list-devices 2>&1 | grep -a "^ggml_vulkan: [0-9] =" > /tmp/llmvk.dev
