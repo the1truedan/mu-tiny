@@ -7,6 +7,8 @@
 # it starts. Prints "TIDY docker free A -> B MB". With --need MB: exit 2 (TIDY_SHORT) if still under MB free afterwards.
 # mu_job.sh step() runs it after every job (MU_TIDY=0 turns that off). Run as root.
 set -u
+# .no_tidy next to this script = never tidy on this host (service boxes such as the NUC: pihole, LiteLLM; Dan 12/10)
+[ -f "$(cd "$(dirname "$0")" && pwd)/.no_tidy" ] && { echo "TIDY off on this host (.no_tidy)"; exit 0; }
 KEEP=${MU_KEEP:-"mu/llm-vk:edge alpine:edge"}
 R=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null) || { echo "TIDY no docker"; exit 0; }
 free() { df -m "$R" | awk 'NR==2{print $4}'; }
