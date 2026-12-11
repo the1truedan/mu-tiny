@@ -78,7 +78,9 @@ def run(dev, n=1024):
     dt = (time.time() - t) / reps
     return {"ok": ok, "gflops": round(2 * n ** 3 / dt / 1e9, 1)}
 
-GPU = C.c_uint64(0xFFFFFFFF if os.environ.get("MU_CL_ALL") else 1 << 2)  # MU_CL_ALL=1: test on llvmpipe
+# GPU or CUSTOM: rusticl lists older GPUs it cannot make fully conformant as CL_DEVICE_TYPE_CUSTOM, not GPU (AMD Kabini GCN 1.1
+# on the Inspiron 5555, 12/10: "radeonsi, kabini, ACO", type 16, and the probe said "no OpenCL GPU"). CPU devices stay out.
+GPU = C.c_uint64(0xFFFFFFFF if os.environ.get("MU_CL_ALL") else (1 << 2) | (1 << 4))  # MU_CL_ALL=1: test on llvmpipe too
 nplat = C.c_uint(0); cl.clGetPlatformIDs(0, None, C.byref(nplat))
 plats = (P * max(nplat.value, 1))(); cl.clGetPlatformIDs(nplat.value, plats, None)
 seen = 0
@@ -89,6 +91,7 @@ for pl in plats[:nplat.value]:
     devs = (P * nd.value)(); cl.clGetDeviceIDs(P(pl), GPU, nd.value, devs, None)
     for dv in devs:
         seen += 1
+        if not os.environ.get("MU_CL_ALL") and "llvmpipe" in info(dv, 0x102B): continue
         r = {"vendor": VEND.get(info(dv, 0x1001, "u32"), "OTHER"), "name": info(dv, 0x102B), "driver": info(dv, 0x102D)}
         try:
             r.update(run(dv))

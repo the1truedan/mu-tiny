@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# igpu_bench.py: what an old Intel iGPU still computes with no Vulkan, no OpenCL, no X (Dan 12/09, E6410 Ironlake Gen5:
+# igpu_bench.py: what an old Intel (or AMD, 12/10) iGPU still computes with no Vulkan, no OpenCL, no X (Dan 12/09, E6410 Ironlake Gen5:
 # "MINI mu-tiny capability test ... driver side step for direct gpu access"). EGL on a GBM device opened straight on the
 # DRM render node (same path as mu_demo_gl.py), OpenGL ES 2, fragment shaders into an offscreen framebuffer:
 #   ALU    shader math: N fused multiply-adds per pixel on vec4, GFLOPS from GPU time (glFinish), result checked vs numpy
@@ -18,7 +18,9 @@ VEN = {"0x10de": "nvidia", "0x8086": "intel", "0x1002": "amd"}
 nodes = [(VEN.get(open(f"/sys/class/drm/{n}/device/vendor").read().strip(), "?"), "/dev/dri/" + n)
          for n in sorted(os.listdir("/sys/class/drm")) if n.startswith("renderD")]
 if not nodes: sys.exit("PLAY|IGPU no DRM render node")
-pick = nodes[0] if GPU == "auto" else next((x for x in nodes if x[0] == GPU), None) or sys.exit(f"PLAY|IGPU no {GPU} node in {nodes}")
+# auto: Intel first, then AMD, then whatever is there (Inspiron 5555 A8-7410: AMD only, and "--gpu intel" said "no intel node", 12/10)
+if GPU == "auto": pick = next((x for v in ("intel", "amd", "nvidia") for x in nodes if x[0] == v), nodes[0])
+else: pick = next((x for x in nodes if x[0] == GPU), None) or sys.exit(f"PLAY|IGPU no {GPU} node in {nodes}")
 
 gbm = C.CDLL("libgbm.so.1"); egl = C.CDLL("libEGL.so.1"); gl = C.CDLL("libGLESv2.so.2"); P = C.c_void_p
 gbm.gbm_create_device.restype = P; gbm.gbm_create_device.argtypes = [C.c_int]
@@ -111,8 +113,10 @@ t_tex = run(pt, 50, set_t); gtex = N * N * 8 / t_tex / 1e9
 # DEC: VA-API profiles (vainfo) and timed decode of clips this box encodes itself (ffmpeg testsrc2, 10 s): CPU vs the GPU's
 # video engine. Missing tools come from apk when the box is online (RAM only; libva-intel-driver = i965 for Gen4-9).
 def have(c): return subprocess.run(["sh", "-c", f"command -v {c}"], capture_output=True).returncode == 0
-if not (have("vainfo") and have("ffmpeg")) and os.geteuid() == 0:
-    subprocess.run(["apk", "add", "-q", "libva-intel-driver", "libva-utils", "ffmpeg"], capture_output=True, timeout=600)
+# VA driver by vendor: Intel Gen4-9 = i965 (libva-intel-driver); AMD and NVIDIA = Mesa gallium (radeonsi / nouveau: mesa-va-gallium)
+VADRV = {"intel": "libva-intel-driver", "amd": "mesa-va-gallium", "nvidia": "mesa-va-gallium"}.get(pick[0], "mesa-va-gallium")
+if os.geteuid() == 0 and not (have("vainfo") and have("ffmpeg") and subprocess.run(["apk", "info", "-e", VADRV], capture_output=True).returncode == 0):
+    subprocess.run(["apk", "add", "-q", VADRV, "libva-utils", "ffmpeg"], capture_output=True, timeout=600)
 dec, decl = "vainfo not on this box (offline?)", []
 if have("vainfo"):
     r = subprocess.run(["vainfo", "--display", "drm", "--device", pick[1]], capture_output=True, text=True, timeout=30).stdout
@@ -133,13 +137,24 @@ if have("ffmpeg"):
         gpu = fps(["-hwaccel", "vaapi", "-hwaccel_device", pick[1], "-hwaccel_output_format", "vaapi", "-i", f], 300)
         decl.append(f"{name}: CPU {cpu:.0f} fps / GPU {gpu:.0f} fps" if cpu and gpu else f"{name}: CPU {cpu and round(cpu)} fps / GPU {'failed' if not gpu else round(gpu)}")
 
+# CL: the same card through OpenCL (Mesa rusticl, mu_cl_probe.py: 1024^2 float32 matmul on the card, checked against numpy)
+cl = "mu_cl_probe.py not in the kit"
+if os.path.exists(f"{KIT}/mu_cl_probe.py"):
+    import json
+    try:
+        o = subprocess.run([sys.executable, f"{KIT}/mu_cl_probe.py"], capture_output=True, text=True, timeout=180).stdout.splitlines()
+        rs = [json.loads(l) for l in o if l.startswith("{")]
+        ok = [r for r in rs if r.get("ok")]
+        cl = (f"matmul {ok[0]['gflops']} GFLOPS, check vs numpy OK ({ok[0]['name'][:60]})" if ok else
+              "; ".join(str(r.get("why") or r.get("error")) for r in rs)[:120] or "no answer")
+    except (subprocess.TimeoutExpired, ValueError) as e: cl = f"probe failed: {e}"[:120]
 host = socket.gethostname()
 rep = [f"host       {host}", f"gpu node   {pick[1]} ({pick[0]})", f"renderer   {REN}", f"GLES       {VER}",
        f"extensions {len(EXT)}; float textures {'yes' if 'GL_OES_texture_float' in EXT else 'no'}; half float {'yes' if 'GL_OES_texture_half_float' in EXT else 'no'}",
        f"ALU        {gflops:.2f} GFLOPS ({N}x{N} px, {K} vec4 FMA/px, {t_alu * 1e3:.2f} ms/pass); check vs numpy: {'OK' if alu_ok else 'MISMATCH'} (mean err {err:.2f}/255)",
        f"CPU numpy  same math {cpu_alu:.2f} GFLOPS (GPU is {gflops / cpu_alu:.1f}x); float32 matmul 1024^2 {cpu_mm:.2f} GFLOPS (GPU is {gflops / cpu_mm:.2f}x)",
-       f"FILL       {mpix:.0f} Mpixel/s", f"TEX        {gtex:.2f} Gtexel/s (8 taps/px, RGBA8 1024^2)", f"DEC        {dec}"] + [f"DECODE     {d}" for d in decl]
+       f"OPENCL     {cl}", f"FILL       {mpix:.0f} Mpixel/s", f"TEX        {gtex:.2f} Gtexel/s (8 taps/px, RGBA8 1024^2)", f"DEC        {dec}"] + [f"DECODE     {d}" for d in decl]
 os.makedirs(f"{KIT}/reports", exist_ok=True)
 with open(f"{KIT}/reports/{host}.igpu.txt", "w") as f: f.write(time.strftime("%F %T") + "\n" + "\n".join(rep) + "\n")
 print("\n".join(rep))
-print(f"PLAY|IGPU {REN.split('(')[0].strip()[:28]}: {gflops:.1f} GFLOPS {'OK' if alu_ok else 'BAD'}, {mpix:.0f} Mpix/s, {gtex:.2f} Gtex/s; numpy {cpu_alu:.1f}/{cpu_mm:.1f} GFLOPS")
+print(f"PLAY|IGPU {REN.split('(')[0].strip()[:28]}: {gflops:.1f} GFLOPS {'OK' if alu_ok else 'BAD'}, {mpix:.0f} Mpix/s, {gtex:.2f} Gtex/s; numpy {cpu_alu:.1f}/{cpu_mm:.1f} GFLOPS; CL {cl.split(',')[0][:30]}")
