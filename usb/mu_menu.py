@@ -32,11 +32,27 @@ def grab(fds, on):
     for f in fds:
         try: fcntl.ioctl(f, 0x40044590, on)
         except OSError: pass
+def lan_line():   # Dan 12/11: this node's uptime + how many mu nodes are READY for compute jobs (mu_lan.py writes /tmp/mu_lan.txt)
+    def up(x):
+        x = int(x)
+        return "?" if x < 0 else f"{x // 60}M" if x < 3600 else f"{x // 3600}H{x % 3600 // 60:02d}" if x < 86400 else f"{x // 86400}D{x % 86400 // 3600:02d}H"
+    me, peers = None, []
+    try:
+        for l in open("/tmp/mu_lan.txt"):
+            f = l.split()
+            if f[:1] == ["M"] and len(f) >= 3: me = f
+            elif f[:1] == ["P"] and len(f) >= 4: peers.append(f)
+    except (OSError, ValueError): pass
+    ready = sum(1 for f in peers if len(f) >= 6 and f[5] == "READY" and int(f[3]) <= 10)
+    names = " ".join(f"{re.sub(r'[^A-Z0-9.-]', '', f[1])[:12]}:{f[5][:1] if len(f) >= 6 else '?'}" for f in peers[:5])
+    try: mine = f"UP {up(me[1])} {me[2]}" if me else f"UP {up(float(open('/proc/uptime').read().split()[0]))}"
+    except (OSError, ValueError): mine = "UP ?"
+    return f"{mine}   MU NODES READY {ready}/{len(peers)}  {names}"[:100]
 def draw(tty, L, i, s, m):
     tty.write("\033[0m\033[2J\033[H\033[44;96m\n    **** M.U.T.I.N.Y. LAUNCHER ****\033[K\n\033[K\n")
     for n, (t, _) in enumerate(L): tty.write(("\033[46;97m" if n == i else "\033[44;96m") + f"    {n + 1:>2}  {t:<52}\033[44;96m\033[K\n")
     cm = subprocess.run(["sh", f"{HERE}/mu_cm.sh", "status"], capture_output=True, text=True).stdout.strip() or "?"
-    tty.write(f"\033[K\n    SIZE  < {SIZES[s]} >     PICTURE (M)  {MODES[m][1]}     C SEE 'EM: " + ("\033[41;97m" if "on" in cm else "") + f"{cm.upper()}\033[44;96m\033[K\n\033[K\n    ENTER PLAYS   ESC LEAVES\033[K\n    IN A GAME: ESC QUITS (HOLD IT IN FREEDOOM AND DISCS)  F11 MUTES  F9 STATS  CTRL+ALT+Q ALWAYS QUITS\033[K\n    WSAD OR ARROWS MOVE  SPACE=B  L=A  J=Y  I=X  Q E=SHOULDERS  ENTER=START  TAB=SELECT\033[K\n    FREEDOOM: WSAD, ARROWS TURN, CTRL FIRE, SPACE OR E USE, SHIFT RUN, ESC MENU\033[K\n\033[K\n    {last[:150]}\033[K\n    READY.\033[0m\033[K\n"); tty.flush()
+    tty.write(f"\033[K\n    SIZE  < {SIZES[s]} >     PICTURE (M)  {MODES[m][1]}     C SEE 'EM: " + ("\033[41;97m" if "on" in cm else "") + f"{cm.upper()}\033[44;96m\033[K\n\033[K\n    ENTER PLAYS   ESC LEAVES\033[K\n    IN A GAME: ESC QUITS (HOLD IT IN FREEDOOM AND DISCS)  F11 MUTES  F9 STATS  CTRL+ALT+Q ALWAYS QUITS\033[K\n    WSAD OR ARROWS MOVE  SPACE=B  L=A  J=Y  I=X  Q E=SHOULDERS  ENTER=START  TAB=SELECT\033[K\n    FREEDOOM: WSAD, ARROWS TURN, CTRL FIRE, SPACE OR E USE, SHIFT RUN, ESC MENU\033[K\n\033[K\n    {last[:150]}\033[K\n    {lan_line()}\033[K\n    READY.\033[0m\033[K\n"); tty.flush()
 JOBS = [("NUMPY GFLOPS", "numpy"), ("STICK SPEED", "disk"), ("SMOKE TEST", "smoke"), ("PWNED + GPU COMPUTE", "pwned")]
 def compute():   # Dan 12/06: compute instructions + job logs. Logs: MU-USER/jobs (any PC can open it), else MUDATA mu/jobs
     tty = open("/dev/tty1", "w"); fds = kbds(); grab(fds, 1); msg = ""

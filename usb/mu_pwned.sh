@@ -112,7 +112,7 @@ FSRTAG=""; PLAYTAG=""; [ -f "$HERE/fsr/emu/MUTINY.NES" ] && PLAYTAG="SHIFT+1 NES
 	if [ -z "$fail" ]; then
 		big PWNED; echo
 		[ -n "$bonus" ] && printf '%b    BONUS PWNED:%s %b\n' "$B" "$bonus" "$R"
-		printf '%b\n    ALL YOUR HARDWARE ARE BELONG TO US.  MOTHBALLED UNIT, NOW NETWORKED YIELD.\n\n    PRESS SHIFT+D FOR THE GPU DEMO%s.  ESC STOPS IT.\n    %s\n\n    READY.%b\n' "$B" "$FSRTAG" "$PLAYTAG" "$R"
+		printf '%b\n    ALL UR MOTH-BALLED UNITS BELONG TO µS.  (µS = MICROSECONDS. NOW NETWORKED YIELD.)\n\n    PRESS SHIFT+D FOR THE GPU DEMO%s.  ESC STOPS IT.\n    %s\n\n    READY.%b\n' "$B" "$FSRTAG" "$PLAYTAG" "$R"
 	else
 		big NOT; echo
 		printf '%b    MISSING:%s   (see lines marked --)\n\n    READY.%b\n' "$B" "$fail" "$R"

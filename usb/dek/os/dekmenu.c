@@ -166,13 +166,19 @@ static const int dimpal[5] = {0, 6, 9, 11, 12};
 static void stripes(void) { uint32_t r = 0x9e3779b9u * (uint32_t)(T / 20 + 1); for (int y = 0; y < FH;) { r = r * 1664525u + 1013904223u; uint32_t c = dek_pal[dimpal[(r >> 24) % 5]]; int run = 8 + (r >> 8) % 24; for (int k = 0; k < run && y < FH; k++, y++) for (int x = 0; x < FW; x++) if (x < SX || x >= SX + 320 || y < SY || y >= SY + 200) fb[y * FW + x] = c; } }
 
 // ---------- LAN (mu_lan.py writes /tmp/mu_lan.txt; Dan 12/02 VHS tape "DAYS LATE = nodes seen") ----------
-typedef struct { char host[25], ip[16]; int age; } Peer; static Peer peer[16]; static int npeer;
+typedef struct { char host[25], ip[16], st[6]; int age, ram; long up; } Peer; static Peer peer[16]; static int npeer, nready;
 typedef struct { char hp[33], nodes[8]; } Clu; static Clu clu[8]; static int nclu; static char myhost[25];
+static long myup = -1; static char myst[6] = "?"; static int myram;   // Dan 12/11: uptime + how many mu nodes are READY for compute jobs
+static void fmt_up(long s, char* o) {   // 5 chars at most: 42M, 23H59, 3D04H
+  if (s < 0) snprintf(o, 8, "?"); else if (s < 3600) snprintf(o, 8, "%ldM", s / 60); else if (s < 86400) snprintf(o, 8, "%ldH%02ld", s / 3600, s % 3600 / 60);
+  else snprintf(o, 8, "%ldD%02ldH", s / 86400 > 99 ? 99 : s / 86400, s % 86400 / 3600); }
 static void lan_read(void) {
   static long next; if (T < next) return; next = T + FPS;
-  const char* p = getenv("MU_LAN_OUT"); FILE* f = fopen(p ? p : "/tmp/mu_lan.txt", "r"); char l[128]; npeer = nclu = 0; if (!f) return;
+  const char* p = getenv("MU_LAN_OUT"); FILE* f = fopen(p ? p : "/tmp/mu_lan.txt", "r"); char l[128]; npeer = nclu = nready = 0; if (!f) return;
   while (fgets(l, sizeof l, f)) {
-    if (l[0] == 'P' && npeer < 16 && sscanf(l, "P %24s %15s %d", peer[npeer].host, peer[npeer].ip, &peer[npeer].age) == 3) npeer++;
+    if (l[0] == 'M') sscanf(l, "M %ld %5s %d", &myup, myst, &myram);
+    else if (l[0] == 'P' && npeer < 16) { Peer* q = &peer[npeer]; q->up = -1; q->ram = 0; strcpy(q->st, "?");
+      if (sscanf(l, "P %24s %15s %d %ld %5s %d", q->host, q->ip, &q->age, &q->up, q->st, &q->ram) >= 3) { if (!strcmp(q->st, "READY") && q->age <= 10) nready++; npeer++; } }
     else if (l[0] == 'T' && nclu < 8 && sscanf(l, "T %32s %7s", clu[nclu].hp, clu[nclu].nodes) == 2) nclu++; }
   fclose(f);
 }
@@ -188,10 +194,11 @@ static void lan_page(void) {
   ctext(SY + 4, "DANPARTY: BE KIND, REWIND", TH.titlec, 1);
   if (on) sprite(sprk("vhs"), SX + 320 - 60, SY + 18, 2);
   snprintf(l, 48, "DAYS LATE = %d", npeer); at(1, 3, l, on ? TH.accent : TH.text);
-  snprintf(l, 48, "THIS NODE: %.24s", myhost); at(1, 4, l, TH.dim);
-  at(1, 6, "NODES ON THE LAN:", TH.text);
+  char u[8]; fmt_up(myup, u); snprintf(l, 48, "THIS NODE: %.16s UP %s %s", myhost, u, myst); at(1, 4, l, TH.dim);
+  snprintf(l, 48, "NODES ON THE LAN: %d READY FOR JOBS", nready); at(1, 6, l, TH.text);
   if (!npeer) at(2, 7, "NONE HEARD YET", TH.dim);
-  for (int i = 0; i < npeer && i < 7; i++) { snprintf(l, 48, "%-18.18s %-15.15s", peer[i].host, peer[i].ip); at(2, 7 + i, l, peer[i].age > 10 ? TH.dim : TH.text); }
+  for (int i = 0; i < npeer && i < 7; i++) { fmt_up(peer[i].up, u); snprintf(l, 48, "%-10.10s %-13.13s %5s %-5.5s", peer[i].host, peer[i].ip, u, peer[i].st);
+    at(2, 7 + i, l, peer[i].age > 10 ? TH.dim : !strcmp(peer[i].st, "READY") ? TH.accent : TH.text); }
   at(1, 15, "TDARR CLUSTERS:", TH.text);
   if (!nclu) at(2, 16, "NONE FOUND (NO SERVER ON :8266)", TH.dim);
   for (int i = 0; i < nclu && i < 5; i++) { snprintf(l, 48, "%-24.24s NODES %.7s", clu[i].hp, clu[i].nodes); at(2, 16 + i, l, TH.text); }
@@ -325,7 +332,9 @@ static void menu_page(void) {
     const char* nt = !strcmp(it[sel].cmd, "@lan") ? ln : it[sel].note[0] ? it[sel].note : (it[sel].ok ? "READY" : "NOT HERE");
     int w = (SX + 320 - (bx - 4)) / 8; char l[64]; snprintf(l, 64, "%.*s", w < 63 ? w : 63, nt); text(bx - 4, by + sh + 8, l, it[sel].ok ? TH.accent : TH.dim, 1); }
   at(1, 21, "ENTER PLAYS  TAB THEME  HOLD ESC: SHELL", TH.dim);
-  char l[64]; snprintf(l, 64, "THEME: %.12s", TH.name); at(1, 22, l, TH.dim); lan_badge();
+  char l[64], u[8]; fmt_up(myup, u);   // row 22 alternates every 4 s: the theme, then uptime + mu nodes READY for jobs (Dan 12/11)
+  if ((T / (FPS * 4)) & 1) snprintf(l, 64, "UP %s READY %d/%d", u, nready, npeer); else snprintf(l, 64, "THEME: %.12s", TH.name);
+  at(1, 22, l, TH.dim); lan_badge();
   if (status[0] && T - statusT < FPS * 4) at(1, 23, status, TH.accent); else cursor(1, 23);
   int tl = tlen(TH.ticker) * 8, off = (int)((T * 2) % (tl ? tl : 1)); const int ty = FH - SY - 200 >= 20 ? FH - 22 : SY + 192;   // in the bottom border, or (DEK_RES=320x200, no border) on screen row 24 under the status line
   for (int k = 0; k < 2; k++) text(SX - off + k * tl, ty, TH.ticker, TH.accent, 1);

@@ -2,8 +2,11 @@
 """mu_lan.py: who else is on the LAN, for the DEK menu's VHS tape ("DAYS LATE = N", Dan 12/02) and DANPARTY.
 Every node running it says "MUTINY1 <hostname>" by UDP broadcast every 5 s and listens for the others.
 Every 30 s it asks each candidate Tdarr server (TDARR list + every peer seen) for its status and node count.
-Writes /tmp/mu_lan.txt (atomic) every 2 s, read by dekmenu once a second:
-  P <HOST> <ip> <seconds since last heard>
+Writes /tmp/mu_lan.txt (atomic) every 2 s, read by dekmenu and mu_menu.py once a second:
+  M <uptime s> <READY|BUSY> <RAM GB>                         this node (Dan 12/11: uptime + nodes ready for compute jobs)
+  P <HOST> <ip> <seconds since last heard> <uptime s> <READY|BUSY|?> <RAM GB>
+Beacon "MUTINY2 <host> <uptime s> <READY|BUSY> <RAM GB>"; an old node's "MUTINY1 <host>" still counts (state ?).
+BUSY = a mu_job step, a bench, or a screen hold (/run/mu-hold) is running; READY = free for a compute job.
   T <host:port> <nodes or ?>
 One process, stdlib only, sleeps in select(): no measurable CPU. Peer names are untrusted: A-Z 0-9 - . only, 24 chars.
 Env: MU_LAN_PORT=47474  TDARR="192.168.1.2:8266 other:8266"  MU_LAN_OUT=/tmp/mu_lan.txt
@@ -26,6 +29,27 @@ TDARR = os.environ.get("TDARR", "192.168.1.2:8266").split()
 SAY, WRITE, TD, GONE = 5, 2, 30, 20     # seconds: beacon, file, Tdarr check, forget a silent peer
 
 def clean(s): return re.sub(r"[^A-Z0-9.-]", "", s.upper())[:24] or "?"
+
+def uptime():
+    try: return int(float(open("/proc/uptime").read().split()[0]))
+    except (OSError, ValueError, IndexError): return 0
+
+def ram_gb():
+    try:
+        for l in open("/proc/meminfo"):
+            if l.startswith("MemTotal:"): return max(1, round(int(l.split()[1]) / 1048576))
+    except (OSError, ValueError): pass
+    return 0
+
+def state():   # READY = free for a compute job; BUSY = a job step, bench or screen hold is running
+    if os.path.exists("/run/mu-hold"): return "BUSY"
+    if bench_on(): return "BUSY"
+    for p in os.listdir("/proc"):
+        if not p.isdigit(): continue
+        try: cl = open(f"/proc/{p}/cmdline", "rb").read()
+        except OSError: continue
+        if b"mu_job.sh" in cl or b"llama-bench" in cl or b"llama-cli" in cl: return "BUSY"
+    return "READY"
 
 def tdarr(hp):
     try:
@@ -171,12 +195,14 @@ def main():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     s.bind(("", PORT))
-    peers, clusters = {}, {}     # ip -> (host, last heard); host:port -> nodes
+    peers, clusters = {}, {}     # ip -> (host, last heard, uptime then, state, RAM GB); host:port -> nodes
+    st, ram = "READY", ram_gb()
     t_say = t_write = t_td = 0.0
     while True:
         now = time.monotonic()
         if now >= t_say:
-            try: s.sendto(f"MUTINY1 {me}".encode(), ("255.255.255.255", PORT))
+            st = state()
+            try: s.sendto(f"MUTINY2 {me} {uptime()} {st} {ram}".encode(), ("255.255.255.255", PORT))
             except OSError: pass     # no network yet: keep trying
             t_say = now + SAY
         if now >= t_td:
@@ -186,16 +212,19 @@ def main():
                 if n is not None: clusters[hp] = n
             t_td = time.monotonic() + TD
         if now >= t_write:
-            for ip in [ip for ip, (_, t) in peers.items() if now - t > GONE]: del peers[ip]
-            lines = [f"P {h} {ip} {int(now - t)}" for ip, (h, t) in sorted(peers.items())[:16]]
+            for ip in [ip for ip, v in peers.items() if now - v[1] > GONE]: del peers[ip]
+            lines = [f"M {uptime()} {st} {ram}"]
+            lines += [f"P {h} {ip} {int(now - t)} {up + int(now - t) if up >= 0 else -1} {ps} {pr}" for ip, (h, t, up, ps, pr) in sorted(peers.items())[:16]]
             lines += [f"T {re.sub(r'[^A-Za-z0-9.:-]', '', hp)[:32]} {n}" for hp, n in list(clusters.items())[:8]]
             tmp = OUT + ".new"
             with open(tmp, "w") as f: f.write("\n".join(lines) + "\n")
             os.replace(tmp, OUT); t_write = now + WRITE
         if select.select([s], [], [], 1.0)[0]:
-            data, (ip, _) = s.recvfrom(64)
-            m = re.fullmatch(rb"MUTINY1 (\S{1,40})", data)
-            if m and (ip in peers or len(peers) < 64) and clean(m.group(1).decode("ascii", "replace")) != me: peers[ip] = (clean(m.group(1).decode("ascii", "replace")), time.monotonic())
+            data, (ip, _) = s.recvfrom(128)
+            m = re.fullmatch(rb"MUTINY[12] (\S{1,40})(?: (\d{1,9}) (READY|BUSY) (\d{1,4}))?", data)
+            if m and (ip in peers or len(peers) < 64) and clean(m.group(1).decode("ascii", "replace")) != me:
+                up = int(m.group(2)) if m.group(2) else -1
+                peers[ip] = (clean(m.group(1).decode("ascii", "replace")), time.monotonic(), up, (m.group(3) or b"?").decode(), int(m.group(4) or 0))
 
 if __name__ == "__main__":
     sys.exit(main())

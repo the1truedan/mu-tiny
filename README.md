@@ -2,6 +2,8 @@
 
 **Mothballed Units Turned Into Networked Yield** · *µ's ¬ Q'B'N'R* (µ's Not Kubernetes)
 
+> **All ur moth-balled units belong to µs.** (Reads as "belong to us"; µs = microseconds.)
+
 <sub>repo: mu-tiny</sub>
 
 **GPU compute on Alpine Linux, with no libcuda.** µ-tiny is a small musl container and a USB kit. The kit makes an old x86-64 PC into a compute node.
