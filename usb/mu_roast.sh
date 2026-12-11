@@ -8,7 +8,9 @@ M=$(cd "$(dirname "$0")" && pwd)
 [ -f "$M/no_roast" ] && exit 0
 [ -f "$M/mu_roast.wav" ] && command -v aplay >/dev/null || exit 0
 sh "$M/mu_audio.sh" 2>/dev/null                       # the card with a live output (speakers unless a jack is in use)
-jack=$(amixer contents 2>/dev/null | grep -A2 -E "name='(Headphone|Headset|Front Headphone)[^']*Jack'" | grep -c "values=on")
+# Phantom jacks only say the connector exists and read "on" forever (Inspiron 5555: "Headset Mic Phantom Jack"), so they
+# never count as plugged in; that made the 12/10 Inspiron roast play at 40%.
+jack=$(amixer contents 2>/dev/null | grep -A2 "Jack'" | grep -E "name=|: values" | paste - - | grep -E "name='(Headphone|Headset|Front Headphone)[^']*Jack'" | grep -v Phantom | grep -c "values=on")
 if [ "${jack:-0}" -gt 0 ]; then
 	amixer -q sset Master 40% unmute 2>/dev/null; after=40%
 else

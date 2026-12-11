@@ -14,7 +14,8 @@ for n in $(sed -n 's/^ *\([0-9][0-9]*\) \[.*/\1/p' /proc/asound/cards 2>/dev/nul
 	j=$(amixer -c "$n" contents 2>/dev/null | grep -A2 "Jack'" | grep -E "name=|: values" | paste - - | sed -E "s/.*name='([^']*)'.*values=(on|off).*/\1=\2/")
 	usb=0; case "$(sed -n "s/^ *$n \[[^]]*\]: \([^ ]*\).*/\1/p" /proc/asound/cards)" in USB-Audio) usb=1 ;; esac
 	s=0; d=0; r=""
-	if echo "$j" | grep -qE "^(Headphone|Line Out|Front Headphone|Headset)[^=]*Jack=on$"; then s=4; r="jack plugged"
+	# Phantom jacks read "on" forever (connector exists, nothing sensed): never "plugged" (Inspiron 5555 Headset Mic Phantom Jack, 12/10)
+	if echo "$j" | grep -v Phantom | grep -qE "^(Headphone|Line Out|Front Headphone|Headset)[^=]*Jack=on$"; then s=4; r="jack plugged"
 	elif [ "$usb" = 1 ] && [ -z "$j" ]; then s=3; r="USB audio, no jack sensing"
 	elif echo "$j" | grep -q "^Speaker Phantom Jack=on$"; then s=2; r="built-in speaker"
 	elif p=$(echo "$j" | sed -n 's/^HDMI\/DP,pcm=\([0-9]*\) Jack=on$/\1/p' | head -1) && [ -n "$p" ]; then s=1; d=$p; r="HDMI/DP monitor on pcm $p"
