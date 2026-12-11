@@ -147,6 +147,9 @@ A=apkovl=LABEL=MUDATA:ext4:ovl/mu.apkovl.tar.gz
 K="console=ttyS0,115200 console=tty0 consoleblank=0${MU_IMG_KOPT:+ $MU_IMG_KOPT}"
 sed -i "s|^APPEND .*usb-storage.*|& $A $K|" "$T/boot/syslinux/syslinux.cfg"; sed -i "s|^linux\t.*usb-storage.*|& $A $K|" "$T/boot/grub/grub.cfg"
 grep -c "$A" "$T/boot/syslinux/syslinux.cfg" "$T/boot/grub/grub.cfg" | grep -q ':0' && { echo "boot line patch failed"; exit 1; }
+# a menu you can see: 5 s wait + a "show boot text" entry without quiet (Dan 12/11: UEFI Inspiron sat on a black screen)
+sh /src/tools/mu_bootmenu.sh "$T" || { echo "boot menu patch failed"; exit 1; }
+grep -q 'show boot text' "$T/boot/grub/grub.cfg" && grep -q 'show boot text' "$T/boot/syslinux/syslinux.cfg" || { echo "boot menu missing"; exit 1; }
 P1=$(( $(du -sm "$T" | cut -f1) + 64 )); [ "$P1" -ge 64 ] || P1=64
 rm -f /tmp/p1.img; mkfs.vfat -F 32 -n MU-TINY -C /tmp/p1.img $(( P1 * 1024 )) >/dev/null
 for f in $(ls -A "$T"); do mcopy -s -Q -i /tmp/p1.img "$T/$f" ::/; done
