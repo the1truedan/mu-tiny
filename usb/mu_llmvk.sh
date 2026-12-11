@@ -14,6 +14,8 @@ if ! docker image inspect $IMG >/dev/null 2>&1; then
 	gunzip -c "$t" | docker load | tail -1
 fi
 HOLD=$(sh "$K/mu_hold.sh" hold $$ 2>/dev/null)
+# docker's CPU is not in mu_watch's process tree, so a run that follows a GPU error line would read as a stall after 60 s: heartbeat
+( while :; do sleep 20; echo "llmvk running"; done ) & HB=$!
 bench() {	# bench DEVICE_INDEX|cpu MODEL EXTRA...: prints "pp tg" or nothing; the device line goes to $E
 	i=$1; m=$2; shift 2
 	if [ "$i" = cpu ]; then env=; a="-ngl 0 -dev none"; dri=; else env="-e GGML_VK_VISIBLE_DEVICES=$i"; a="-ngl 99"; dri="--device /dev/dri"; fi
@@ -34,5 +36,6 @@ for m in $MODELS; do
 		else echo "LLMVK $n $dev failed: $(grep -ai 'error\|fail\|lost\|hang' $E | head -1 | cut -c1-120)" >> "$OUT.new"; fi
 	done
 done
+kill $HB 2>/dev/null
 [ "$HOLD" = held ] && sh "$K/mu_hold.sh" release $$
 cat "$OUT.new"; mv "$OUT.new" "$OUT"
