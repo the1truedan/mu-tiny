@@ -114,9 +114,9 @@ t_tex = run(pt, 50, set_t); gtex = N * N * 8 / t_tex / 1e9
 # video engine. Missing tools come from apk when the box is online (RAM only; libva-intel-driver = i965 for Gen4-9).
 def have(c): return subprocess.run(["sh", "-c", f"command -v {c}"], capture_output=True).returncode == 0
 # VA driver by vendor: Intel Gen4-9 = i965 (libva-intel-driver); AMD and NVIDIA = Mesa gallium (radeonsi / nouveau: mesa-va-gallium)
-VADRV = {"intel": "libva-intel-driver", "amd": "mesa-va-gallium", "nvidia": "mesa-va-gallium"}.get(pick[0], "mesa-va-gallium")
-if os.geteuid() == 0 and not (have("vainfo") and have("ffmpeg") and subprocess.run(["apk", "info", "-e", VADRV], capture_output=True).returncode == 0):
-    subprocess.run(["apk", "add", "-q", VADRV, "libva-utils", "ffmpeg"], capture_output=True, timeout=600)
+VADRV = {"intel": "libva-intel-driver intel-media-driver", "amd": "mesa-va-gallium", "nvidia": "mesa-va-gallium"}.get(pick[0], "mesa-va-gallium")   # iHD = Gen8+
+if os.geteuid() == 0 and not (have("vainfo") and have("ffmpeg") and subprocess.run(["apk", "info", "-e"] + VADRV.split(), capture_output=True).returncode == 0):
+    subprocess.run(["apk", "add", "-q"] + VADRV.split() + ["libva-utils", "ffmpeg"], capture_output=True, timeout=600)
 dec, decl = "vainfo not on this box (offline?)", []
 if have("vainfo"):
     r = subprocess.run(["vainfo", "--display", "drm", "--device", pick[1]], capture_output=True, text=True, timeout=30).stdout

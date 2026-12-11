@@ -9,7 +9,10 @@
 # Speed is fps and x real time; plus how long a 2-hour 1080p movie would take. Usage: doas sh mu_video_test.sh
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); H=$(hostname); R=$HERE/reports/$H.video.txt; mkdir -p "$HERE/reports"; W=/tmp/mu_video; mkdir -p $W
-command -v ffmpeg >/dev/null || { [ "$(id -u)" = 0 ] && apk add -q ffmpeg libva-intel-driver intel-media-driver libva-utils >/dev/null 2>&1; }
+# VA driver for the GPU this PC has, even when ffmpeg is already there (AMD Inspiron 12/10 had ffmpeg but no radeonsi VA driver):
+# Intel = i965 (Gen4-9) + iHD (Gen8+: Broadwell and newer, HEVC 10-bit encode on Kaby Lake HD 630); AMD/NVIDIA = Mesa gallium
+case $(cat /sys/class/drm/renderD128/device/vendor 2>/dev/null) in 0x8086) VAD="libva-intel-driver intel-media-driver" ;; *) VAD=mesa-va-gallium ;; esac
+[ "$(id -u)" = 0 ] && { command -v ffmpeg >/dev/null && apk info -e $VAD >/dev/null 2>&1; } || { [ "$(id -u)" = 0 ] && apk add -q ffmpeg $VAD libva-utils >/dev/null 2>&1; }
 command -v ffmpeg >/dev/null || { echo "VIDEO no ffmpeg (offline and not on the stick)" | tee "$R"; exit 1; }
 echo "== $H $(date '+%F %T') threads=$(nproc) cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//')" | tee "$R"
 S=$W/src_1080p.mp4; F=600   # 20 s at 30 fps
