@@ -65,10 +65,12 @@ step() {	# step NAME CMD...: one job, its own log + index line
 	echo "$n rc=$rc $((e - s))s  $(grep -aE 'WATCH.(STALL|TIMEOUT)|MU_SMOKE|PWNED|GFLOPS|MB/s|RTF|tok/s|PLAY\|IGPU|^JULIA|DECODE|VISION|^TTS|^VIDEO|^== |^[A-Za-z0-9_ -]+ (speed|qc) (off|fsr1|fsr3) ' "$L" | tail -6 | tr '\n' ';' | cut -c1-400)"
 	sync; return $rc; }
 case $J in
-numpy) step numpy numpy ;;
+numpy) step numpy sh "$K/mu_job.sh" _numpy ;;   # functions run via a fresh sh: mu_watch execs its command in a child, where a bare function name is rc 127 (Dan 12/11)
+_numpy) numpy ;;
+_disk) disk ;;
 smoke) step smoke sh "$K/mu_smoke.sh" ;;
 pwned) step pwned sh -c "sh '$K/mu_pwned.sh'; cat '$K/reports/$H.txt'" ;;
-disk)  step disk disk ;;
+disk)  step disk sh "$K/mu_job.sh" _disk ;;
 bench) step bench sh "$K/dek_bench.sh" ;;
 ai)    step ai timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
 igpu)  step igpu sh "$K/ext/igpu/run.sh" ;;
