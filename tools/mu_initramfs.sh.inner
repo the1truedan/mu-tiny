@@ -30,8 +30,11 @@ mkinitfs -F "$F" -o "$OUT" "$KV" >/dev/null
 # assurance check
 zcat "$T/boot/initramfs-lts" | cpio -t 2>/dev/null | grep '\.ko' | sed -e 's|.*/||' -e 's/\.ko\..*$/.ko/' | sort -u > /tmp/mu_old.lst
 zcat "$OUT" | cpio -t 2>/dev/null | grep '\.ko' | sed -e 's|.*/||' -e 's/\.ko\..*$/.ko/' | sort -u > /tmp/mu_new.lst
-miss=$(comm -23 /tmp/mu_old.lst /tmp/mu_new.lst | tr '\n' ' ')
-[ -z "$miss" ] || { echo "initramfs: lost modules of the ISO initramfs: $miss"; exit 1; }
+miss=; gone=
+for m in $(comm -23 /tmp/mu_old.lst /tmp/mu_new.lst); do	# 0.3: a newer kernel may have dropped a driver (sata_inic162x in 6.18.67)
+	find "/lib/modules/$KV" -name "${m%.ko}.ko*" | grep -q . && miss="$miss $m" || gone="$gone $m"; done
+[ -z "$gone" ] || echo "initramfs: not in kernel $KV at all (dropped upstream):$gone"
+[ -z "$miss" ] || { echo "initramfs: lost modules of the ISO initramfs:$miss"; exit 1; }
 NEED="r8169 e1000e e1000 igb igc tg3 r8152 ax88179_178a cdc_ether asix af_packet sd_mod usb-storage uas ext4 vfat squashfs nvme mmc_block sdhci-pci xhci-pci virtio_net"
 for m in $NEED; do grep -q "^$m\.ko" /tmp/mu_new.lst || { echo "initramfs: $m missing"; exit 1; }; done
 echo "INITRAMFS_OK $KV $(wc -l < /tmp/mu_old.lst) -> $(wc -l < /tmp/mu_new.lst) modules, $(( $(wc -c < "$OUT") / 1048576 )) MB, net: $(echo $NEED | wc -w) checked"
