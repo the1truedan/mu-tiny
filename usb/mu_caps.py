@@ -144,9 +144,11 @@ def measured():
     gr = os.path.join(K, "reports", H + ".llmvk.txt")   # job llmvk: llama.cpp on each Vulkan GPU (Dan 12/11)
     for l in (open(gr, errors="replace") if os.path.exists(gr) else []):
         x = re.match(r"LLMVK (\S+) (.+?): pp512 ([\d.]+) tok/s, generate ([\d.]+) tok/s", l)
-        if x and x.group(2) != "cpu":   # the race beacon takes the max "generate" of lines holding "decisions"
+        if not x: continue
+        # Keep the cpu line too: the home screen's CPU best reads it (12/12: Inspiron showed "BEST CPU -", Acer 1.8 not 3.2).
+        m.setdefault("llmvk", []).append(l.strip()[:200])
+        if x.group(2) != "cpu":   # the race beacon takes the max "generate" of lines holding "decisions"
             m.setdefault("llm", []).append(f"LLM TOTAL {x.group(1)} decisions vulkan {x.group(2)}, prompt {x.group(3)} tok/s, generate {x.group(4)} tok/s")
-            m.setdefault("llmvk", []).append(l.strip()[:200])
     return m
 
 
@@ -198,6 +200,7 @@ def tools(c, r, g, va, vk, cl, m):
             if tool == "llama.cpp vulkan" and m.get("llmvk"):
                 for l in m["llmvk"]:
                     x = re.match(r"LLMVK (\S+) (.+?): pp512 ([\d.]+) tok/s, generate ([\d.]+) tok/s", l)
+                    if not x or x.group(2) == "cpu": continue
                     add(tool, use, "measured", f"{x.group(1)} on {x.group(2)}: prompt {x.group(3)} tok/s, generate {x.group(4)} tok/s")
                 continue
             add(tool, use, "ready", f"Vulkan on {vks}: Mesa driver in the image, no vendor install")
