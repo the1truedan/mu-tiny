@@ -4,3 +4,8 @@ usb/mu-tiny.tar
 build/
 backups/
 usb/cm_token
+
+# NVIDIA firmware extracted on the box by usb/mu_nvrs.sh fw: never commit or ship it (0.3)
+usb/nvrs/firmware/
+*.run
+nv-kernel.o_binary

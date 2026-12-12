@@ -1,0 +1,33 @@
+#!/bin/sh
+# mu_kernel.sh.inner: 0.3 kernel bump + nvidia_rs (Dan 12/11). Runs inside amd64 alpine:<same release as the ISO>, after
+# the ISO is extracted and before mu_initramfs.sh.inner. Usage: sh mu_kernel.sh.inner <iso tree>
+# Why: nvidia_rs.ko (nvdriver, Pascal and newer without NVIDIA's blob module) must match the kernel byte for byte, and the
+# Alpine repo only serves headers for its current linux-lts, not the ISO's 6.18.60. So the stick boots the repo's
+# linux-lts instead: its vmlinuz, and a modloop of its modules + the ISO's own firmware tree + nvidia_rs under extra/.
+# Leaves the new modloop unpacked at /tmp/mu_ml, so mu_initramfs.sh.inner builds the initramfs from the same modules.
+# Inputs: /b/nvrs/<kernel>/nvidia_rs*.ko (built by nvdriver's make for that kernel; see /b/nvrs/<kernel>/BUILD.txt).
+# MU_NVRS=0 bumps the kernel without nvidia_rs.
+set -eu
+T=$1
+apk add -q squashfs-tools kmod >/dev/null
+apk add -q --no-scripts linux-lts >/dev/null	# no scripts: no initramfs/bootloader hooks inside the build container
+KV=$(ls /lib/modules | grep -- '-lts$' | sort -V | tail -1)
+[ -n "$KV" ] && [ -f /boot/vmlinuz-lts ] || { echo "kernel: linux-lts did not install"; exit 1; }
+rm -rf /tmp/mu_ml; unsquashfs -q -d /tmp/mu_ml "$T/boot/modloop-lts" >/dev/null
+OLD=$(ls /tmp/mu_ml/modules | grep -- '-lts$' | head -1)
+[ -d /tmp/mu_ml/modules/firmware ] || { echo "kernel: the ISO modloop has no firmware tree"; exit 1; }
+if [ "${MU_NVRS:-1}" = 1 ]; then
+	N=/b/nvrs/$KV
+	ls "$N"/nvidia_rs*.ko >/dev/null 2>&1 || { echo "kernel: no nvidia_rs build for $KV in $N (rebuild nvdriver against linux-lts-dev $KV, or MU_NVRS=0)"; exit 1; }
+	mkdir -p "/lib/modules/$KV/extra/nvrs"; cp "$N"/nvidia_rs*.ko "/lib/modules/$KV/extra/nvrs/"
+	for k in "/lib/modules/$KV/extra/nvrs/"*.ko; do
+		vm=$(modinfo -F vermagic "$k" | cut -d' ' -f1)
+		[ "$vm" = "$KV" ] || { echo "kernel: $(basename "$k") is for $vm, not $KV"; exit 1; }; done
+fi
+depmod "$KV"
+rm -rf "/tmp/mu_ml/modules/$OLD"; cp -a "/lib/modules/$KV" /tmp/mu_ml/modules/
+[ "${MU_NVRS:-1}" = 0 ] || grep -q '^extra/nvrs/nvidia_rs.ko:' "/tmp/mu_ml/modules/$KV/modules.dep" || { echo "kernel: nvidia_rs not in modules.dep"; exit 1; }
+rm -f "$T/boot/modloop-lts"; mksquashfs /tmp/mu_ml "$T/boot/modloop-lts" -comp xz -b 131072 -noappend -quiet >/dev/null
+cp /boot/vmlinuz-lts "$T/boot/vmlinuz-lts"
+for f in config System.map; do [ -f "/boot/$f-lts" ] && cp "/boot/$f-lts" "$T/boot/$f-lts" || true; done
+echo "KERNEL_OK $OLD -> $KV, $(find "/tmp/mu_ml/modules/$KV" -name '*.ko*' | wc -l) modules, nvidia_rs=${MU_NVRS:-1}, modloop $(( $(wc -c < "$T/boot/modloop-lts") / 1048576 )) MB"

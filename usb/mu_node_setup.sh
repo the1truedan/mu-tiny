@@ -55,7 +55,7 @@ $APK add exfatprogs util-linux-misc partx sfdisk e2fsprogs-extra	# partx: not in
 [ -n "$MUDATA" ] && [ -f "$HERE/mu_user_part.sh" ] && { sh "$HERE/mu_user_part.sh" "$U" || echo "WARNING: early MU-USER step failed; retried at the end"; }
 # PWNED test: GPU drivers' firmware, Mesa OpenCL (rusticl) + Vulkan, python+numpy for the probe, PC-speaker beep.
 # rusticl pulls LLVM (~300 MB); on a diskless box that sits in RAM. MU_LITE=1 skips it (Vulkan-only bonus).
-$APK add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau
+$APK add pciutils beep kbd font-terminus alsa-utils mesa-egl mesa-gles python3 vulkan-loader vulkan-tools mesa-dri-gallium mesa-vulkan-intel mesa-vulkan-ati mesa-vulkan-nouveau zstd
 # CPU Vulkan (lavapipe) for PCs with no Vulkan GPU (12/10): optional, so a stick whose offline cache predates it still
 # finishes setup (the Asus 12/10: no network, apk add stopped setup at "1 error" and the menu never came up)
 $APK add mesa-vulkan-swrast || echo "mesa-vulkan-swrast not installed (offline and not in the stick cache): no-GPU games need the network once"
@@ -134,6 +134,10 @@ chmod 0755 /etc/local.d/mu-pwned.start
 # per machine, in the background; reports/<host>.autotest_done marks it done (delete it to run again); log /tmp/mu_autotest.log
 printf '#!/bin/sh\n[ -f %s/autotest_at_boot ] || exit 0\nD=%s/reports/$(hostname).autotest_done; [ -f "$D" ] && exit 0\n(i=0; until [ -f /run/mu-ready ] || [ $i -ge 1200 ]; do sleep .5; i=$((i+1)); done; sleep 60; sh %s/mu_job.sh gamut > /tmp/mu_autotest.log 2>&1; date "+%%F %%T" > "$D"; sync) >/dev/null 2>&1 &\n' "$HERE" "$HERE" "$HERE" > /etc/local.d/mu-autotest.start
 chmod 0755 /etc/local.d/mu-autotest.start
+# 0.3 (Dan 12/11): NVIDIA Maxwell/Pascal/Volta on nvdriver's nvidia_rs, no NVIDIA driver: once READY, mu_nvrs.sh auto fetches
+# only the firmware those chips need (or uses a .run on MU-USER) and loads nvidia_rs; no such card = no-op. Log <kit>/reports/nvrs.log
+printf '#!/bin/sh\n(i=0; until [ -f /run/mu-ready ] || [ $i -ge 600 ]; do sleep .5; i=$((i+1)); done; sh %s/mu_nvrs.sh auto) >/dev/null 2>&1 &\n' "$HERE" > /etc/local.d/mu-nvrs.start
+chmod 0755 /etc/local.d/mu-nvrs.start
 # C M (Dan 12/04): camera + mic start OFF every boot (mu_cm.sh boot); mu_perv.sh calls out out loud any program that opens one
 printf '#!/bin/sh\n(sh %s/mu_cm.sh boot; exec sh %s/mu_perv.sh) >/dev/null 2>&1 &\n' "$HERE" "$HERE" > /etc/local.d/mu-perv.start
 chmod 0755 /etc/local.d/mu-perv.start

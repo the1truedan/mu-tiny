@@ -31,6 +31,13 @@ OpenSSH, doas, Docker, chrony, e2fsprogs, dnsmasq, pciutils, beep, kbd, Terminus
 vulkan-tools, an OpenCL loader, NumPy, and Alpine's linux-firmware packages. The firmware packages carry their vendors' own licenses;
 none of that firmware is in this repository.
 
+## nvdriver (0.3)
+`nvidia_rs.ko` in the stick's modloop is built from [nvdriver](https://github.com/nvdriver/nvdriver) (MIT), a clean-room NVIDIA
+kernel driver, with one mu-tiny change (32-bit DMA pages on boxes with more than ~2.8 GB RAM). `usb/nvrs/extract_gv100_firmware.py`
+is nvdriver's own extractor (MIT), unchanged. Maxwell, Pascal and Volta chips still need NVIDIA's falcon firmware: mu-tiny does not
+ship it. `usb/mu_nvrs.sh fw` fetches part of NVIDIA's public 580.178.04 driver package on the user's own machine (or uses a copy
+the user provides), extracts the firmware there, and deletes the rest.
+
 ## Used for testing, not shipped
 PyTorch, pytest, Hypothesis, Clang, Ultralytics YOLO26 (reference boxes; Ultralytics code and models have their own license, no model is
 shipped), llama.cpp, sherpa-onnx, Grype.
