@@ -28,8 +28,8 @@ F="ata base cdrom ext4 keymap mmc nfit nvme raid scsi squashfs usb virtio networ
 for f in $F; do [ -f "/etc/mkinitfs/features.d/$f.modules" ] || [ -f "/etc/mkinitfs/features.d/$f.files" ] || { echo "initramfs: mkinitfs has no feature '$f'"; exit 1; }; done
 mkinitfs -F "$F" -o "$OUT" "$KV" >/dev/null
 # assurance check
-zcat "$T/boot/initramfs-lts" | cpio -t 2>/dev/null | grep '\.ko' | sed 's|.*/||' | sort -u > /tmp/mu_old.lst
-zcat "$OUT" | cpio -t 2>/dev/null | grep '\.ko' | sed 's|.*/||' | sort -u > /tmp/mu_new.lst
+zcat "$T/boot/initramfs-lts" | cpio -t 2>/dev/null | grep '\.ko' | sed -e 's|.*/||' -e 's/\.ko\..*$/.ko/' | sort -u > /tmp/mu_old.lst
+zcat "$OUT" | cpio -t 2>/dev/null | grep '\.ko' | sed -e 's|.*/||' -e 's/\.ko\..*$/.ko/' | sort -u > /tmp/mu_new.lst
 miss=$(comm -23 /tmp/mu_old.lst /tmp/mu_new.lst | tr '\n' ' ')
 [ -z "$miss" ] || { echo "initramfs: lost modules of the ISO initramfs: $miss"; exit 1; }
 NEED="r8169 e1000e e1000 igb igc tg3 r8152 ax88179_178a cdc_ether asix af_packet sd_mod usb-storage uas ext4 vfat squashfs nvme mmc_block sdhci-pci xhci-pci virtio_net"

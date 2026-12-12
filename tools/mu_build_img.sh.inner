@@ -141,7 +141,8 @@ rm -f "$T/boot/syslinux/isolinux.bin" "$T/boot/syslinux/boot.cat" "$T/boot/grub/
 # 0.3 (Dan 12/11): the repo's current linux-lts + nvidia_rs in the modloop, ISO firmware kept (MU_KERNEL=iso keeps the ISO's)
 [ "${MU_KERNEL:-repo}" = iso ] || sh /src/tools/mu_kernel.sh.inner "$T"
 # Same kernel, one initramfs for the stick and netboot: the ISO's storage drivers + wired/USB network drivers (Dan 12/06)
-sh /src/tools/mu_initramfs.sh.inner "$T" /tmp/initramfs-mu && mv -f /tmp/initramfs-mu "$T/boot/initramfs-lts"
+sh /src/tools/mu_initramfs.sh.inner "$T" /tmp/initramfs-mu || { echo "initramfs failed: not building an image with a mismatched initramfs"; exit 1; }
+mv -f /tmp/initramfs-mu "$T/boot/initramfs-lts"
 # the boot line names the overlay outright (Alpine's boot search may stop at the boot partition)
 A=apkovl=LABEL=MUDATA:ext4:ovl/mu.apkovl.tar.gz
 # serial console for VM tests and headless debugging; tty0 last stays the main console; no blanking (a blanked
