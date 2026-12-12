@@ -241,12 +241,12 @@ LOGO, FREE = "MU-TINY", "FREE"
 # its beacon answers, else its stats), the centre logo covered only while an alert is fresh.
 SLOTS = [   # name, screen ip (mu node) or None, node-exporter instance, (gpu kind, gpu exporter instance)
     ("M4RV", None, "192.168.1.100:9100", ("m4rv", None)),
-    ("ACER-CB-4G", "192.168.1.6", "192.168.1.6:9100", None),   # Dan 12/09: stats here when its screen is down
+    ("ACER-CB-4G", "10.10.10.21", "10.10.10.21:9100", None),   # Dan 12/09: stats here when its screen is down
     ("NUC", None, "192.168.1.3:9100", ("igpu", "192.168.1.3:9836")),
     ("TOWER", None, "192.168.1.2:9100", ("nv", "192.168.1.2:9835")),
     (LOGO, None, None, None),
     ("ML350", None, None, None),   # Dan 12/09: HPE ML350 Gen10, no exporter yet; on a surge strip, no UPS
-    ("ASUS GT 745M", "192.168.1.75", "192.168.1.75:9100", None),
+    ("ASUS GT 745M", "10.10.10.22", "10.10.10.22:9100", None),   # Dan 12/12: lab LAN behind mu-tiny-usg, DHCP-pinned
     ("APC", None, None, None),   # Dan 12/04: UPS + fleet watts in the free slot
     ("MRGPU", None, "192.168.1.5:9100", ("nv", "192.168.1.5:9835")),
 ]
