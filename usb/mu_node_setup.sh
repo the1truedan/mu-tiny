@@ -26,7 +26,8 @@ DISKLESS=0; [ "$(awk '$2=="/"{print $3; exit}' /proc/mounts)" = tmpfs ] && DISKL
 MUDATA=$(findfs LABEL=MUDATA 2>/dev/null || blkid -L MUDATA 2>/dev/null || true)	# busybox blkid has no -L (12/04 VM: setup missed MUDATA)
 if [ -n "$MUDATA" ]; then
 	mkdir -p /media/mudata
-	grep -q '^LABEL=MUDATA ' /etc/fstab || echo "LABEL=MUDATA /media/mudata ext4 defaults,noatime 0 2" >> /etc/fstab
+	grep -q ' /media/mudata ' /etc/fstab ||	# 12/12: images name MUDATA by UUID; never add a second, label-based line
+	 echo "LABEL=MUDATA /media/mudata ext4 defaults,noatime 0 2" >> /etc/fstab
 	mountpoint -q /media/mudata || mount /media/mudata
 	MEDIA=/media/mudata
 fi

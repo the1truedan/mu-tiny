@@ -8,6 +8,10 @@ W=/b/work; D=/tmp/mudata; rm -rf "$D"; mkdir -p "$D/cache"
 V=$(cut -d. -f1,2 /etc/alpine-release)
 printf 'https://dl-cdn.alpinelinux.org/alpine/v%s/main\nhttps://dl-cdn.alpinelinux.org/alpine/v%s/community\n' "$V" "$V" > /etc/apk/repositories
 PK=$(grep -v '^ *#' /src/usb/mu_node_setup.sh | grep -o -E '(apk|\$APK) add [^|;&#]*' | sed -E 's/^(apk|\$APK) add //' | tr '\n' ' ')	# setup uses $APK (offline: --no-network)
+# One UUID per image for its MUDATA (Dan 12/12): machines with an old mu-tiny on the internal disk also have a partition
+# labelled MUDATA, and "first LABEL=MUDATA" picked the internal one (Acer 12/12: overlay not found, booted to "localhost").
+# Boot line, fstab and mu_mudata now name this image's MUDATA by UUID; the label stays for people and tools.
+MU_UUID=${MU_UUID:-$(cat /proc/sys/kernel/random/uuid)}; echo "MUDATA UUID $MU_UUID"
 [ $(echo "$PK" | wc -w) -ge 20 ] || { echo "package list too short ($PK): setup's apk lines not found"; exit 1; }
 # No linux-firmware-* here (12/07): a stick boot's /lib/firmware is the read-only modloop, so setup never installed them (147 MB unused).
 PK="$PK pyc python3-pyc"	# pulled in on the node by install_if (python3 + pyc), not in an empty root: cache them by name (12/06)
@@ -39,7 +43,7 @@ O=/tmp/ovl; rm -rf "$O"; mkdir -p "$O/etc/apk" "$O/etc/network" "$O/etc/lbu/post
 echo mu > "$O/etc/hostname"; printf '127.0.0.1\tmu localhost\n::1\t\tlocalhost\n' > "$O/etc/hosts"
 printf 'auto lo\niface lo inet loopback\n\nauto eth0\niface eth0 inet dhcp\n' > "$O/etc/network/interfaces"
 cp /etc/apk/repositories "$O/etc/apk/repositories"; echo alpine-base > "$O/etc/apk/world"
-echo "LABEL=MUDATA /media/mudata ext4 defaults,noatime 0 2" > "$O/etc/fstab"	# only MUDATA: no other disk is mounted
+echo "UUID=$MU_UUID /media/mudata ext4 defaults,noatime 0 2" > "$O/etc/fstab"	# only MUDATA: no other disk is mounted
 echo "LBU_MEDIA=mudata" > "$O/etc/lbu/lbu.conf"
 # The boot line loads MUDATA:ovl/mu.apkovl.tar.gz (a fixed name; lbu writes <hostname>.apkovl.tar.gz at the root and
 # its -d deletes every root *.apkovl.tar.gz). After each lbu commit this hook MOVES the new one into ovl/: a
@@ -72,7 +76,9 @@ K=/media/mudata/mu
 # read-write mount then fails ("would change RO state") and setup never ran: Asus 12/06, mount count 1, untouched stick.
 mu_mudata() {
 	mountpoint -q /media/mudata && return 0
-	mkdir -p /media/mudata; d=$(findfs LABEL=MUDATA 2>/dev/null) || return 1
+	mkdir -p /media/mudata; d=$(findfs UUID=@MU_UUID@ 2>/dev/null) ||	# this image's own MUDATA (UUID set at build)
+	d=$(for x in $(blkid -t LABEL=MUDATA -o device 2>/dev/null); do readlink -f /sys/class/block/${x#/dev/} | grep -q /usb && { echo $x; break; }; done) ||
+	d=$(findfs LABEL=MUDATA 2>/dev/null) || return 1	# fallback: a MUDATA on USB first, then any
 	m=$(awk -v d="$d" '$1==d{print $2; exit}' /proc/mounts)
 	if [ -n "$m" ]; then mount -o remount,rw "$m" 2>/dev/null; mount --bind "$m" /media/mudata
 	else mount -t ext4 -o rw,noatime "$d" /media/mudata; fi
@@ -95,6 +101,7 @@ if [ -f .doas_nopass ]; then echo "permit nopass :wheel" > /etc/doas.d/00-mu.con
 touch .setup_done; sync
 [ -x /etc/local.d/mu-pwned.start ] && /etc/local.d/mu-pwned.start
 E
+sed -i "s/@MU_UUID@/$MU_UUID/" "$O/etc/local.d/00-mu-firstboot.start"; grep -q "$MU_UUID" "$O/etc/local.d/00-mu-firstboot.start" || { echo "MUDATA UUID patch failed"; exit 1; }
 chmod 0755 "$O/etc/local.d/00-mu-firstboot.start"
 # Net watch (every boot, kept by lbu): DHCP on any wired NIC with a cable and no address, also USB adapters plugged in
 # later or slow links. ~90 s after boot it appends mu-boot.log to MU-TINY (FAT32: readable on a Mac or PC) (Dan 12/06).
@@ -144,7 +151,7 @@ rm -f "$T/boot/syslinux/isolinux.bin" "$T/boot/syslinux/boot.cat" "$T/boot/grub/
 sh /src/tools/mu_initramfs.sh.inner "$T" /tmp/initramfs-mu || { echo "initramfs failed: not building an image with a mismatched initramfs"; exit 1; }
 mv -f /tmp/initramfs-mu "$T/boot/initramfs-lts"
 # the boot line names the overlay outright (Alpine's boot search may stop at the boot partition)
-A=apkovl=LABEL=MUDATA:ext4:ovl/mu.apkovl.tar.gz
+A=apkovl=UUID=$MU_UUID:ext4:ovl/mu.apkovl.tar.gz
 # serial console for VM tests and headless debugging; tty0 last stays the main console; no blanking (a blanked
 # console looked like a dead boot on 12/04). MU_IMG_KOPT adds test-only flags (e.g. debug_init).
 # ttyS1 = COM2 = HPE iLO Virtual Serial Port (ML350 Gen10, 0x2f8): `ssh` to the iLO, then `vsp`, for boot text + login with no
@@ -167,7 +174,7 @@ S1=2048; N1=$(( P1 * 2048 )); START=$(( S1 + N1 ))
 need0=$(du -sm "$D" | cut -f1); [ "$SIZE" = auto ] && SIZE=$(( P1 + 1 + need0 + need0 / 4 + 256 ))	# MUDATA grows at first boot
 TOT=$(( SIZE * 2048 )); N=$(( TOT - START )); [ "$N" -gt 0 ] || { echo "size too small"; exit 1; }
 need=$(du -sm "$D" | cut -f1); [ $(( N / 2048 )) -gt $(( need + need / 5 + 64 )) ] || { echo "MUDATA ${N}s too small for ${need} MB"; exit 1; }
-rm -f /b/mudata.ext4; mke2fs -q -t ext4 -L MUDATA -E root_owner=0:0 -d "$D" /b/mudata.ext4 $(( N / 2 ))k
+rm -f /b/mudata.ext4; mke2fs -q -t ext4 -L MUDATA -U "$MU_UUID" -E root_owner=0:0 -d "$D" /b/mudata.ext4 $(( N / 2 ))k
 rm -f "/b/$IMG"; truncate -s $(( TOT * 512 )) "/b/$IMG"
 printf 'label: dos\nstart=%s, size=%s, type=c, bootable\nstart=%s, size=%s, type=83\n' $S1 $N1 $START $N | sfdisk -q --no-reread --no-tell-kernel "/b/$IMG"
 dd if=/usr/share/syslinux/mbr.bin of="/b/$IMG" bs=440 count=1 conv=notrunc status=none

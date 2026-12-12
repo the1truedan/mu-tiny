@@ -46,7 +46,7 @@ say "2/5 boot files"
 mount -o ro $SRC1 $M/s1; mount $T1 $M/t1
 cp -r $M/s1/. $M/t1/
 for f in $M/t1/boot/syslinux/syslinux.cfg $M/t1/boot/grub/grub.cfg; do [ -f $f ] || continue
-	sed -i -e 's|apkovl=LABEL=MUDATA:|apkovl=LABEL=MUDISK:|' -e 's|modules=loop,squashfs,sd-mod,usb-storage|modules=loop,squashfs,sd-mod,usb-storage,ahci,nvme|' $f; done
+	sed -i -E -e 's#apkovl=(LABEL=MUDATA|UUID=[0-9a-f-]+):#apkovl=LABEL=MUDISK:#' -e 's|modules=loop,squashfs,sd-mod,usb-storage|modules=loop,squashfs,sd-mod,usb-storage,ahci,nvme|' $f; done
 grep -q 'apkovl=LABEL=MUDISK' $M/t1/boot/grub/grub.cfg || { say "boot line patch failed"; exit 1; }
 rm -f $M/t1/mu-boot.log*; sync; umount $M/s1 $M/t1
 # BIOS boot too (older PCs): syslinux on p1 + its MBR code; EFI boots from p1's EFI/boot either way
@@ -61,7 +61,7 @@ for x in /media/mudata/* /media/mudata/.[!.]*; do [ -e "$x" ] || continue; case 
 say "4/5 settings point at MUDISK"
 o=$M/t2/ovl/mu.apkovl.tar.gz; [ -f $o ] || { say "no saved settings at ovl/mu.apkovl.tar.gz"; exit 1; }
 rm -rf $M/ovl; mkdir -p $M/ovl; tar -C $M/ovl -xzf $o
-sed -i 's|^LABEL=MUDATA |LABEL=MUDISK |' $M/ovl/etc/fstab; grep -q '^LABEL=MUDISK ' $M/ovl/etc/fstab || echo "LABEL=MUDISK /media/mudata ext4 defaults,noatime 0 2" >> $M/ovl/etc/fstab
+sed -i -E 's#^(LABEL=MUDATA|UUID=[0-9a-f-]+) /media/mudata #LABEL=MUDISK /media/mudata #' $M/ovl/etc/fstab; grep -q '^LABEL=MUDISK ' $M/ovl/etc/fstab || echo "LABEL=MUDISK /media/mudata ext4 defaults,noatime 0 2" >> $M/ovl/etc/fstab
 (cd $M/ovl && tar --numeric-owner -czf $o.new $(ls -A)) && mv -f $o.new $o
 date '+installed %F %T from the stick' > $M/t2/mu/.on_disk
 sync; umount $M/t2; rm -rf $M/ovl

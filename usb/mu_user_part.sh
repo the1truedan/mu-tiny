@@ -13,7 +13,8 @@ set -eux
 U=${1:-mu}; HERE=$(cd "$(dirname "$0")" && pwd)
 part1() {
 [ -f "$HERE/.grow_user" ] || { echo "mu-user: no .grow_user flag, partitions left as they are"; return 0; }
-P2=$(findfs LABEL=MUDATA 2>/dev/null || true)
+P2=$(awk '$2=="/media/mudata"{print $1; exit}' /proc/mounts)	# the MUDATA this node booted with (12/12: an internal disk can also say MUDATA)
+[ -b "${P2:-/x}" ] || P2=$(findfs LABEL=MUDATA 2>/dev/null || true)
 case "$P2" in /dev/sd?2|/dev/vd?2) DISK=${P2%2}; N=$(basename "$DISK") ;; /dev/nvme*p2|/dev/mmcblk*p2) DISK=${P2%p2}; N=$(basename "$DISK") ;;
 	*) echo "mu-user: MUDATA is '$P2', not partition 2; left alone"; return 0 ;; esac
 [ -e "${P2%2}3" ] || [ -e "${DISK}p3" ] && { echo "mu-user: partition 3 exists; left alone"; return 0; }
