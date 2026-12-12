@@ -244,13 +244,15 @@ def others_running():
     return False
 
 
-def keyboards():
-    fds = []
+def keyboards(fds=None):
+    """{fd: path} of every keyboard; with fds, opens only the ones not yet held (a reattached keyboard comes back)."""
+    fds = {} if fds is None else fds; have = set(fds.values())
     for ln in rd("/proc/bus/input/devices").splitlines():
         if ln.startswith("H: Handlers=") and "kbd" in ln:
             for x in ln.split("=", 1)[1].split():
-                if x.startswith("event"):
-                    try: fds.append(os.open(f"/dev/input/{x}", os.O_RDONLY | os.O_NONBLOCK))
+                d = f"/dev/input/{x}"
+                if x.startswith("event") and d not in have:
+                    try: fds[os.open(d, os.O_RDONLY | os.O_NONBLOCK)] = d
                     except OSError: pass
     return fds
 
@@ -270,7 +272,7 @@ def main():
         if others_running(): return
         now = time.time()
         if now - t_last >= 10:
-            t_last = now
+            t_last = now; keyboards(kb)
             if not os.path.exists("/run/mu-hold"):
                 L = lines()
                 if L != last:
@@ -285,10 +287,13 @@ def main():
                     last = L
             else:
                 last = None                                   # redraw fully once the job's busy screen goes away
-        r = select.select(kb, [], [], 10)[0] if kb else (time.sleep(10) or [])
+        r = select.select(list(kb), [], [], 10)[0] if kb else (time.sleep(10) or [])
         for fd in r:
             try: data = os.read(fd, EV.size * 32)
-            except OSError: continue
+            except BlockingIOError: continue
+            except OSError: data = b""
+            if not data:   # keyboard unplugged (iLO console closed, 12/12): a dead fd stays "ready" and spun a core; drop it
+                os.close(fd); kb.pop(fd, None); continue
             for i in range(0, len(data) - EV.size + 1, EV.size):
                 _, _, ty, code, val = EV.unpack_from(data, i)
                 if ty == 1 and val == 1 and code in (28, 57, 96):   # ENTER, SPACE, keypad ENTER: open the DEK

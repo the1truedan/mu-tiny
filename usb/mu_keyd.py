@@ -21,9 +21,13 @@ def keyboards():
     return devs
 
 fds = {}
-for d in keyboards():
-    try: fds[os.open(d, os.O_RDONLY | os.O_NONBLOCK)] = d
-    except OSError: pass
+def rescan():   # open keyboards not yet held (a reattached iLO/KVM/USB keyboard comes back)
+    have = set(fds.values())
+    for d in keyboards():
+        if d not in have:
+            try: fds[os.open(d, os.O_RDONLY | os.O_NONBLOCK)] = d
+            except OSError: pass
+rescan(); t_scan = time.time()
 if not fds: sys.exit("mu_keyd: no keyboard")
 shift = set(); demo = None; cdown = mdown = 0; cmfired = False
 try: CB = open("/sys/class/dmi/id/sys_vendor").read().startswith("GOOGLE")   # Chromebook (Dan 12/04 "the volume up turns on the framerate")
@@ -48,12 +52,16 @@ def start():
         demo = subprocess.Popen([sys.executable, f"{HERE}/mu_intro.py"], stdout=log, stderr=subprocess.STDOUT)
 while True:
     r, _, _ = select.select(list(fds), [], [], 0.2 if mdown else 1.0)
+    if time.time() - t_scan >= 5: rescan(); t_scan = time.time()
     if mdown and cdown and not cmfired and time.time() - mdown >= 4.2:   # C M easter egg (Dan 12/04): hold C, then hold M 4.2 s
         subprocess.Popen(["sh", f"{HERE}/mu_cm.sh", "toggle"]); cmfired = True
     if demo and demo.poll() is not None: demo = None
     for fd in r:
         try: data = os.read(fd, EV.size * 64)
-        except OSError: continue
+        except BlockingIOError: continue
+        except OSError: data = b""
+        if not data:   # keyboard unplugged (iLO console closed, 12/12): a dead fd stays "ready" and spun a core; drop it
+            os.close(fd); fds.pop(fd, None); continue
         for i in range(0, len(data) - EV.size + 1, EV.size):
             _, _, typ, code, val = EV.unpack_from(data, i)
             if typ != 1: continue
