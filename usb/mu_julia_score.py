@@ -25,17 +25,17 @@ for l in open(T):
     q, ids, mk = a.split()
     rows.append((q, ids, mk, int(g), [float(x) for x in rb.split()], [float(x) for x in rs.split()]))
 search = sum(r[3] == 0 for r in rows)
-for name, w, ri in (("base", "julia1.jbin", 4), ("sober", "julia1_sober.jbin", 5)):
+for name, w, ri in (("base", "julia1.jbin", 4), ("sober", "julia1_sober.jbin", 5), ("joannai", "julia1_joannai.jbin", None)):	# JOANNAI (Dan 12/12): no torch reference, parity n/a
     jb = os.path.join(D, w)
     if not os.path.exists(jb): print(f"JULIA16 {name}: {w} not on this node"); continue
     right = sure = sure_right = 0; pg = []; par = 0.0; per = []
     for i, (q, ids, mk, g, *refs) in enumerate(rows):
         o = subprocess.run([B, jb, q, ids, mk, "--json"], capture_output=True, text=True, timeout=600).stdout
         j = json.loads(next(x for x in o.splitlines() if x.startswith("{")))
-        c, p = j["choice"], j["probs"]; ref = refs[ri - 4]
-        par = max(par, max(abs(a - b) for a, b in zip(j["logits"], ref)))
+        c, p = j["choice"], j["probs"]
+        if ri is not None: par = max(par, max(abs(a - b) for a, b in zip(j["logits"], refs[ri - 4])))
         right += c == g; pg.append(p[g]); s = j["top1"] >= 0.5; sure += s; sure_right += s and c == g
         per.append(f"  #{i + 1:>2} gold {g} pick {c} {'OK ' if c == g else 'MISS'} p_gold {p[g]:.3f} top1 {j['top1']:.3f} margin {j['margin']:.3f}")
     print(f"JULIA16 {name} right {right}/{len(rows)} (search alone {search}/{len(rows)}) p_gold {sum(pg) / len(pg):.3f} "
-          f"sure {sure} of which right {sure_right} parity {par:.4f}")
+          f"sure {sure} of which right {sure_right} parity {f'{par:.4f}' if ri is not None else 'n/a'}")
     print("\n".join(per))
