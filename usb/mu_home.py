@@ -43,7 +43,8 @@ def best(c):
     for k, v in meas.items():
         for l in (v if isinstance(v, list) else [v]):
             if "GFLOPS" in str(l) and k != "llm":
-                x = num(r"([\d.]+) GFLOPS", str(l)); x and g.append(x)
+                sz = [float(v) for v in re.findall(r"\b\d+:([\d.]+)", str(l).split("GFLOPS", 1)[1])]   # numpy: "cores 8 GFLOPS 1024:73.6 2048:89.0"
+                x = max(sz) if sz else num(r"([\d.]+) GFLOPS", str(l)); x and g.append(x)   # (12/12: read the core count as GFLOPS)
     t = [num(r"generate ([\d.]+) tok/s", str(l)) for l in meas.get("llm", []) if "decisions" in str(l)]
     t = [x for x in t if x]
     return (max(g) if g else None), (max(t) if t else None)
