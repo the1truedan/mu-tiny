@@ -151,7 +151,9 @@ rm -f "$T/boot/syslinux/isolinux.bin" "$T/boot/syslinux/boot.cat" "$T/boot/grub/
 sh /src/tools/mu_initramfs.sh.inner "$T" /tmp/initramfs-mu || { echo "initramfs failed: not building an image with a mismatched initramfs"; exit 1; }
 mv -f /tmp/initramfs-mu "$T/boot/initramfs-lts"
 # the boot line names the overlay outright (Alpine's boot search may stop at the boot partition)
-A=apkovl=UUID=$MU_UUID:ext4:ovl/mu.apkovl.tar.gz
+# usbdelay=10: Alpine waits 10 s for USB disks before it looks for the overlay. The Acer's stick showed up after that
+# search, so it booted without the overlay to "localhost" (Dan 12/12, the GRUB-edit test fixed it). Costs 10 s per boot.
+A="apkovl=UUID=$MU_UUID:ext4:ovl/mu.apkovl.tar.gz usbdelay=10"
 # serial console for VM tests and headless debugging; tty0 last stays the main console; no blanking (a blanked
 # console looked like a dead boot on 12/04). MU_IMG_KOPT adds test-only flags (e.g. debug_init).
 # ttyS1 = COM2 = HPE iLO Virtual Serial Port (ML350 Gen10, 0x2f8): `ssh` to the iLO, then `vsp`, for boot text + login with no
