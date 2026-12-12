@@ -49,6 +49,37 @@ def best(c):
     return (max(g) if g else None), (max(t) if t else None)
 
 
+# Boot screen LLM status (Dan 12/12): last known best generate tok/s from this node's caps report, CPU and GPU apart, and
+# whether the GPU "driver bypass" worked (llama.cpp on Mesa Vulkan, no vendor driver).
+ICON_OK, ICON_FAIL, ICON_CPU, ICON_WAIT = "\u26a1", "\u274c", "\U0001f9e0", "\u23f3"
+ICON_TXT = {ICON_OK: "[GPU OK]", ICON_FAIL: "[GPU FAIL]", ICON_CPU: "[CPU]", ICON_WAIT: "[NOT RUN]"}
+
+
+def llm_status(c):
+    """(cpu tok/s, gpu tok/s, gpu device, icon) from a caps report; None where not measured."""
+    meas = c.get("measured") or {}
+    cpu = [num(r"generate ([\d.]+) tok/s", str(l)) for l in meas.get("llm", []) if " vulkan " not in str(l)]
+    cpu += [num(r"generate ([\d.]+) tok/s", str(l)) for l in meas.get("llmvk", []) if re.match(r"LLMVK \S+ cpu:", str(l))]
+    gpu, dev, failed = [], None, False
+    for l in meas.get("llmvk", []):
+        x = re.match(r"LLMVK \S+ (.+?): pp512 [\d.]+ tok/s, generate ([\d.]+) tok/s", str(l))
+        if x and x.group(1) != "cpu" and float(x.group(2)) > 0:
+            if not gpu or float(x.group(2)) > max(gpu): dev = x.group(1)
+            gpu.append(float(x.group(2)))
+        elif re.match(r"LLMVK \S+ (?!cpu).+ failed", str(l)): failed = True
+    cpu = [x for x in cpu if x]; ct, gt = (max(cpu) if cpu else None), (max(gpu) if gpu else None)
+    icon = ICON_OK if gt else ICON_FAIL if failed else ICON_CPU if ct else ICON_WAIT
+    return ct, gt, dev, icon
+
+
+def tok_cell(c, fallback=None):
+    """Fleet board cell: icon, CPU best, GPU best."""
+    ct, gt, _, icon = llm_status(c)
+    ct = ct or fallback
+    if not ct and not gt: return f"{ICON_WAIT} - tok/s"
+    return f"{icon} {ct:g}" + (f" / GPU {gt:g}" if gt else "") + " tok/s"
+
+
 def short_gpu(n):
     n = re.sub(r"\s*\[[0-9a-f]{4}:[0-9a-f]{4}\].*$", "", n); n = re.sub(r"\(rev \w+\)", "", n)
     for a, b in (("Intel Corporation ", "INTEL "), ("Advanced Micro Devices, Inc. ", "AMD "), ("[AMD/ATI] ", ""), ("NVIDIA Corporation ", "NVIDIA "),
@@ -123,6 +154,11 @@ def lines():
            f"MATMUL {gm['glcompute_gflops']:g} GFLOPS" if gm.get("glcompute_gflops") else "MATMUL -"]
     if os.path.exists(os.path.join(HERE, "ext/gles2/fsr1_gles2.py")) and not vk: api.append("FSR1 ON GLES2")
     L.append(("      " + " | ".join(api), WHITE))
+    ct, gt, gdev, icon = llm_status(c)
+    if ct or gt or icon == ICON_FAIL:
+        L.append((f"LLM   {icon} BEST " + (f"CPU {ct:g} TOK/S" if ct else "CPU -") + (f" | VULKAN {gt:g} TOK/S ON {short_gpu(gdev).upper()}, NO VENDOR DRIVER" if gt
+                  else " | GPU BYPASS FAILED" if icon == ICON_FAIL else " | NO GPU RESULT YET"), GREEN if gt else WHITE))
+    else: L.append((f"LLM   {ICON_WAIT} NO TOK/S YET: RUN  sh mu_job.sh ai  THEN  caps", AMBER))
     ve = c.get("video_engine") or {}
     if ve: L.append((f"VIDEO DECODE {', '.join(ve.get('decode') or ['NONE'])} | ENCODE {', '.join(ve.get('encode') or ['NONE'])}", WHITE))
     dl, local = disks()
@@ -139,20 +175,20 @@ def lines():
         L.append((f"NEEDS {t['tool']}: {t.get('why', '')}", AMBER))
     # FLEET race board: this node + every mu node heard, ranked by best GFLOPS (stats only where its caps report is on this stick)
     g, tk = best(c)
-    board = [(g or 0, host, "THIS NODE", st, g, tk)]
+    board = [(g or 0, host, "THIS NODE", st, g, tok_cell(c, tk))]
     for p in peers:
-        pg, pt = best(caps_for(p["host"]))
+        pc_ = caps_for(p["host"]); pg, pt = best(pc_)
         if pg is None and pt is None: pg, pt = stats.get(p["host"], (None, None))   # MUSTAT beacon from that node
-        board.append((pg or 0, p["host"], f"UP {fmt_up(p['up'] + 0 if p['up'] >= 0 else -1)}", p["st"] if p["age"] <= 10 else "GONE", pg, pt))
+        board.append((pg or 0, p["host"], f"UP {fmt_up(p['up'] + 0 if p['up'] >= 0 else -1)}", p["st"] if p["age"] <= 10 else "GONE", pg, tok_cell(pc_, pt)))
     nready = sum(1 for b in board if b[3] == "READY")
     L.append(("", DIM)); L.append((f"FLEET {len(board)} MU NODES, {nready} READY  (RANKED BY GFLOPS)", CYAN))
     for i, (_, h, u, s, bg, bt) in enumerate(sorted(board, key=lambda b: -b[0])[:5]):
-        L.append((f"{i + 1}.\t{h[:24]}\t{u}\t{s}\t{f'{bg:g} GFLOPS' if bg else '- GFLOPS'}\t{f'{bt:g} tok/s' if bt else '- tok/s'}",
+        L.append((f"{i + 1}.\t{h[:24]}\t{u}\t{s}\t{f'{bg:g} GFLOPS' if bg else '- GFLOPS'}\t{bt}",
                   GREEN if s == "READY" else DIM, (0, 30, 330, 450, 540, 700)))
     L.append(("", DIM)); L.append(("ENTER = DEK: GAMES + FSR\tAll ur moth-balled units belong to µs", DIM, (0, 330)))
     out = []   # label column (Dan 12/11 low-vision font): "CPU   value" -> label, tab, value
     for item in L:
-        m = re.match(r"^(CPU|RAM|GPU|VIDEO|DISK|CAN|NEEDS)?\s+(?=\S)", item[0]) if len(item) == 2 else None
+        m = re.match(r"^(CPU|RAM|GPU|LLM|VIDEO|DISK|CAN|NEEDS)?\s+(?=\S)", item[0]) if len(item) == 2 else None
         out.append((f"{m.group(1) or ''}\t{item[0][m.end():]}", item[1], (0, 92)) if m else item)
     return out
 
@@ -189,8 +225,16 @@ class Atlas:
     (low-vision font, Braille Institute, SIL OFL; Dan 12/11). Each glyph is blended onto black once per colour, then drawn as row copies."""
     def __init__(s, base):
         m = json.load(open(base + ".json", encoding="utf-8")); s.blob = open(base + ".bin", "rb").read(); s.h, s.g, s.c = m["h"], m["glyphs"], {}
+        s.ic = {}   # colour status icons (Noto Emoji, Apache-2.0; tools/mu_emoji_atlas.py), BGRX tiles at the same row height
+        try:
+            e = os.path.join(os.path.dirname(base), f"emoji_{s.h}"); em = json.load(open(e + ".json", encoding="utf-8")); eb = open(e + ".bin", "rb").read()
+            for ch, (off, w) in em["icons"].items():
+                s.ic[ch] = ([eb[off + y * w * 4:off + (y + 1) * w * 4] if any(eb[off + y * w * 4:off + (y + 1) * w * 4]) else None for y in range(s.h)], w)
+        except (OSError, ValueError, KeyError): pass   # no icon file: icons fall back to their text tags (ICON_TXT)
 
     def glyph(s, ch, col):
+        if ch in s.ic: return s.ic[ch]
+        if ch in ICON_TXT: ch = "?"
         k = (ch, col)
         if k not in s.c:
             off, w, adv = s.g.get(ch) or s.g["?"]; rows = []
@@ -221,6 +265,7 @@ def draw(frame, W, S, top, L, font, rowh):   # fallback: the kit's 8x8 font, 2x,
     maxc = W // 16 - 2; x0 = 16
     for n, item in enumerate(L):
         text, col = item[0].replace("\t", "  ").replace("µ", "MU"), item[1]
+        for ic, tag in ICON_TXT.items(): text = text.replace(ic, tag)
         ty = top + n * rowh
         if ty + 16 > len(frame) // S: break
         for i, ch in enumerate(text.upper()[:maxc]):
