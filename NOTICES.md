@@ -36,7 +36,9 @@ none of that firmware is in this repository.
 kernel driver, with one mu-tiny change (32-bit DMA pages on boxes with more than ~2.8 GB RAM). `usb/nvrs/extract_gv100_firmware.py`
 is nvdriver's own extractor (MIT), unchanged. Maxwell, Pascal and Volta chips still need NVIDIA's falcon firmware: mu-tiny does not
 ship it. `usb/mu_nvrs.sh fw` fetches part of NVIDIA's public 580.178.04 driver package on the user's own machine (or uses a copy
-the user provides), extracts the firmware there, and deletes the rest.
+the user provides), extracts the firmware there, and deletes the rest. It can read that package from the user's own LAN mirror
+(`MU_NVRS_URL`) before NVIDIA's server: such a mirror holds only NVIDIA's unmodified .run with its license (NVIDIA Driver
+License 1.1(c)/(d)), never slices or extracted firmware.
 
 ## Used for testing, not shipped
 PyTorch, pytest, Hypothesis, Clang, Ultralytics YOLO26 (reference boxes; Ultralytics code and models have their own license, no model is

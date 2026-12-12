@@ -9,13 +9,20 @@ How (measured 12/11): the .run is a shell header + one zstd tar. NVIDIA's server
 payload offset, stream it through zstd and tar, and hang up as soon as nv-kernel.o_binary is out: ~96 MB of the 397 MB
 package. A .run you already have (on MU-USER, MUDATA, or given with --run) is used instead, with no network at all.
 
+Mirrors (Dan 12/12): MU_NVRS_URL="<base> [<base> ...]" is tried first, in order, then NVIDIA. A base stands in for
+https://download.nvidia.com and keeps NVIDIA's layout (<base>/XFree86/Linux-x86_64/<ver>/NVIDIA-Linux-x86_64-<ver>.run),
+e.g. the lab's Tower copy http://192.168.1.2:8099/nvidia. A mirror that is down, slow to answer or ignores byte ranges is
+skipped. The firmware sha256 checks below hold whichever server answered, so a wrong mirror cannot slip anything in.
+
 Output: <out>/nvidia-rs/580.178.04/{gp10x,gp100,gm20x,gv100}.fw, each checked against the sha256 below; the 112 MB
 nv-kernel.o_binary is deleted afterwards. Point the kernel at <out> (firmware_class.path) and nvidia_rs finds them.
 """
 import argparse, hashlib, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request
 
 VER = "580.178.04"
-URL = f"https://download.nvidia.com/XFree86/Linux-x86_64/{VER}/NVIDIA-Linux-x86_64-{VER}.run"
+NVIDIA = "https://download.nvidia.com"
+PATH = f"/XFree86/Linux-x86_64/{VER}/NVIDIA-Linux-x86_64-{VER}.run"
+URL = NVIDIA + PATH
 RUN_SHA256 = "5975a86ee45bffcb626f51ae33d1169b108186a2ea47ad651e72f13fa4b6d6f9"  # NVIDIA's .run.sha256sum (full file only)
 MEMBER = "kernel/nvidia/nv-kernel.o_binary"
 # Firmware packs from nvdriver tools/extract_gv100_firmware.py on this exact object (M4RV, 12/11).
@@ -56,14 +63,27 @@ def open_source(run):
         head = f.read(1 << 20)
         f.seek(payload_offset(head))
         return f, f"local {run}"
-    req = urllib.request.Request(URL, headers={"Range": "bytes=0-1048575", "User-Agent": "mu-tiny"})
-    head = urllib.request.urlopen(req, timeout=60).read()
-    off = payload_offset(head)
-    req = urllib.request.Request(URL, headers={"Range": f"bytes={off}-", "User-Agent": "mu-tiny"})
-    r = urllib.request.urlopen(req, timeout=60)
-    if r.status != 206:
-        sys.exit(f"nvrs-fw: server ignored the byte range (HTTP {r.status})")
-    return r, f"{URL} (partial, from byte {off})"
+    mirrors = [b.rstrip("/") for b in os.environ.get("MU_NVRS_URL", "").split() if b.rstrip("/") != NVIDIA]
+    last = None
+    for base in mirrors + [NVIDIA]:
+        url, t = base + PATH, (8 if base != NVIDIA else 60)
+        try:
+            req = urllib.request.Request(url, headers={"Range": "bytes=0-1048575", "User-Agent": "mu-tiny"})
+            r = urllib.request.urlopen(req, timeout=t)
+            if r.status != 206:
+                raise OSError(f"HTTP {r.status}, no byte ranges")
+            head = r.read()
+            off = payload_offset(head)
+            req = urllib.request.Request(url, headers={"Range": f"bytes={off}-", "User-Agent": "mu-tiny"})
+            r = urllib.request.urlopen(req, timeout=t)
+            if r.status != 206:
+                raise OSError(f"HTTP {r.status}, no byte ranges")
+            return r, f"{url} (partial, from byte {off})"
+        except (OSError, ValueError, SystemExit) as e:   # URLError, timeouts, refusals; SystemExit = bad .run header
+            last = e
+            if base != NVIDIA:
+                print(f"nvrs-fw: mirror {base} skipped ({e})", file=sys.stderr)
+    sys.exit(f"nvrs-fw: no server gave the package ({last})")
 
 
 def pull_member(src, dst):

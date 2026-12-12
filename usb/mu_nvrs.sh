@@ -13,10 +13,13 @@
 # does not cover it); Turing and newer need GSP firmware, not handled here. A card the firmware console runs on
 # (boot_vga=1) is skipped unless MU_NVRS_BOOTVGA=1, so taking it does not blank the only screen.
 # Env: MU_NVRS_TARGET=<bdf,...> overrides the pick; MU_NVRS_FW=<dir> firmware root (default <kit>/nvrs/firmware).
+#      MU_NVRS_URL="<base> ..." mirrors tried before NVIDIA (default: the lab's Tower copy http://192.168.1.2:8099/nvidia;
+#      unreachable = skipped after 8 s; MU_NVRS_URL= turns mirrors off). Dan 12/12.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 FW=${MU_NVRS_FW:-$HERE/nvrs/firmware}
 VER=580.178.04
+export MU_NVRS_URL="${MU_NVRS_URL-http://192.168.1.2:8099/nvidia}"
 say() { echo "nvrs: $*"; }
 
 targets() {	# pre-GSP NVIDIA display devices, as a space list of BDFs
