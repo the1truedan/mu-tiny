@@ -22,7 +22,7 @@
 #   sh mu_job.sh list              the last 15 runs
 # From the orchestrator: tools/mu_fleet.sh numpy (every node at once; each node also keeps its own log here).
 set -u
-[ "$(id -u)" = 0 ] || exec doas sh "$0" "$@"
+[ "$(id -u)" = 0 ] || exec doas env MU_MODELS="${MU_MODELS:-}" sh "$0" "$@"	# doas clears the env; carry MU_MODELS (Dan 12/12: llm2 on the E6410 MUSTORE)
 K=$(cd "$(dirname "$0")" && pwd); J=${1:-list}; shift || true; [ "${1:-}" = -- ] && shift
 jobdir() {
 	for d in /media/mu-user /media/mudata/mu "$K"; do
@@ -76,7 +76,7 @@ ai)    step ai timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
 igpu)  step igpu sh "$K/ext/igpu/run.sh" ;;
 vision) step vision timeout 2400 sh "$K/mu_cpu_vision_tts.sh" ;;
 video) step video timeout 3600 sh "$K/mu_video_test.sh" ;;
-llm2)  step llm2 env MU_SKIP_ASR=1 MU_LLMS="llama-3.2-1b-q4_k_m.gguf lfm2.5-1.2b-q4_k_m.gguf smollm2-1.7b-q4_k_m.gguf gemma-3-1b-q4_k_m.gguf granite-4.0-1b-q4_k_m.gguf" MU_MODELS="$(if [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)" timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
+llm2)  step llm2 env MU_SKIP_ASR=1 MU_LLMS="llama-3.2-1b-q4_k_m.gguf lfm2.5-1.2b-q4_k_m.gguf smollm2-1.7b-q4_k_m.gguf gemma-3-1b-q4_k_m.gguf granite-4.0-1b-q4_k_m.gguf" MU_MODELS="${MU_MODELS:-$(if [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)}" timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
 julia) step julia sh "$K/mu_julia_test.sh" ;;
 glcompute) step glcompute sh "$K/ext/gles2/run.sh" ;;
 llmvk) step llmvk timeout 3000 sh "$K/mu_llmvk.sh" ;;
