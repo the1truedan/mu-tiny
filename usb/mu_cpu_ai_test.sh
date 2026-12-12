@@ -65,7 +65,9 @@ for g in $LL; do
 		[ "$a" = "$want" ] && ok=$((ok+1))
 		echo "LLM $g Q: $ask -> ${a:-?} (want $want)"
 	done
-	body='{"prompt":"Write a short note to a caregiver about checking the front door lock each night.","n_predict":128,"temperature":0}'
+	body='{"prompt":"Write a short note to a caregiver about checking the front door lock each night.","n_predict":128,"temperature":0,"ignore_eos":true}'
+	# ignore_eos: always write all 128 tokens, so every model is timed on the same work. SmolLM2 1.7B ends its raw (no chat
+	# template) answer on its first token, which logged "generate 0.0 tok/s" on every node since 12/10 (Dan 12/12).
 	out=$(wget -q -O- --header 'Content-Type: application/json' --post-data "$body" 127.0.0.1:8099/completion)
 	pp=$(echo "$out" | sed -nE 's/.*"prompt_per_second":([0-9.]+).*/\1/p'); tg=$(echo "$out" | sed -nE 's/.*"predicted_per_second":([0-9.]+).*/\1/p')
 	[ -n "$tg" ] || echo "LLM $g speed run gave no answer (server died? free RAM $(free -m | awk 'NR==2{print $7}') MB)"
