@@ -159,7 +159,9 @@ A="apkovl=UUID=$MU_UUID:ext4:ovl/mu.apkovl.tar.gz usbdelay=10"
 # ttyS1 = COM2 = HPE iLO Virtual Serial Port (ML350 Gen10, 0x2f8): `ssh` to the iLO, then `vsp`, for boot text + login with no
 # iLO Advanced licence. Alpine already puts a getty on each serial console= port; without this line ttyS1 sat at 9600 baud.
 # Ports a box lacks are ignored. tty0 stays last, so it stays /dev/console (Dan 12/12).
-K="console=ttyS0,115200 console=ttyS1,115200 console=tty0 consoleblank=0${MU_IMG_KOPT:+ $MU_IMG_KOPT}"
+# AMD GCN 1.0/1.1 (SI/CIK: Mullins, Kabini, Kaveri, Tahiti...) default to the old radeon driver, and RADV (Vulkan) needs
+# amdgpu: without these the Inspiron A8's R5 gave llmvk no GPU line (Dan 12/12). No effect on other GPUs.
+K="console=ttyS0,115200 console=ttyS1,115200 console=tty0 consoleblank=0 radeon.si_support=0 radeon.cik_support=0 amdgpu.si_support=1 amdgpu.cik_support=1${MU_IMG_KOPT:+ $MU_IMG_KOPT}"
 sed -i "s|^APPEND .*usb-storage.*|& $A $K|" "$T/boot/syslinux/syslinux.cfg"; sed -i "s|^linux\t.*usb-storage.*|& $A $K|" "$T/boot/grub/grub.cfg"
 grep -c "$A" "$T/boot/syslinux/syslinux.cfg" "$T/boot/grub/grub.cfg" | grep -q ':0' && { echo "boot line patch failed"; exit 1; }
 # a menu you can see: 5 s wait + a "show boot text" entry without quiet (Dan 12/11: UEFI Inspiron sat on a black screen)
