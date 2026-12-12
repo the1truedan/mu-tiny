@@ -50,12 +50,18 @@ case " ${MU_LLMS:-} " in *lfm2.5-1.2b*) getv https://huggingface.co/LiquidAI/LFM
 case " ${MU_LLMS:-} " in *smollm2-1.7b*) getv https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf smollm2-1.7b-q4_k_m.gguf decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33 ;; esac
 case " ${MU_LLMS:-} " in *gemma-3-1b*) getv https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf gemma-3-1b-q4_k_m.gguf 8270790f3ab69fdfe860b7b64008d9a19986d8df7e407bb018184caa08798ebd ;; esac
 case " ${MU_LLMS:-} " in *granite-4.0-1b*) getv https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/resolve/main/granite-4.0-1b-Q4_K_M.gguf granite-4.0-1b-q4_k_m.gguf 22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1 ;; esac
+# llm-big (Dan 12/12, the NUC's 32 GB): only fetched when named in MU_LLMS (5.0 + 9.0 + 18.6 GB). sha256 = HF LFS oid.
+case " ${MU_LLMS:-} " in *qwen3-8b-q4*) getv https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf qwen3-8b-q4_k_m.gguf 120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4;; esac
+case " ${MU_LLMS:-} " in *qwen3-14b-q4*) getv https://huggingface.co/unsloth/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf qwen3-14b-q4_k_m.gguf 5eaa0870bd81ed3b58a630a271234cfa604e43ffb3a19cd68e54a80dd9d52a66;; esac
+case " ${MU_LLMS:-} " in *qwen3-30b-a3b*) getv https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/main/Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf qwen3-30b-a3b-2507-q4_k_m.gguf 6c997b8af17debdfb01d890214400ccbab00db6acc0ba8da5de1cc906c4774d0;; esac
 for g in $LL; do
 	[ -s "$M/$g" ] || { echo "LLM $g missing"; continue; }
+	need=$(( $(wc -c < "$M/$g") / 1048576 + 1536 )); have=$(free -m | awk 'NR==2{print $7}')	# model + ~1.5 GB for KV cache/runtime
+	[ "$have" -ge "$need" ] || { echo "LLM $g skipped: needs ~${need} MB free RAM, have ${have} MB"; continue; }
 	docker rm -f mu-llm >/dev/null 2>&1
 	docker run -d --name mu-llm -p 127.0.0.1:8099:8080 -v "$M:/m" ghcr.io/ggml-org/llama.cpp:server \
 		-m "/m/$g" -t "$T" -c 2048 --host 0.0.0.0 --port 8080 >/dev/null || { echo "LLM server failed"; continue; }
-	for i in $(seq 60); do wget -q -O- 127.0.0.1:8099/health 2>/dev/null | grep -q ok && break; sleep 2; done
+	for i in $(seq ${MU_LLM_WAIT:-60}); do wget -q -O- 127.0.0.1:8099/health 2>/dev/null | grep -q ok && break; sleep 2; done
 	ok=0
 	for q in "Is 17 a prime number?|yes" "Is a mile shorter than a kilometer?|no" "If the stove is on and nobody is home, should someone be called?|yes"; do
 		want=${q#*|}; ask=${q%|*}

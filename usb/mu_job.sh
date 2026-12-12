@@ -77,6 +77,7 @@ igpu)  step igpu sh "$K/ext/igpu/run.sh" ;;
 vision) step vision timeout 2400 sh "$K/mu_cpu_vision_tts.sh" ;;
 video) step video timeout 3600 sh "$K/mu_video_test.sh" ;;
 llm2)  step llm2 env MU_SKIP_ASR=1 MU_LLMS="llama-3.2-1b-q4_k_m.gguf lfm2.5-1.2b-q4_k_m.gguf smollm2-1.7b-q4_k_m.gguf gemma-3-1b-q4_k_m.gguf granite-4.0-1b-q4_k_m.gguf" MU_MODELS="${MU_MODELS:-$(if [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)}" timeout 2400 sh "$K/mu_cpu_ai_test.sh" ;;
+llmbig|llm-big) step llmbig env MU_SKIP_ASR=1 MU_LLM_WAIT=450 MU_LLMS="qwen3-8b-q4_k_m.gguf qwen3-14b-q4_k_m.gguf qwen3-30b-a3b-2507-q4_k_m.gguf" MU_MODELS="${MU_MODELS:-$(if [ -w /media/mustore/models ]; then echo /media/mustore/models; elif [ -w /media/mu-user ]; then echo /media/mu-user/models; else echo "$K/../models"; fi)}" timeout 7200 sh "$K/mu_cpu_ai_test.sh" ;;	# Dan 12/12: NUC 32 GB; ~33 GB of models, 15 min load wait for USB sticks; not in gamut
 julia) step julia sh "$K/mu_julia_test.sh" ;;
 glcompute) step glcompute sh "$K/ext/gles2/run.sh" ;;
 llmvk) step llmvk timeout 3000 sh "$K/mu_llmvk.sh" ;;
