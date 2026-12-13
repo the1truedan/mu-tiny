@@ -156,9 +156,14 @@ def find_kexts(root):
     out = {}
     for p in glob.glob(os.path.join(root, "**", "*.kext"), recursive=True):
         rel = os.path.relpath(p, root)
-        if rel.count(".kext") > 1 or "dSYM" in rel:	# a plugin inside another kext, or debug symbols
+        if rel.count(".kext") > 1 or "dSYM" in rel or "__MACOSX" in rel:	# plugin, debug symbols, mac zip resource forks
             continue
-        out[os.path.basename(p)[:-5]] = p
+        if not os.path.exists(os.path.join(p, "Contents", "Info.plist")):
+            continue
+        name = os.path.basename(p)[:-5]
+        if name in out and "debug" in rel.lower():	# zips that carry Release and Debug builds: keep Release
+            continue
+        out[name] = p
     return out
 
 
@@ -339,8 +344,19 @@ def cmd_write(a):
     if not a.yes:
         print("dry run: add --yes to copy")
         return
-    shutil.rmtree(os.path.join(a.esp, "EFI", "OC"), ignore_errors=True)
-    shutil.copytree(os.path.join(w, "EFI", "OC"), os.path.join(a.esp, "EFI", "OC"))
+    # μ-tiny mounts its boot partition read-only: remount rw for the copy, back to ro after
+    ro = [m for m in rd("/proc/mounts").splitlines() if m.split()[1] == a.esp and "ro" in m.split()[3].split(",")]
+    if ro:
+        subprocess.run(["mount", "-o", "remount,rw", a.esp], check=True)
+    try:
+        # FAT ignores case: reuse μ-tiny's own efi/ folder name if it is lowercase
+        top = next((d for d in os.listdir(a.esp) if d.lower() == "efi"), "EFI")
+        shutil.rmtree(os.path.join(a.esp, top, "OC"), ignore_errors=True)
+        shutil.copytree(os.path.join(w, "EFI", "OC"), os.path.join(a.esp, top, "OC"))
+        subprocess.run(["sync"])
+    finally:
+        if ro:
+            subprocess.run(["mount", "-o", "remount,ro", a.esp])
     dst = os.path.join(a.rec, "com.apple.recovery.boot")
     os.makedirs(dst, exist_ok=True)
     for p in glob.glob(os.path.join(rec_src, "*")):

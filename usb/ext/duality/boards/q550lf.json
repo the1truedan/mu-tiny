@@ -1,0 +1,46 @@
+{
+  "_about": "Asus Q550LF, i7-4500U Haswell ULT, HD 4400 (8086:0a16) + GT 745M (10de:0fe3, Optimus), RTL8168 Ethernet, no Wi-Fi card, AMI Aptio BIOS. Values marked test are untested on the box.",
+  "dmi_product": "Q550LF",
+  "macos": {"name": "Big Sur", "board_id": "Mac-42FD25EABCABB274", "mlb": "00000000000000000"},
+  "smbios": "MacBookPro11,1",
+  "releases": [
+    {"repo": "acidanthera/OpenCorePkg", "asset": "^OpenCore-[0-9.]+-RELEASE\\.zip$", "role": "opencore"},
+    {"repo": "acidanthera/Lilu", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/VirtualSMC", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/WhateverGreen", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/AppleALC", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/VoodooPS2", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "Mieze/RTL8111_driver_for_OS_X", "asset": "\\.zip$", "role": "kext"}
+  ],
+  "files": [
+    {"url": "https://github.com/acidanthera/OcBinaryData/raw/master/Drivers/HfsPlus.efi", "to": "Drivers/HfsPlus.efi"},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-PLUG-DRTNIA.aml", "to": "ACPI/SSDT-PLUG-DRTNIA.aml", "optional": true},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-EC-USBX-LAPTOP.aml", "to": "ACPI/SSDT-EC-USBX-LAPTOP.aml", "optional": true},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-PNLF.aml", "to": "ACPI/SSDT-PNLF.aml", "optional": true}
+  ],
+  "kext_order": ["Lilu", "VirtualSMC", "SMCProcessor", "SMCBatteryManager", "WhateverGreen", "AppleALC", "RealtekRTL8111", "VoodooPS2Controller"],
+  "drivers": ["OpenRuntime.efi", "HfsPlus.efi", "Ext4Dxe.efi", "ResetNvramEntry.efi"],
+  "device_properties": {
+    "PciRoot(0x0)/Pci(0x2,0x0)": {
+      "_note": "test: HD 4400 ULT, Haswell laptop platform 0x0A260005, device-id spoof 0x0412 as Dortania lists for HD 4400",
+      "AAPL,ig-platform-id": "hex:0500260A",
+      "device-id": "hex:12040000",
+      "framebuffer-patch-enable": "hex:01000000",
+      "framebuffer-cursormem": "hex:00009000",
+      "framebuffer-stolenmem": "hex:00003001"
+    }
+  },
+  "quirks": {
+    "Booter": {"AvoidRuntimeDefrag": true, "EnableSafeModeSlide": true, "EnableWriteUnprotector": true, "ProvideCustomSlide": true, "SetupVirtualMap": true, "RebuildAppleMemoryMap": false, "SyncRuntimePermissions": false},
+    "Kernel": {"AppleCpuPmCfgLock": true, "AppleXcpmCfgLock": true, "DisableIoMapper": true, "PanicNoKextDump": true, "PowerTimeoutKernelPanic": true, "XhciPortLimit": false},
+    "UEFI": {"RequestBootVarRouting": true, "ReleaseUsbOwnership": true}
+  },
+  "boot_args": "-v keepsyms=1 debug=0x100 alcid=1 -wegnoegpu",
+  "test_items": [
+    "Firmware boot mode: the Asus runs μ-tiny in legacy BIOS mode now (no /sys/firmware/efi); switch Aptio to UEFI, or OpenCore's legacy boot path",
+    "HD 4400 platform 0x0A260005 + device-id 0x0412 gives a full-speed panel",
+    "GT 745M is off in macOS (-wegnoegpu, Optimus); Big Sur still carries Kepler drivers if the dGPU is ever wired to a port",
+    "RTL8168 through RealtekRTL8111 for the recovery download (no Wi-Fi card; the mini adapter needs its own driver)",
+    "Keyboard and touchpad through VoodooPS2"
+  ]
+}
