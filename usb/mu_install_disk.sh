@@ -4,6 +4,8 @@
 #   p1 MU-DISK (FAT32: kernel, apks, EFI boot)   p2 MUDISK (ext4: settings overlay, apk cache, Docker data, the kit)
 # p2 fills the rest of the disk. The labels differ from the stick's (MU-TINY / MUDATA), so a stick plugged in later never
 # mounts the disk's data or the other way round (Acer 12/06: its disk install and the stick both said MUDATA).
+# MU_DISK_GB=N (Dan 12/13): p2 MUDISK gets N GB and p3 becomes MUSTORE (btrfs, models/isos/scratch/steam/seaweed),
+# the same store layout the stick nodes mount at /media/mustore. Unset: p2 fills the disk, as before.
 # ERASES the target disk. Asks for the disk and the word ERASE; scripted use: mu_install_disk.sh --yes-erase /dev/sdX
 set -eu
 [ "$(id -u)" = 0 ] || exec doas sh "$0" "$@"
@@ -36,11 +38,17 @@ grep -q "^$T" /proc/mounts && { say "$T has mounted partitions (another system?)
 N1=$(( $(blockdev --getsize64 $SRC1) / 512 ))
 say "1/5 new layout on $T (MU-DISK $(( N1 / 2048 )) MB + MUDISK the rest)"
 dd if=/dev/zero of=$T bs=1M count=8 conv=fsync 2>/dev/null
-printf 'label: dos\nstart=2048, size=%s, type=c, bootable\nstart=%s, type=83\n' $N1 $(( 2048 + N1 )) | sfdisk -q $T
+if [ -n "${MU_DISK_GB:-}" ]; then N2=$(( MU_DISK_GB * 2097152 ))
+	printf 'label: dos\nstart=2048, size=%s, type=c, bootable\nstart=%s, size=%s, type=83\nstart=%s, type=83\n' $N1 $(( 2048 + N1 )) $N2 $(( 2048 + N1 + N2 )) | sfdisk -q $T
+else printf 'label: dos\nstart=2048, size=%s, type=c, bootable\nstart=%s, type=83\n' $N1 $(( 2048 + N1 )) | sfdisk -q $T; fi
 partx -u $T 2>/dev/null || blockdev --rereadpt $T 2>/dev/null || true; mdev -s 2>/dev/null || true; sleep 2
 T1=$(pp $T 1); T2=$(pp $T 2); [ -b $T1 ] && [ -b $T2 ] || { say "the kernel does not see $T1/$T2: reboot and run this again"; exit 1; }
 mkfs.vfat -F 32 -n MU-DISK $T1 >/dev/null 2>&1 || mkfs.vfat -n MU-DISK $T1 >/dev/null
 mkfs.ext4 -q -F -L MUDISK $T2
+if [ -n "${MU_DISK_GB:-}" ]; then T3=$(pp $T 3); [ -b $T3 ] || { say "the kernel does not see $T3: reboot and run this again"; exit 1; }
+	mkfs.btrfs -q -f -L MUSTORE $T3; mkdir -p /tmp/mu_inst/st; mount $T3 /tmp/mu_inst/st
+	for s in models isos scratch steam seaweed; do btrfs -q subvolume create /tmp/mu_inst/st/$s; chown 1000:1000 /tmp/mu_inst/st/$s; done
+	umount /tmp/mu_inst/st; say "   MUSTORE on $T3 ($(( $(blockdev --getsize64 $T3) / 1000000000 )) GB)"; fi
 M=/tmp/mu_inst; mkdir -p $M/s1 $M/t1 $M/t2
 say "2/5 boot files"
 mount -o ro $SRC1 $M/s1; mount $T1 $M/t1
