@@ -139,6 +139,10 @@ chmod 0755 /etc/local.d/mu-autotest.start
 # only the firmware those chips need (or uses a .run on MU-USER) and loads nvidia_rs; no such card = no-op. Log <kit>/reports/nvrs.log
 printf '#!/bin/sh\n(i=0; until [ -f /run/mu-ready ] || [ $i -ge 600 ]; do sleep .5; i=$((i+1)); done; sh %s/mu_nvrs.sh auto) >/dev/null 2>&1 &\n' "$HERE" > /etc/local.d/mu-nvrs.start
 chmod 0755 /etc/local.d/mu-nvrs.start
+# CUDA profile (Dan 12/12): only with mu.cuda=1 (+ modprobe.blacklist=nouveau) on the kernel line: mu_cuda.sh auto pulls NVIDIA's
+# driver to MUSTORE / MU-USER / RAM (never bundled), builds it for this kernel, loads it. Log <kit>/reports/cuda.log
+printf '#!/bin/sh\n(i=0; until [ -f /run/mu-ready ] || [ $i -ge 600 ]; do sleep .5; i=$((i+1)); done; sh %s/mu_cuda.sh auto) >/dev/null 2>&1 &\n' "$HERE" > /etc/local.d/mu-cuda.start
+chmod 0755 /etc/local.d/mu-cuda.start
 # C M (Dan 12/04): camera + mic start OFF every boot (mu_cm.sh boot); mu_perv.sh calls out out loud any program that opens one
 printf '#!/bin/sh\n(sh %s/mu_cm.sh boot; exec sh %s/mu_perv.sh) >/dev/null 2>&1 &\n' "$HERE" "$HERE" > /etc/local.d/mu-perv.start
 chmod 0755 /etc/local.d/mu-perv.start

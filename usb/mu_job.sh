@@ -15,6 +15,7 @@
 #   sh mu_job.sh julia             mu_julia_test.sh: Julia-1 ("drunk Julia", 144M decision model) time to a decision, 1/2/all threads
 #   sh mu_job.sh glcompute         ext/gles2: matmul on the GPU through GLES2/3 (no Vulkan/OpenCL needed), GFLOPS checked vs numpy
 #   sh mu_job.sh llmvk             mu_llmvk.sh: llama.cpp on each Vulkan GPU vs the CPU (Qwen3 0.6B), reports/<host>.llmvk.txt (Dan 12/11)
+#   sh mu_job.sh cuda [BEAM=2]     mu_cuda.sh tg: tinygrad matmul on the NVIDIA CUDA profile (pulled, not bundled; needs mu_cuda.sh load) (Dan 12/12)
 #   sh mu_job.sh caps              mu_caps.py: compute report for M.A.N.A.G.E.R. (chipset, video engine, Vulkan, measured speeds -> tools)
 #   sh mu_job.sh gamut             all of the above, in that order (Dan 12/06 "full gamut test"; 12/10 "full sweep")
 #   sh mu_job.sh spoilers          heavy titles hands-free off Tower's share: Dreamcast, DOS DOOM, C64, Crysis, GTA III
@@ -82,6 +83,7 @@ julia) step julia sh "$K/mu_julia_test.sh" ;;
 nano)  step nano sh "$K/mu_nano_test.sh" ;;	# Julia-2-Nano, same 16 asks as julia (Dan 12/12)
 glcompute) step glcompute sh "$K/ext/gles2/run.sh" ;;
 llmvk) step llmvk timeout 3000 sh "$K/mu_llmvk.sh" ;;
+cuda)  step cuda timeout 3000 sh "$K/mu_cuda.sh" tg ${2:-} ;;
 caps)  step caps python3 -I "$K/mu_caps.py" ;;
 spoilers) step spoilers sh "$K/mu_spoilers.sh" ;;
 gamut) echo "gamut on $H, logs in $D"; HOLD=$(sh "$K/mu_hold.sh" hold $$); n=0;   # menu off for the whole sweep: the cube frame is the only picture (12/10)

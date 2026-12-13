@@ -97,6 +97,7 @@ case "${1:-status}" in
 	load) do_load ;;
 	unload) do_unload ;;
 	auto)
+		grep -q "mu.cuda=1" /proc/cmdline && exit 0	# the CUDA profile (mu_cuda.sh) owns the card this boot
 		mkdir -p "$HERE/reports"
 		{ echo "== $(date '+%F %T') auto"; T=$(targets); if [ -z "$T" ]; then say "no pre-GSP NVIDIA card; nothing to do"; else do_fw && do_load; fi; } >> "$HERE/reports/nvrs.log" 2>&1 ;;
 	*) sed -n '2,14p' "$0"; exit 1 ;;
