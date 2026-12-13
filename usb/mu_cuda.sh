@@ -14,7 +14,9 @@
 #   load    insmod nvidia + nvidia-uvm, make /dev/nvidia* . Refuses if nouveau started the card this boot: on Kepler that
 #           ends in Xid 62 / RmInitAdapter 0x25:0x65 (seen 12/12). Boot once with modprobe.blacklist=nouveau instead.
 #   unload  remove nodes + modules (nouveau comes back on the next boot)
-#   tg      tinygrad matmul check in python:3.12-slim (pulled), libraries mounted from the store; extra args = env (BEAM=2)
+#   tg      tinygrad matmul check in python:3.12-slim (pulled), libraries mounted from the store; extra args = env (BEAM=2).
+#           No LLVM: tinygrad's CPU-side queue code compiles with a 0.4 MB libtcc.so built once into <store>/tcc (TCC_PATH).
+#           Kit on the Asus 12/12: modules 44 MB stripped, libs 35, python:3.12-slim 169, numpy 66, tinygrad 45, BEAM cache 26 = ~385 MB.
 #   auto    boot hook: only when the kernel line has mu.cuda=1: pull, build, load. Log <kit>/reports/cuda.log
 # Store: $MU_CUDA_STORE, else the first of /media/mustore, /media/mu-user, /tmp (RAM) with room (2 GB; RAM needs 3 GB free).
 # Branch: Kepler (GK10x/GK11x/GK20x) -> 470.256.02, Maxwell and newer -> 580.178.04. Fermi and older: no CUDA profile.
@@ -108,6 +110,15 @@ do_build() {
 	say "built: $(ls "$KO" | tr '\n' ' ')($(du -sm "$KO" | cut -f1) MB)"
 }
 
+do_tcc() {	# libtcc.so (0.4 MB) for tinygrad's HCQ_RUNTIME_DEV=CPU:TCC, instead of the 152 MB libllvm19 (measured 12/12)
+	[ -s "$S/tcc/libtcc.so" ] && return 0
+	mkdir -p "$S/tcc"; say "building libtcc.so (tinycc aade7ba, the commit tinygrad pins)"
+	docker run --rm -v "$S/tcc:/out" debian:trixie-slim sh -c '
+		set -e; apt-get update -qq >/dev/null; apt-get install -y -qq --no-install-recommends gcc make libc6-dev wget ca-certificates >/dev/null 2>&1
+		cd /tmp; wget -q -O t.tgz https://github.com/TinyCC/tinycc/archive/aade7bafb59641660bc9a0e21ad0a9a4a1ed346e.tar.gz; tar xzf t.tgz; cd tinycc-*
+		./configure --disable-static --prefix=/usr >/dev/null; make -j"$(nproc)" >/dev/null 2>&1; cp libtcc.so libtcc1.a /out/' || { say "libtcc build failed"; return 1; }
+}
+
 do_load() {
 	[ -n "$VER" ] || { say "no CUDA branch for this card"; return 1; }
 	lsmod | grep -q '^nvidia ' && { say "nvidia already loaded"; } || {
@@ -131,14 +142,13 @@ do_unload() {
 
 do_tg() {	# tinygrad matmul in a pulled python:3.12-slim; the 470 tweaks applied in the container (PTX 7.4, v1 stream memops)
 	[ -c /dev/nvidia0 ] || { say "not loaded (mu_cuda.sh load)"; return 1; }
+	do_tcc || return 1
 	mkdir -p "$S/pip" "$S/tgcache"; L=/tmp/mu-cuda-lib; rm -rf $L; mkdir -p $L; cp "$LIB"/* $L/
 	ln -sf libcuda.so.$VER $L/libcuda.so.1; ln -sf libcuda.so.1 $L/libcuda.so; ln -sf libnvidia-ptxjitcompiler.so.$VER $L/libnvidia-ptxjitcompiler.so.1
 	ln -sf libnvidia-ml.so.$VER $L/libnvidia-ml.so.1	# symlinks live in /tmp: the store may be exFAT
 	docker run --rm --device /dev/nvidiactl --device /dev/nvidia0 --device /dev/nvidia-uvm --device /dev/nvidia-uvm-tools \
-		-v $L:/nv:ro -v "$S/pip:/root/.cache/pip" -v "$S/tgcache:/root/.cache/tinygrad" -v "$HERE/cuda/tg_test.py:/t.py:ro" \
-		-e LD_LIBRARY_PATH=/nv -e VER="$VER" -e EXTRA="$*" python:3.12-slim sh -c '
-		apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends libllvm19 >/dev/null 2>&1
-		export LLVM_PATH=/usr/lib/x86_64-linux-gnu/libLLVM.so.19.1
+		-v $L:/nv:ro -v "$S/pip:/root/.cache/pip" -v "$S/tgcache:/root/.cache/tinygrad" -v "$HERE/cuda/tg_test.py:/t.py:ro" -v "$S/tcc:/tcc:ro" \
+		-e TCC_PATH=/tcc/libtcc.so -e LD_LIBRARY_PATH=/nv -e VER="$VER" -e EXTRA="$*" python:3.12-slim sh -c '
 		pip install -q --root-user-action=ignore numpy https://github.com/tinygrad/tinygrad/archive/c7e0307261.tar.gz 2>&1 | grep -v notice | tail -1
 		if [ "${VER%%.*}" = 470 ]; then
 			F=$(python -c "import tinygrad.runtime.support.compiler_cuda as m; print(m.__file__)"); sed -i "s/else \"7.5\"))/else \"7.4\"))/" $F
@@ -154,6 +164,6 @@ case "$1" in
 	unload) do_unload ;;
 	tg) do_tg $2 ;;
 	auto)	grep -q 'mu.cuda=1' /proc/cmdline || exit 0
-		mkdir -p "$HERE/reports"; { echo "== $(date '+%F %T') auto"; do_status; do_pull && do_build && do_load; } >> "$HERE/reports/cuda.log" 2>&1 ;;
+		mkdir -p "$HERE/reports"; { echo "== $(date '+%F %T') auto"; do_status; do_pull && do_build && do_load && do_tcc; } >> "$HERE/reports/cuda.log" 2>&1 ;;
 	*) sed -n '2,24p' "$0"; exit 1 ;;
 esac
