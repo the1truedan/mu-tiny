@@ -16,7 +16,10 @@ echo "== $H $(date '+%F %T') threads=$(nproc) cpu=$(grep -m1 'model name' /proc/
 # Tower LAN mirror first (Dan 12/12 "have tower pull and distribute"): http://192.168.1.2:8099 is a pull-through
 # cache, so a miss is fetched once by Tower and then served to every node; the original site is the fallback.
 # MU_MIRROR="<base> ..." tries those in order; MU_MIRROR="" goes straight to the internet.
-MU_MIRROR=${MU_MIRROR-http://192.168.1.2:8099}
+# On the lab LAN (10.10.10.x) the ML350's copy (http://10.10.10.25:8090, filled from Tower) is tried first: it is on the
+# switch, so bulk copies skip the USG (12/12: 66 MB/s vs 26 MB/s through the USG). Elsewhere it is left out.
+if [ -z "${MU_MIRROR+x}" ]; then MU_MIRROR=http://192.168.1.2:8099
+  ip addr 2>/dev/null | grep -q 'inet 10\.10\.10\.' && MU_MIRROR="http://10.10.10.25:8090 $MU_MIRROR"; fi
 mirl() { case "$1" in https://huggingface.co/*) echo "hf/${1#https://huggingface.co/}" ;; https://github.com/*/releases/download/*) echo "gh/${1#https://github.com/}" ;; esac; }
 wfetch() { _p=$(mirl "$1"); if [ -n "$_p" ]; then for _b in $MU_MIRROR; do wget -q -T 20 -O "$2" "$_b/$_p" && return 0; done; fi; wget -q -O "$2" "$1"; }
 get() { [ -s "$M/$2" ] || { echo "download $2"; mkdir -p "$(dirname "$M/$2")"; wfetch "$1" "$M/$2.part" && mv "$M/$2.part" "$M/$2"; }; }
