@@ -9,7 +9,13 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); M=${MU_MODELS:-$HERE/../models}; mkdir -p "$M"; M=$(cd "$M" && pwd)
 T=$(nproc); echo "== $(hostname) $(date '+%F %T') threads=$T governor=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)"
-get() { [ -s "$M/$2" ] || { echo "download $2"; wget -q -O "$M/$2.part" "$1" && mv "$M/$2.part" "$M/$2" || { rm -f "$M/$2.part"; echo "download $2 failed (free: $(df -h "$M" | awk 'NR==2{print $4}'))"; }; }; }
+# Tower LAN mirror first (Dan 12/12 "have tower pull and distribute"): http://192.168.1.2:8099 is a pull-through
+# cache, so a miss is fetched once by Tower and then served to every node; the original site is the fallback.
+# MU_MIRROR="<base> ..." tries those in order; MU_MIRROR="" goes straight to the internet.
+MU_MIRROR=${MU_MIRROR-http://192.168.1.2:8099}
+mirl() { case "$1" in https://huggingface.co/*) echo "hf/${1#https://huggingface.co/}" ;; https://github.com/*/releases/download/*) echo "gh/${1#https://github.com/}" ;; esac; }
+wfetch() { _p=$(mirl "$1"); if [ -n "$_p" ]; then for _b in $MU_MIRROR; do wget -q -T 20 -O "$2" "$_b/$_p" && return 0; done; fi; wget -q -O "$2" "$1"; }
+get() { [ -s "$M/$2" ] || { echo "download $2"; wfetch "$1" "$M/$2.part" && mv "$M/$2.part" "$M/$2" || { rm -f "$M/$2.part"; echo "download $2 failed (free: $(df -h "$M" | awk 'NR==2{print $4}'))"; }; }; }
 LL=${MU_LLMS:-qwen3-0.6b-q4_k_m.gguf qwen3-1.7b-q4_k_m.gguf qwen3.5-0.8b-q4_k_m.gguf qwen3.5-2b-q4_k_m.gguf}
 want() { case " $LL " in *" $1 "*) return 0;; esac; return 1; }	# only fetch what this run tests (llm2 re-fetched 3.3 GB of Qwen into MU-USER and filled it, Dan 12/10)
 

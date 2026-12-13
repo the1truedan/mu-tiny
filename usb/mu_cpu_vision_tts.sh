@@ -13,7 +13,13 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd); M=${MU_MODELS:-$HERE/../models}; mkdir -p "$M"; M=$(cd "$M" && pwd)
 H=$(hostname); R=$HERE/reports/$H.vision_tts.txt; mkdir -p "$HERE/reports"
 echo "== $H $(date '+%F %T') threads=$(nproc) cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//')" | tee "$R"
-get() { [ -s "$M/$2" ] || { echo "download $2"; mkdir -p "$(dirname "$M/$2")"; wget -q -O "$M/$2.part" "$1" && mv "$M/$2.part" "$M/$2"; }; }
+# Tower LAN mirror first (Dan 12/12 "have tower pull and distribute"): http://192.168.1.2:8099 is a pull-through
+# cache, so a miss is fetched once by Tower and then served to every node; the original site is the fallback.
+# MU_MIRROR="<base> ..." tries those in order; MU_MIRROR="" goes straight to the internet.
+MU_MIRROR=${MU_MIRROR-http://192.168.1.2:8099}
+mirl() { case "$1" in https://huggingface.co/*) echo "hf/${1#https://huggingface.co/}" ;; https://github.com/*/releases/download/*) echo "gh/${1#https://github.com/}" ;; esac; }
+wfetch() { _p=$(mirl "$1"); if [ -n "$_p" ]; then for _b in $MU_MIRROR; do wget -q -T 20 -O "$2" "$_b/$_p" && return 0; done; fi; wget -q -O "$2" "$1"; }
+get() { [ -s "$M/$2" ] || { echo "download $2"; mkdir -p "$(dirname "$M/$2")"; wfetch "$1" "$M/$2.part" && mv "$M/$2.part" "$M/$2"; }; }
 V=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/low
 get $V/en_US-lessac-low.onnx piper/en_US-lessac-low.onnx; get $V/en_US-lessac-low.onnx.json piper/en_US-lessac-low.onnx.json
 K=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
