@@ -14,6 +14,7 @@
 
 | Part | State |
 |---|---|
+| Container image `mu-tiny:0.2.1` | Built 2026-12-12 (local Forgejo tag, not yet on GitHub releases). **78 MB gzipped, 350 MB loaded** (0.2.0: 150 / 609). LLVM (183 MB) replaced by a 0.4 MB TCC for tinygrad's CPU side; NAK never needed it. Same results: 4060 Ti NAK 2,261 GFLOPS, CPU:TCC matmul matches numpy. |
 | Container image `mu-tiny:0.2.0` | Released 2026-12-06. 150 MB gzipped. **Fixes the wrong results of v0.1.0** on the NV + NAK path ([details](docs/HISTORY_v0.1.1_README.md#known-wrong-results)). |
 | USB node kit (`usb/`) | Released. New in v0.2.0: DEK menu, P.H.O.N.E.M.E.S. screen wall, stick builder, µ power button, camera/mic off at boot. Tested on the Acer C740 and the Asus Q550LF. |
 | Bootable stick image (`.img`) | Builder in the kit (`mu_build_img`), no ready-made download yet. Passes a two-boot VM test (12/05). First real-hardware boot (Asus, 12/06) got no network address; under investigation. |

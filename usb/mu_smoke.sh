@@ -19,7 +19,7 @@ ck "mu-tiny image present"     'docker image inspect mu-tiny'
 if [ -e /dev/nvidia0 ]; then
 	ck "tinygrad NV matmul" 'docker run --rm --device /dev/nvidia0 --device /dev/nvidiactl --device /dev/nvidia-uvm mu-tiny python /opt/tg/tg_test.py | grep -q "ok=True"'
 else
-	ck "tinygrad CPU matmul" 'docker run --rm -e DEV=CPU:LLVM mu-tiny python /opt/tg/tg_test.py | grep -q "ok=True" || docker run --rm -e DEV=CPU -e CPU_LLVM=1 mu-tiny python /opt/tg/tg_test.py | grep -q "ok=True"'
+	ck "tinygrad CPU matmul" 'docker run --rm -e DEV=CPU:TCC mu-tiny python /opt/tg/tg_test.py | grep -q "ok=True"'
 fi
 ck "swarm-ready (not yet in one)" 'docker info --format "{{.Swarm.LocalNodeState}}" | grep -Eq "inactive|active"'
 
