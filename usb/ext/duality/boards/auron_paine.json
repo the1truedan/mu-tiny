@@ -1,0 +1,46 @@
+{
+  "_about": "Acer Chromebook 11 C740 (GOOGLE Auron_Paine), Celeron 3205U Broadwell GT1, MrChromebox UEFI. Values marked test are untested on the box.",
+  "dmi_product": "Auron_Paine",
+  "macos": {"name": "Big Sur", "board_id": "Mac-42FD25EABCABB274", "mlb": "00000000000000000"},
+  "smbios": "MacBookAir7,2",
+  "releases": [
+    {"repo": "acidanthera/OpenCorePkg", "asset": "^OpenCore-[0-9.]+-RELEASE\\.zip$", "role": "opencore"},
+    {"repo": "acidanthera/Lilu", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/VirtualSMC", "asset": "-RELEASE\\.zip$", "role": "kext", "keep": ["VirtualSMC", "SMCProcessor", "SMCBatteryManager"]},
+    {"repo": "acidanthera/WhateverGreen", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/AppleALC", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/VoodooPS2", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "OpenIntelWireless/itlwm", "asset": "^AirportItlwm.*BigSur.*\\.zip$", "role": "kext"}
+  ],
+  "files": [
+    {"url": "https://github.com/acidanthera/OcBinaryData/raw/master/Drivers/HfsPlus.efi", "to": "Drivers/HfsPlus.efi"},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-PLUG-DRTNIA.aml", "to": "ACPI/SSDT-PLUG-DRTNIA.aml", "optional": true},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-EC-USBX-LAPTOP.aml", "to": "ACPI/SSDT-EC-USBX-LAPTOP.aml", "optional": true},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-PNLF.aml", "to": "ACPI/SSDT-PNLF.aml", "optional": true}
+  ],
+  "kext_order": ["Lilu", "VirtualSMC", "SMCProcessor", "SMCBatteryManager", "WhateverGreen", "AppleALC", "AirportItlwm", "VoodooPS2Controller"],
+  "drivers": ["OpenRuntime.efi", "HfsPlus.efi", "Ext4Dxe.efi", "ResetNvramEntry.efi"],
+  "device_properties": {
+    "PciRoot(0x0)/Pci(0x2,0x0)": {
+      "_note": "test: GT1 0x1606 has no macOS driver; spoof to HD 6000 (0x1626), Broadwell laptop platform 0x16260006",
+      "AAPL,ig-platform-id": "hex:06002616",
+      "device-id": "hex:26160000",
+      "framebuffer-patch-enable": "hex:01000000",
+      "framebuffer-stolenmem": "hex:00003001"
+    }
+  },
+  "quirks": {
+    "Booter": {"AvoidRuntimeDefrag": true, "EnableSafeModeSlide": true, "EnableWriteUnprotector": true, "ProvideCustomSlide": true, "SetupVirtualMap": true, "ProtectMemoryRegions": true, "RebuildAppleMemoryMap": false, "SyncRuntimePermissions": false},
+    "Kernel": {"AppleCpuPmCfgLock": true, "AppleXcpmCfgLock": true, "DisableIoMapper": true, "PanicNoKextDump": true, "PowerTimeoutKernelPanic": true, "XhciPortLimit": false},
+    "UEFI": {"RequestBootVarRouting": true, "ReleaseUsbOwnership": true}
+  },
+  "boot_args": "-v keepsyms=1 debug=0x100 alcid=1",
+  "test_items": [
+    "Big Sur kernel on SSE4.2 only (no AVX/AVX2/FMA on the 3205U)",
+    "GT1 spoof to 0x1626 gives a usable panel; fallback boot-arg -igfxvesa",
+    "ProtectMemoryRegions needed or not on MrChromebox coreboot",
+    "OpenCore sees com.apple.recovery.boot on the ext4 MUDATA through Ext4Dxe",
+    "Network in recovery: AirportItlwm on the Intel 7260, or the r8152 USB adapter",
+    "Touchpad (I2C, not in this first build); keyboard through VoodooPS2"
+  ]
+}
