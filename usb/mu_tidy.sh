@@ -9,7 +9,7 @@
 set -u
 # .no_tidy next to this script = never tidy on this host (service boxes such as the NUC: pihole, LiteLLM; Dan 12/10)
 [ -f "$(cd "$(dirname "$0")" && pwd)/.no_tidy" ] && { echo "TIDY off on this host (.no_tidy)"; exit 0; }
-KEEP=${MU_KEEP:-"mu/llm-vk:edge alpine:edge"}
+KEEP=${MU_KEEP:-"mu/llm-vk:edge alpine:edge mu-tiny:latest mu-tiny:0.2.2"}	# mu-tiny is the node runtime; smoke and tinygrad jobs need it (12/14: tidy removed it on the Dell)
 R=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null) || { echo "TIDY no docker"; exit 0; }
 free() { df -m "$R" | awk 'NR==2{print $4}'; }
 a=$(free)

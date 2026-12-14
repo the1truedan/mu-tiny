@@ -1,0 +1,16 @@
+1288a1289,1303
+> 	} else if (input->buffer_offset & 0xff) {
+> 		/* ALU_CONST_CACHE_* hold the base in 256-byte units, so an unaligned offset is truncated and the shader reads
+> 		 * the wrong constants. rusticl hands kernel inputs over as a buffer at e.g. offset 384: the second launch in a
+> 		 * process then read a stale __global pointer (Dan 12/14, HD 7570). Copy into the 256-aligned upload stream. */
+> 		void *tmp = malloc(input->buffer_size);
+> 
+> 		if (!tmp) {
+> 			R600_ERR("Failed to allocate constant realign buffer.\n");
+> 			return;
+> 		}
+> 		pipe_buffer_read(ctx, input->buffer, input->buffer_offset, input->buffer_size, tmp);
+> 		u_upload_data_ref(ctx->stream_uploader, 0, input->buffer_size, 256, tmp,
+> 				  &cb->buffer_offset, &cb->buffer);
+> 		free(tmp);
+> 		rctx->b.gtt += input->buffer_size;

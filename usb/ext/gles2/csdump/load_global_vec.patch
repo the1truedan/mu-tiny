@@ -1,0 +1,12 @@
+1313,1314c1313,1320
+<    auto load = new LoadFromBuffer(dest, {0,7,7,7}, src, 0, 1, NULL, fmt_32);
+<    load->set_mfc(4);
+---
+>    /* fetch every component the load asks for: a float4 __global load used to fetch only .x (Dan 12/14, HD 7570) */
+>    const EVTXDataFormat formats[4] = {fmt_32, fmt_32_32, fmt_32_32_32, fmt_32_32_32_32};
+>    const unsigned nc = intr->def.num_components;
+>    RegisterVec4::Swizzle swz = {7,7,7,7};
+>    for (unsigned i = 0; i < nc; ++i)
+>       swz[i] = i;
+>    auto load = new LoadFromBuffer(dest, swz, src, 0, 1, NULL, formats[nc - 1]);
+>    load->set_mfc(4 * nc);

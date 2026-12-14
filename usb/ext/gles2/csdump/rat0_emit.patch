@@ -1,0 +1,36 @@
+380c380,412
+< 	rat_mask = evergreen_construct_rat_mask(rctx, &rctx->cb_misc_state, 0);
+---
+> 	/* RAT0 = global memory pool for NIR kernels (rusticl). Up to 25.1 only the native (clover) path emitted these colorbuffer
+> 	 * registers (compute_setup_cbs); 25.2 dropped that path, and NIR kernels never had it, so __global stores hit an
+> 	 * unprogrammed, masked RAT0 and were silently dropped. Restored here for the NIR path (Dan 12/14, HD 7570). */
+> 	for (unsigned ci = 0; ci < 8 && ci < rctx->framebuffer.state.nr_cbufs; ci++) {
+> 		struct pipe_resource *tex = rctx->framebuffer.state.cbufs[ci].texture;
+> 		struct r600_cb_surface *cb = &rctx->b.framebuffer.cbufs[ci];
+> 		unsigned reloc;
+> 		if (!tex)
+> 			continue;
+> 		reloc = radeon_add_to_buffer_list(&rctx->b, &rctx->b.gfx, (struct r600_resource *)tex,
+> 						  RADEON_USAGE_READWRITE | RADEON_PRIO_SHADER_RW_BUFFER);
+> 		radeon_compute_set_context_reg_seq(cs, R_028C60_CB_COLOR0_BASE + ci * 0x3C, 7);
+> 		radeon_emit(cs, cb->cb_color_base);
+> 		radeon_emit(cs, cb->cb_color_pitch);
+> 		radeon_emit(cs, cb->cb_color_slice);
+> 		radeon_emit(cs, cb->cb_color_view);
+> 		radeon_emit(cs, cb->cb_color_info);
+> 		radeon_emit(cs, cb->cb_color_attrib);
+> 		radeon_emit(cs, cb->cb_color_dim);
+> 		radeon_emit(cs, PKT3(PKT3_NOP, 0, 0)); /* CB_COLOR0_BASE reloc */
+> 		radeon_emit(cs, reloc);
+> 		radeon_emit(cs, PKT3(PKT3_NOP, 0, 0)); /* CB_COLOR0_ATTRIB reloc */
+> 		radeon_emit(cs, reloc);
+> 	}
+> 
+> 	/* VTX1 = global memory pool reads (emit_load_global fetches from buffer 1); same story as RAT0 above: only the removed
+> 	 * native path emitted cs_vertex_buffer_state, so NIR __global loads read nothing (Dan 12/14). */
+> 	if (rctx->cs_vertex_buffer_state.dirty_mask) {
+> 		rctx->cs_vertex_buffer_state.atom.num_dw = 12 * util_bitcount(rctx->cs_vertex_buffer_state.dirty_mask);
+> 		r600_emit_atom(rctx, &rctx->cs_vertex_buffer_state.atom);
+> 	}
+> 
+> 	rat_mask = evergreen_construct_rat_mask(rctx, &rctx->cb_misc_state, 0) | rctx->compute_cb_target_mask;

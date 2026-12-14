@@ -8,7 +8,7 @@ echo "name $(hostname)  kernel $(uname -r)  alpine $(cat /etc/alpine-release)"
 ck "hostname is RAM-VENDOR-CPU-GPU-DISK-mac6" 'hostname | grep -Eq "^[0-9]+[MG]-[A-Z0-9]+-[A-Z0-9-]+-[A-Z]+-([0-9.]+[GT]|NOHDD)-[0-9a-f]{6}$"'
 ck "DHCP address"                 'ip -4 -o addr show scope global | grep -v -E " (docker|br-|veth|virbr)" | grep -q inet'
 ck "default route + DNS"          'ip route | grep -q default && nslookup dl-cdn.alpinelinux.org'
-ck "clock synced (chrony)"        'chronyc tracking | grep -q "Leap status *: Normal"'
+ck "clock synced (chrony)"        '{ chronyc tracking 2>/dev/null || doas -n chronyc tracking; } | grep -q "Leap status *: Normal"'	# non-root cannot open /run/chrony (12/14 Dell false FAIL)
 ck "sshd running, keys only"      'rc-service sshd status && grep -q "^PasswordAuthentication no" /etc/ssh/sshd_config'
 ck "doas for wheel"               'test -s /etc/doas.d/00-mu.conf'
 ck "docker daemon"                'docker info'
