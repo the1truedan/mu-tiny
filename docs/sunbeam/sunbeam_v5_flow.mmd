@@ -1,0 +1,18 @@
+flowchart TD
+  A["Kernel to tune<br/>(one tinygrad AST)"] --> B["Shell 0: seeds from many origins<br/>raw kernel + tinygrad heuristic<br/>+ 6 CUTLASS-style tiles<br/>+ 24 golden-angle walks"]
+  B --> G{"Launch guard<br/>threads/block <= 1024<br/>upcast/local limits"}
+  G -- over --> X1["dropped before compile"]
+  G -- ok --> T["Compile + time on the card"]
+  T --> P{"Physics guard<br/>faster than peak x1.25?"}
+  P -- yes --> X2["rejected: a kernel that skips its work"]
+  P -- no --> F["Frontier, fastest first"]
+  F --> S["Shell r: expand the Fibonacci(r) fastest<br/>(capped at BEAM width)<br/>+ self-similar repeat of the last opt"]
+  S --> T
+  F --> D{"2 shells with no gain?"}
+  D -- "re-spirals 1-2" --> R1["Phyllotaxis re-spiral<br/>two counter-winding families 5/8 -> 8/13 -> 13/21<br/>narrow + wide arms"]
+  D -- "re-spiral 3+, new best" --> R2["Tile scaling<br/>each split x2 and /2<br/>+ move a factor of 2 between splits"]
+  D -- "re-spiral 3+, same best" --> R3["Opposition climb<br/>start 5-40% slower, built unlike the winners<br/>random turn, then descend"]
+  R1 --> T
+  R2 --> T
+  R3 --> T
+  D -- "budget spent" --> Z["Cache the best recipe<br/>warm runs skip the search"]
