@@ -183,7 +183,7 @@ v7 took the same branch as v5 on the same card and scored 1,225.2 against v5's 1
 
 ### 6.4 A bug in v8's first runs
 
-On the P2000 and the GT 745M, v8 cube built no cells, so those two rows are v5 runs that spent one re-spiral on nothing. On the P2000, the cap of 32 accumulators (set for Kepler's 63 registers) rejected cells around a best that already used 64; Pascal allows 255 registers per thread. The cap is now never stricter than the centre kernel's own count, and the log counts every dropped cell by reason (over the cap, could not be built, already timed). The v9 runs carry that log: on the GT 745M all 18 cells were built (0 over the cap, 0 unbuildable; the 18 "already timed" are each cell's second build variant, identical when the best kernel has no extra options). On the P2000, 10 of 25 variants could not be built. The v8 runs had no counters, so why the GT 745M's v8 built none is not known.
+On the P2000 and the GT 745M, v8 cube built no cells, so those two rows are v5 runs that spent one re-spiral on nothing. On the P2000, the cap of 32 accumulators (set for Kepler's 63 registers) rejected cells around a best that already used 64; Pascal allows 255 registers per thread. The cap is now never stricter than the centre kernel's own count, and the log counts every dropped cell by reason (over the cap, could not be built, already timed). The v9 runs carry that log: on the GT 745M all 18 cells were built (0 over the cap, 0 unbuildable; the 18 "already timed" are each cell's second build variant, identical when the best kernel has no extra options). On the P2000, 23 variants were built, 10 could not be built and 1 was already timed. The v8 runs had no counters, so why the GT 745M's v8 built none is not known.
 
 ## 🛠️ 7. Run it yourself
 
