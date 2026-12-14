@@ -1,0 +1,81 @@
+# UFO drift test, Asus GT 745M (NVK, NvBoost=1), fsrvk ufo mode (grokcode prototypes/nvdriver_lab/fsr/ufo.h), 12/02
+# run 1: striped backdrop (pan rows invalid: stripe period lines up with the scroll). Upscale rows valid.
+FI 320x240 prepare 0.179 ms opticalflow 3.317 ms interpolate 1.987 ms total 5.468 ms (median of 118)
+UFO v=4 repeat 320x240 (median of 84 frames): psnr 32.78 trail 11.0 px ghost 2.5% split 0% pos 3.90 px
+UFO v=4 blend 320x240 (median of 84 frames): psnr 35.22 trail 40.0 px ghost 2.6% split 0% pos 0.10 px
+UFO v=4 FSR3.1-FG 320x240 (median of 84 frames): psnr 35.89 trail 39.0 px ghost 1.0% split 0% pos 0.03 px
+FI 320x240 prepare 0.179 ms opticalflow 3.308 ms interpolate 1.992 ms total 5.468 ms (median of 118)
+UFO v=4 repeat 320x240 pan (median of 84 frames): psnr 26.17 trail 316.0 px ghost 250.8% split 100% pos 48.13 px
+UFO v=4 blend 320x240 pan (median of 84 frames): psnr 29.07 trail 40.0 px ghost 2.5% split 0% pos 0.00 px
+UFO v=4 FSR3.1-FG 320x240 pan (median of 84 frames): psnr 31.20 trail 40.0 px ghost 2.5% split 0% pos 0.00 px
+UFO v=4 FSR1 1440x1080: psnr 39.92 trail 0.0 px ghost 0.0% split 0 pos 0.03 px
+FSR1 320x240->1440x1080 easu 4.017 ms rcas 1.612 ms total 5.627 ms (median of 8)
+UFO v=4 FSR3.1-up 1440x1080: psnr 35.44 trail 12.9 px ghost 0.6% split 0 pos 1.94 px
+FSR3 320x240->1440x1080 26.41 ms; PSNR vs 16-sample truth: bilinear 39.41 FSR3 35.56
+UFO v=4 FSR3.1-up 1440x1080 mv: psnr 36.74 trail 11.8 px ghost 1.4% split 0 pos 1.38 px
+FSR3 320x240->1440x1080 26.39 ms; PSNR vs 16-sample truth: bilinear 39.41 FSR3 37.00
+FI 320x240 prepare 0.179 ms opticalflow 3.324 ms interpolate 1.991 ms total 5.473 ms (median of 118)
+UFO v=8 repeat 320x240 (median of 84 frames): psnr 30.29 trail 16.0 px ghost 16.1% split 0% pos 8.00 px
+UFO v=8 blend 320x240 (median of 84 frames): psnr 32.89 trail 48.0 px ghost 16.2% split 0% pos 0.00 px
+UFO v=8 FSR3.1-FG 320x240 (median of 84 frames): psnr 33.33 trail 48.0 px ghost 12.8% split 0% pos 0.43 px
+FI 320x240 prepare 0.179 ms opticalflow 3.321 ms interpolate 1.999 ms total 5.490 ms (median of 118)
+UFO v=8 repeat 320x240 pan (median of 84 frames): psnr 23.27 trail 320.0 px ghost 511.8% split 0% pos 57.79 px
+UFO v=8 blend 320x240 pan (median of 84 frames): psnr 24.88 trail 320.0 px ghost 508.6% split 0% pos 60.18 px
+UFO v=8 FSR3.1-FG 320x240 pan (median of 84 frames): psnr 24.46 trail 320.0 px ghost 496.4% split 0% pos 60.69 px
+UFO v=8 FSR1 1440x1080: psnr 39.59 trail 0.0 px ghost 0.0% split 0 pos 0.00 px
+FSR1 320x240->1440x1080 easu 4.016 ms rcas 1.618 ms total 5.628 ms (median of 8)
+UFO v=8 FSR3.1-up 1440x1080: psnr 35.82 trail 14.2 px ghost 2.4% split 1 pos 2.02 px
+FSR3 320x240->1440x1080 26.43 ms; PSNR vs 16-sample truth: bilinear 39.45 FSR3 35.98
+UFO v=8 FSR3.1-up 1440x1080 mv: psnr 37.38 trail 19.8 px ghost 1.6% split 1 pos 1.16 px
+FSR3 320x240->1440x1080 26.39 ms; PSNR vs 16-sample truth: bilinear 39.45 FSR3 37.64
+FI 320x240 prepare 0.179 ms opticalflow 3.325 ms interpolate 1.986 ms total 5.475 ms (median of 118)
+UFO v=16 repeat 320x240 (median of 88 frames): psnr 27.72 trail 22.0 px ghost 50.1% split 0% pos 16.00 px
+UFO v=16 blend 320x240 (median of 88 frames): psnr 29.64 trail 64.0 px ghost 50.2% split 0% pos 0.00 px
+UFO v=16 FSR3.1-FG 320x240 (median of 88 frames): psnr 29.62 trail 64.0 px ghost 46.0% split 0% pos 0.95 px
+FI 320x240 prepare 0.179 ms opticalflow 3.322 ms interpolate 1.988 ms total 5.469 ms (median of 118)
+UFO v=16 repeat 320x240 pan (median of 88 frames): psnr 22.33 trail 22.0 px ghost 50.1% split 0% pos 16.00 px
+UFO v=16 blend 320x240 pan (median of 88 frames): psnr 22.81 trail 64.0 px ghost 50.2% split 0% pos 0.00 px
+UFO v=16 FSR3.1-FG 320x240 pan (median of 88 frames): psnr 22.80 trail 64.0 px ghost 46.0% split 0% pos 0.95 px
+UFO v=16 FSR1 1440x1080: psnr 39.49 trail 0.0 px ghost 0.0% split 0 pos 0.00 px
+FSR1 320x240->1440x1080 easu 4.017 ms rcas 1.608 ms total 5.629 ms (median of 8)
+UFO v=16 FSR3.1-up 1440x1080: psnr 36.87 trail 0.4 px ghost 0.0% split 1 pos 0.76 px
+FSR3 320x240->1440x1080 26.39 ms; PSNR vs 16-sample truth: bilinear 39.38 FSR3 37.08
+UFO v=16 FSR3.1-up 1440x1080 mv: psnr 37.86 trail 16.4 px ghost 0.3% split 1 pos 0.85 px
+FSR3 320x240->1440x1080 26.30 ms; PSNR vs 16-sample truth: bilinear 39.38 FSR3 38.15
+# run 2: non-repeating block-noise backdrop, trail = columns of wrong pixels. Frame-gen rows valid; upscale trail/pos/split are swamped by backdrop resampling.
+UFO v=4 repeat 320x240 (median of 84 frames): psnr 32.18 trail 9.0 px ghost 7.1% split 0% pos 3.98 px
+UFO v=4 blend 320x240 (median of 84 frames): psnr 34.74 trail 18.0 px ghost 7.0% split 0% pos 0.04 px
+UFO v=4 FSR3.1-FG 320x240 (median of 84 frames): psnr 35.99 trail 14.0 px ghost 3.6% split 0% pos 0.06 px
+UFO v=4 repeat 320x240 pan (median of 84 frames): psnr 21.39 trail 249.0 px ghost 112.3% split 100% pos 36.93 px
+UFO v=4 blend 320x240 pan (median of 84 frames): psnr 22.74 trail 215.0 px ghost 75.2% split 100% pos 30.00 px
+UFO v=4 FSR3.1-FG 320x240 pan (median of 84 frames): psnr 24.59 trail 143.0 px ghost 39.7% split 100% pos 16.88 px
+UFO v=4 FSR1 1440x1080: psnr 34.38 trail 38.9 px ghost 2.0% split 1 pos 3.57 px
+FSR1 320x240->1440x1080 easu 4.021 ms rcas 1.611 ms total 5.634 ms (median of 8)
+UFO v=4 FSR3.1-up 1440x1080: psnr 32.82 trail 29.1 px ghost 2.2% split 1 pos 2.11 px
+FSR3 320x240->1440x1080 26.43 ms; PSNR vs 16-sample truth: bilinear 34.94 FSR3 32.91
+UFO v=4 FSR3.1-up 1440x1080 mv: psnr 33.52 trail 34.2 px ghost 3.9% split 1 pos 1.58 px
+FSR3 320x240->1440x1080 26.40 ms; PSNR vs 16-sample truth: bilinear 34.94 FSR3 33.66
+UFO v=8 repeat 320x240 (median of 84 frames): psnr 29.68 trail 18.0 px ghost 25.2% split 0% pos 7.97 px
+UFO v=8 blend 320x240 (median of 84 frames): psnr 32.23 trail 36.0 px ghost 25.0% split 0% pos 0.10 px
+UFO v=8 FSR3.1-FG 320x240 (median of 84 frames): psnr 32.76 trail 36.0 px ghost 21.6% split 0% pos 0.30 px
+UFO v=8 repeat 320x240 pan (median of 84 frames): psnr 21.10 trail 245.0 px ghost 128.2% split 100% pos 36.99 px
+UFO v=8 blend 320x240 pan (median of 84 frames): psnr 22.48 trail 208.0 px ghost 89.7% split 100% pos 29.39 px
+UFO v=8 FSR3.1-FG 320x240 pan (median of 84 frames): psnr 24.02 trail 146.0 px ghost 59.1% split 100% pos 21.86 px
+UFO v=8 FSR1 1440x1080: psnr 34.22 trail 39.6 px ghost 1.7% split 1 pos 2.58 px
+FSR1 320x240->1440x1080 easu 4.016 ms rcas 1.611 ms total 5.631 ms (median of 8)
+UFO v=8 FSR3.1-up 1440x1080: psnr 33.11 trail 26.7 px ghost 2.1% split 1 pos 2.03 px
+FSR3 320x240->1440x1080 26.44 ms; PSNR vs 16-sample truth: bilinear 34.93 FSR3 33.21
+UFO v=8 FSR3.1-up 1440x1080 mv: psnr 34.01 trail 40.0 px ghost 2.5% split 1 pos 1.31 px
+FSR3 320x240->1440x1080 26.37 ms; PSNR vs 16-sample truth: bilinear 34.93 FSR3 34.15
+UFO v=16 repeat 320x240 (median of 88 frames): psnr 27.09 trail 23.0 px ghost 57.6% split 0% pos 16.03 px
+UFO v=16 blend 320x240 (median of 88 frames): psnr 29.16 trail 46.0 px ghost 56.8% split 0% pos 0.25 px
+UFO v=16 FSR3.1-FG 320x240 (median of 88 frames): psnr 29.21 trail 46.0 px ghost 54.7% split 0% pos 0.66 px
+UFO v=16 repeat 320x240 pan (median of 88 frames): psnr 20.68 trail 253.0 px ghost 161.1% split 100% pos 38.69 px
+UFO v=16 blend 320x240 pan (median of 88 frames): psnr 22.08 trail 219.0 px ghost 122.9% split 100% pos 31.07 px
+UFO v=16 FSR3.1-FG 320x240 pan (median of 88 frames): psnr 23.09 trail 157.0 px ghost 76.4% split 100% pos 33.54 px
+UFO v=16 FSR1 1440x1080: psnr 34.19 trail 38.0 px ghost 1.6% split 1 pos 1.90 px
+FSR1 320x240->1440x1080 easu 4.017 ms rcas 1.615 ms total 5.629 ms (median of 8)
+UFO v=16 FSR3.1-up 1440x1080: psnr 33.71 trail 30.2 px ghost 0.6% split 1 pos 1.21 px
+FSR3 320x240->1440x1080 26.45 ms; PSNR vs 16-sample truth: bilinear 35.00 FSR3 33.82
+UFO v=16 FSR3.1-up 1440x1080 mv: psnr 34.32 trail 37.1 px ghost 1.0% split 1 pos 0.99 px
+FSR3 320x240->1440x1080 26.44 ms; PSNR vs 16-sample truth: bilinear 35.00 FSR3 34.45

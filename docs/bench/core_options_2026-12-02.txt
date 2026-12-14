@@ -1,0 +1,127 @@
+nes 32
+sms 28
+genesis 32
+snes 31
+OPT|clownmdemu_disable_sprite_plane|Debug > Disable Sprite Plane; disabled|enabled
+OPT|clownmdemu_disable_window_plane|Debug > Disable Window Plane; disabled|enabled
+OPT|clownmdemu_disable_plane_a|Debug > Disable Plane A; disabled|enabled
+OPT|clownmdemu_disable_plane_b|Debug > Disable Plane B; disabled|enabled
+OPT|clownmdemu_disable_fm1|Debug > Disable FM1; disabled|enabled
+OPT|clownmdemu_disable_fm2|Debug > Disable FM2; disabled|enabled
+OPT|clownmdemu_disable_fm3|Debug > Disable FM3; disabled|enabled
+OPT|clownmdemu_disable_fm4|Debug > Disable FM4; disabled|enabled
+OPT|clownmdemu_disable_fm5|Debug > Disable FM5; disabled|enabled
+OPT|clownmdemu_disable_fm6|Debug > Disable FM6; disabled|enabled
+OPT|clownmdemu_disable_dac|Debug > Disable DAC; disabled|enabled
+OPT|clownmdemu_disable_psg1|Debug > Disable PSG1; disabled|enabled
+OPT|clownmdemu_disable_psg2|Debug > Disable PSG2; disabled|enabled
+OPT|clownmdemu_disable_psg3|Debug > Disable PSG3; disabled|enabled
+OPT|clownmdemu_disable_psg_noise|Debug > Disable PSG Noise; disabled|enabled
+OPT|clownmdemu_disable_pcm1|Debug > Disable PCM1; disabled|enabled
+OPT|clownmdemu_disable_pcm2|Debug > Disable PCM2; disabled|enabled
+OPT|clownmdemu_disable_pcm3|Debug > Disable PCM3; disabled|enabled
+OPT|clownmdemu_disable_pcm4|Debug > Disable PCM4; disabled|enabled
+OPT|clownmdemu_disable_pcm5|Debug > Disable PCM5; disabled|enabled
+OPT|clownmdemu_disable_pcm6|Debug > Disable PCM6; disabled|enabled
+OPT|clownmdemu_disable_pcm7|Debug > Disable PCM7; disabled|enabled
+OPT|clownmdemu_disable_pcm8|Debug > Disable PCM8; disabled|enabled
+OPT|clownmdemu_disable_cdda|Debug > Disable CDDA; disabled|enabled
+OPT|clownmdemu_tv_standard|Console > TV Standard; ntsc|pal
+OPT|clownmdemu_overseas_region|Console > Region; elsewhere|japan
+OPT|clownmdemu_input_protocol|Console > Input Protocol; standard|sega|ea
+OPT|clownmdemu_cd_addon|Console > CD Add-on; disabled|enabled
+OPT|clownmdemu_tall_interlace_mode_2|Video > Tall Interlace Mode 2; disabled|enabled
+OPT|clownmdemu_widescreen_tiles|Video > Widescreen Hack; 0|1|2|3|4|5|6|7|8|9|10|11|12
+OPT|clownmdemu_lowpass_filter|Audio > Low-Pass Filter; enabled|disabled
+OPT|clownmdemu_ladder_effect|Audio > Low-Volume Distortion; enabled|disabled
+OPT|nestopia_favored_system|System Region; auto|ntsc|pal|famicom|dendy
+OPT|nestopia_fds_auto_insert|FDS Auto Insert; enabled|disabled
+OPT|nestopia_blargg_ntsc_filter|Blargg NTSC Filter; disabled|composite|svideo|rgb|monochrome
+OPT|nestopia_palette|Palette; cxa2025as|royaltea|consumer|canonical|alternative|rgb|pal|composite-direct-fbx|pvm-style-d93-fbx|ntsc-hardware-fbx|nes-classic-fbx-fs|raw|custom
+OPT|nestopia_overscan_v_top|Mask Overscan (Top Vertical); 8|0|4|12|16|20|24
+OPT|nestopia_overscan_v_bottom|Mask Overscan (Bottom Vertical); 8|0|4|12|16|20|24
+OPT|nestopia_overscan_h_left|Mask Overscan (Left Horizontal); 0|4|8|12|16
+OPT|nestopia_overscan_h_right|Mask Overscan (Right Horizontal); 0|4|8|12|16
+OPT|nestopia_aspect|Preferred Aspect Ratio; auto|ntsc|pal|4:3|uncorrected
+OPT|nestopia_genie_distortion|Game Genie Sound Distortion; disabled|enabled
+OPT|nestopia_show_advanced_av_settings|Show Advanced Audio Settings (Reopen menu); disabled|enabled
+OPT|nestopia_audio_vol_sq1|Square 1 Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_sq2|Square 2 Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_tri|Triangle Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_noise|Noise Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_dpcm|DPCM Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_fds|FDS Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_mmc5|MMC5 Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_vrc6|VRC6 Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_vrc7|VRC7 Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_n163|N163 Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_vol_s5b|S5B Channel Volume %; 100|0|10|20|30|40|50|60|70|80|85|90|95
+OPT|nestopia_audio_type|Audio output; stereo|mono
+OPT|nestopia_select_adapter|4 Player Adapter; auto|ntsc|famicom
+OPT|nestopia_button_shift|Shift Buttons Clockwise; disabled|enabled
+OPT|nestopia_arkanoid_device|Arkanoid device; mouse|pointer
+OPT|nestopia_zapper_device|Zapper device; lightgun|mouse|pointer
+OPT|nestopia_show_crosshair|Show Crosshair; enabled|disabled
+OPT|nestopia_turbo_pulse|Turbo Pulse Speed; 2|3|4|5|6|7|8|9
+OPT|nestopia_nospritelimit|Remove Sprite Limit; disabled|enabled
+OPT|nestopia_overclock|CPU Speed (Overclock); 1x|2x
+OPT|nestopia_ram_power_state|RAM Power-on State; 0x00|0xFF|random
+OPT|gearsystem_system|System (restart); Auto|Master System / Mark III|Game Gear (2 ASIC)|Game Gear (2 ASIC) SMS Mode|Game Gear (1 ASIC)|Game Gear (1 ASIC) SMS Mode|SG-1000 / Multivision|SG-1000 II
+OPT|gearsystem_region|Region (restart); Auto|Master System Japan|Master System Export|Game Gear Japan|Game Gear Export|Game Gear International
+OPT|gearsystem_mapper|Mapper (restart); Auto|ROM|SEGA|Codemasters|Korean|SG-1000|MSX|Janggun|Korean 2000 XOR 1F|Korean MSX 32KB 2000|Korean MSX SMS 8000|Korean SMS 32KB 2000|Korean MSX 8KB 0300|Korean 0000 XOR FF|Korean FFFF HiCom|Korean FFFE|Korean BFFC|Korean FFF3 FFFC|Korean MD FFF5|Korean MD FFF0|Jumbo Dahjee|EEPROM 93C46|Multi 4PAK All Action|Iratahack
+OPT|gearsystem_timing|Refresh Rate (restart); Auto|NTSC (60 Hz)|PAL (50 Hz)
+OPT|gearsystem_bios_sms|Master System BIOS (restart); Disabled|Enabled
+OPT|gearsystem_bios_gg|Game Gear BIOS (restart); Disabled|Enabled
+OPT|gearsystem_aspect_ratio|Aspect Ratio; 1:1 PAR|4:3 DAR|16:9 DAR|16:10 DAR
+OPT|gearsystem_overscan|Overscan; Disabled|Top+Bottom|Full (284 width)|Full (320 width)
+OPT|gearsystem_hide_left_bar|Hide Left Bar (SMS only); No|Auto|Always
+OPT|gearsystem_no_sprite_limit|No Sprite Limit; Disabled|Enabled
+OPT|gearsystem_glasses|3D Glasses; Both Eyes / OFF|Left Eye|Right Eye
+OPT|gearsystem_ym2413|YM2413 (restart); Auto|Disabled
+OPT|gearsystem_psg_volume|PSG Volume; 100|0|10|20|30|40|50|60|70|80|90|110|120|130|140|150|160|170|180|190|200
+OPT|gearsystem_fm_volume|FM Volume; 100|0|10|20|30|40|50|60|70|80|90|110|120|130|140|150|160|170|180|190|200
+OPT|gearsystem_up_down_allowed|Allow Up+Down / Left+Right; Disabled|Enabled
+OPT|gearsystem_lightgun_input|Light Gun Input; Light Gun|Touchscreen
+OPT|gearsystem_lightgun_crosshair|Light Gun Crosshair; Disabled|Enabled
+OPT|gearsystem_lightgun_shape|Light Gun Crosshair Shape; Cross|Square
+OPT|gearsystem_lightgun_color|Light Gun Crosshair Color; White|Black|Red|Green|Blue|Yellow|Magenta|Cyan
+OPT|gearsystem_lightgun_crosshair_offset_x|Light Gun Crosshair Offset X; 0|-10|-9|-8|-7|-6|-5|-4|-3|-2|-1|1|2|3|4|5|6|7|8|9|10
+OPT|gearsystem_lightgun_crosshair_offset_y|Light Gun Crosshair Offset Y; 0|-10|-9|-8|-7|-6|-5|-4|-3|-2|-1|1|2|3|4|5|6|7|8|9|10
+OPT|gearsystem_paddle_sensitivity|Paddle Sensitivity; 1|2|3|4|5|6|7|8|9|10|11|12|13|14|15
+OPT|gearsystem_sports_pad_sensitivity|Sports Pad Sensitivity; 8|1|2|3|4|5|6|7|9|10|11|12|13|14|15
+OPT|gearsystem_link_enable|Game Link Cable Enable (restart); Disabled|Enabled
+OPT|gearsystem_link_placement|Dual Screen Placement; Horizontal|Vertical
+OPT|gearsystem_link_switch|Dual Screen Switch; Disabled|Enabled
+OPT|gearsystem_link_screen|Dual Screen Selection; Both Screens|Screen 1|Screen 2
+OPT|gearsystem_link_audio|Dual Screen Audio; Screen 1|Screen 2|Mix
+OPT|bsnes_aspect_ratio|Preferred Aspect Ratio; Auto|1:1|4:3|NTSC|PAL
+OPT|bsnes_ppu_overscan_v|Crop Vertical Overscan; 8|0|12|16
+OPT|bsnes_blur_emulation|Blur Emulation; OFF|ON
+OPT|bsnes_video_filter|Filter; None|NTSC (RF)|NTSC (Composite)|NTSC (S-Video)|NTSC (RGB)
+OPT|bsnes_video_luminance|Color Adjustment - Luminance; 100|0|10|20|30|40|50|60|70|80|90
+OPT|bsnes_video_saturation|Color Adjustment - Saturation; 100|0|10|20|30|40|50|60|70|80|90|110|120|130|140|150|160|170|180|190|200
+OPT|bsnes_video_gamma|Color Adjustment - Gamma; 150|100|110|120|130|140|160|170|180|190|200
+OPT|bsnes_ppu_fast|PPU (Video) - Fast Mode; ON|OFF
+OPT|bsnes_ppu_deinterlace|PPU (Video) - Deinterlace; ON|OFF
+OPT|bsnes_ppu_no_sprite_limit|PPU (Video) - No Sprite Limit; OFF|ON
+OPT|bsnes_ppu_no_vram_blocking|PPU (Video) - No VRAM Blocking; OFF|ON
+OPT|bsnes_dsp_fast|DSP (Audio) - Fast Mode; ON|OFF
+OPT|bsnes_dsp_cubic|DSP (Audio) - Cubic Interpolation; OFF|ON
+OPT|bsnes_dsp_echo_shadow|DSP (Audio) - Echo Shadow RAM; OFF|ON
+OPT|bsnes_mode7_scale|HD Mode 7 - Scale; 1x|2x|3x|4x|5x|6x|7x|8x
+OPT|bsnes_mode7_perspective|HD Mode 7 - Perspective Correction; ON|OFF
+OPT|bsnes_mode7_supersample|HD Mode 7 - Supersampling; OFF|ON
+OPT|bsnes_mode7_mosaic|HD Mode 7 - HD->SD Mosaic; ON|OFF
+OPT|bsnes_run_ahead_frames|Internal Run-Ahead; OFF|1|2|3|4
+OPT|bsnes_coprocessor_delayed_sync|Coprocessors - Fast Mode; ON|OFF
+OPT|bsnes_coprocessor_prefer_hle|Coprocessors - Prefer HLE; ON|OFF
+OPT|bsnes_hotfixes|Hotfixes; OFF|ON
+OPT|bsnes_entropy|Entropy (randomization); Low|High|None
+OPT|bsnes_cpu_fastmath|CPU Fast Math; OFF|ON
+OPT|bsnes_cpu_overclock|Overclocking - CPU; 100|10|20|30|40|50|60|70|80|90|110|120|130|140|150|160|170|180|190|200|210|220|230|240|250|260|270|280|290|300|310|320|330|340|350|360|370|380|390|400
+OPT|bsnes_cpu_sa1_overclock|Overclocking - SA-1 Coprocessor; 100|10|20|30|40|50|60|70|80|90|110|120|130|140|150|160|170|180|190|200|210|220|230|240|250|260|270|280|290|300|310|320|330|340|350|360|370|380|390|400
+OPT|bsnes_cpu_sfx_overclock|Overclocking - SuperFX Coprocessor; 100|10|20|30|40|50|60|70|80|90|110|120|130|140|150|160|170|180|190|200|210|220|230|240|250|260|270|280|290|300|310|320|330|340|350|360|370|380|390|400|410|420|430|440|450|460|470|480|490|500|510|520|530|540|550|560|570|580|590|600|610|620|630|640|650|660|670|680|690|700|710|720|730|740|750|760|770|780|790|800
+OPT|bsnes_sgb_bios|Preferred Super Game Boy BIOS (Restart Required); SGB1.sfc|SGB2.sfc
+OPT|bsnes_hide_sgb_border|Hide SGB Border; OFF|ON
+OPT|bsnes_touchscreen_lightgun|Touchscreen Light Gun; ON|OFF
+OPT|bsnes_touchscreen_lightgun_superscope_reverse|Super Scope Reverse Trigger Buttons; OFF|ON

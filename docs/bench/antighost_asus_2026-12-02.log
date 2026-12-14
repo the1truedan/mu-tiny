@@ -1,0 +1,52 @@
+# FSR 3.1 anti-ghost on the UFO test, Asus GT 745M (NVK, NvBoost=1), 320x240 -> 1440x1080, last frame after 200+ px of flight. up.h switches: NOJIT, REACT=4 (frame-difference reactive mask), EMV (8x8 block-match motion on CPU), INMV (camera motion the input would know), UFOMV (true motion). band = PSNR over the saucer's rows. 12/02
+## v=8 still
+UFO v=8 FSR1 1440x1080: psnr 34.22 band 29.47 trail 39.6 px ghost 1.7% split 1 pos 2.58 px
+UFO v=8 FSR3.1-up 1440x1080: psnr 33.11 band 25.11 trail 26.7 px ghost 2.1% split 1 pos 2.03 px
+UFO v=8 FSR3.1-up nojit 1440x1080: psnr 34.09 band 25.88 trail 14.9 px ghost 0.4% split 1 pos 1.67 px
+UFO v=8 FSR3.1-up nojit REACT 1440x1080: psnr 35.31 band 28.89 trail 0.9 px ghost 0.0% split 1 pos 0.03 px
+UFO estimate+mask CPU 0.6 ms/frame
+UFO v=8 FSR3.1-up nojit EMV 1440x1080: psnr 34.96 band 27.98 trail 7.1 px ghost 0.2% split 1 pos 0.24 px
+UFO estimate+mask CPU 7.4 ms/frame
+UFO v=8 FSR3.1-up nojit EMV REACT 1440x1080: psnr 35.19 band 28.65 trail 6.0 px ghost 0.2% split 1 pos 0.06 px
+UFO estimate+mask CPU 8.4 ms/frame
+UFO v=8 FSR3.1-up nojit 1440x1080 truemv: psnr 34.78 band 27.43 trail 17.8 px ghost 0.5% split 1 pos 1.07 px
+## v=8 UFOPAN=1
+UFO v=8 FSR1 1440x1080 pan: psnr 34.14 band 29.31 trail 39.6 px ghost 1.6% split 1 pos 2.66 px
+UFO v=8 FSR3.1-up 1440x1080 pan: psnr 27.47 band 24.47 trail 140.9 px ghost 8.9% split 1 pos 7.09 px
+UFO v=8 FSR3.1-up nojit 1440x1080 pan: psnr 28.14 band 24.74 trail 133.6 px ghost 5.5% split 1 pos 4.93 px
+UFO v=8 FSR3.1-up nojit REACT 1440x1080 pan: psnr 29.57 band 27.46 trail 99.1 px ghost 3.2% split 1 pos 2.10 px
+UFO estimate+mask CPU 0.6 ms/frame
+UFO v=8 FSR3.1-up nojit EMV 1440x1080 pan: psnr 35.41 band 28.64 trail 3.3 px ghost 0.1% split 1 pos 0.15 px
+UFO estimate+mask CPU 128.6 ms/frame
+UFO v=8 FSR3.1-up nojit EMV REACT 1440x1080 pan: psnr 35.65 band 29.37 trail 2.4 px ghost 0.0% split 1 pos 0.02 px
+UFO estimate+mask CPU 129.7 ms/frame
+UFO v=8 FSR3.1-up nojit INPUT 1440x1080 pan: psnr 34.57 band 26.57 trail 2.7 px ghost 0.1% split 1 pos 0.98 px
+UFO v=8 FSR3.1-up nojit INPUT EMV REACT 1440x1080 pan: psnr 35.64 band 29.39 trail 2.4 px ghost 0.0% split 0 pos 0.01 px
+UFO estimate+mask CPU 14.8 ms/frame
+UFO v=8 FSR3.1-up nojit 1440x1080 pan truemv: psnr 35.55 band 29.01 trail 2.7 px ghost 0.1% split 1 pos 0.30 px
+## v=16 still
+UFO v=16 FSR1 1440x1080: psnr 34.19 band 29.34 trail 38.0 px ghost 1.6% split 1 pos 1.90 px
+UFO v=16 FSR3.1-up 1440x1080: psnr 33.71 band 26.50 trail 30.2 px ghost 0.6% split 1 pos 1.21 px
+UFO v=16 FSR3.1-up nojit 1440x1080: psnr 34.16 band 26.28 trail 12.9 px ghost 0.3% split 1 pos 1.39 px
+UFO v=16 FSR3.1-up nojit REACT 1440x1080: psnr 35.31 band 29.38 trail 1.1 px ghost 0.0% split 1 pos 0.04 px
+UFO estimate+mask CPU 0.6 ms/frame
+UFO v=16 FSR3.1-up nojit EMV 1440x1080: psnr 34.96 band 28.35 trail 3.6 px ghost 0.1% split 1 pos 0.12 px
+UFO estimate+mask CPU 7.8 ms/frame
+UFO v=16 FSR3.1-up nojit EMV REACT 1440x1080: psnr 35.14 band 28.89 trail 2.0 px ghost 0.0% split 1 pos 0.01 px
+UFO estimate+mask CPU 8.8 ms/frame
+UFO v=16 FSR3.1-up nojit 1440x1080 truemv: psnr 34.98 band 28.32 trail 14.2 px ghost 0.4% split 1 pos 0.77 px
+## v=16 UFOPAN=1
+UFO v=16 FSR1 1440x1080 pan: psnr 34.18 band 29.39 trail 42.2 px ghost 1.7% split 1 pos 1.52 px
+UFO v=16 FSR3.1-up 1440x1080 pan: psnr 27.34 band 24.86 trail 160.2 px ghost 9.3% split 1 pos 4.25 px
+UFO v=16 FSR3.1-up nojit 1440x1080 pan: psnr 28.01 band 24.58 trail 135.6 px ghost 6.7% split 1 pos 3.56 px
+UFO v=16 FSR3.1-up nojit REACT 1440x1080 pan: psnr 29.39 band 27.20 trail 108.0 px ghost 4.4% split 1 pos 2.81 px
+UFO estimate+mask CPU 0.6 ms/frame
+UFO v=16 FSR3.1-up nojit EMV 1440x1080 pan: psnr 35.60 band 28.69 trail 3.6 px ghost 0.1% split 1 pos 0.08 px
+UFO estimate+mask CPU 132.6 ms/frame
+UFO v=16 FSR3.1-up nojit EMV REACT 1440x1080 pan: psnr 35.62 band 28.74 trail 2.0 px ghost 0.0% split 1 pos 0.02 px
+UFO estimate+mask CPU 133.7 ms/frame
+UFO v=16 FSR3.1-up nojit INPUT 1440x1080 pan: psnr 34.51 band 26.18 trail 1.3 px ghost 0.0% split 1 pos 0.64 px
+UFO v=16 FSR3.1-up nojit INPUT EMV REACT 1440x1080 pan: psnr 35.44 band 28.83 trail 2.7 px ghost 0.1% split 1 pos 0.05 px
+UFO estimate+mask CPU 22.1 ms/frame
+UFO v=16 FSR3.1-up nojit 1440x1080 pan truemv: psnr 35.50 band 28.43 trail 1.8 px ghost 0.0% split 1 pos 0.09 px
+
