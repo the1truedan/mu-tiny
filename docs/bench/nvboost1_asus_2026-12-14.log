@@ -1,0 +1,37 @@
+GPU at 0000:03:00.0
+== BASELINE (config (null))
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 836 MHz memory 1800 MHz
+temp=49C
+{"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 28.63, "ms": 75.0}
+{"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 28.64, "ms": 75.0}
+FSR 1|fps 77.5|low1 73.6|gpu_ms 9.87|gpu_busy 76
+FSR 3.1|fps 28.1|low1 27.0|gpu_ms 31.61|gpu_busy 89
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 836 MHz memory 1800 MHz
+temp=53C
+== RELOAD NvBoost=1
+RELOAD_OK
+07: core 405 MHz memory 810 MHz
+0a: core 405-1045 MHz memory 1600 MHz
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+temp=52C
+run 1: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.28, "ms": 68.6}
+run 2: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.34, "ms": 68.5}
+run 3: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.28, "ms": 68.7}
+run 4: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.25, "ms": 68.7}
+run 5: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.29, "ms": 68.6}
+run 6: {"dev": "NVE7", "n": 1024, "kernel": "tiled16", "ok": true, "gflops": 31.32, "ms": 68.6}
+WRONG_OR_MISSING 0/6
+FSR 1|fps 80.4|low1 77.2|gpu_ms 9.39|gpu_busy 75
+FSR 3.1|fps 29.7|low1 28.7|gpu_ms 29.68|gpu_busy 88
+0f: core 405-1045 MHz memory 1800 MHz AC DC *
+AC: core 915 MHz memory 1800 MHz
+temp=56C
+[   25.798044] nouveau 0000:03:00.0: bus: MMIO write of 00ba34f0 FAULT at 100c10 [ PRIVRING ]
+[  805.247902] nouveau 0000:03:00.0: bus: MMIO write of 0000001f FAULT at 6013d4 [ PRIVRING ]
+[  805.258768] nouveau 0000:03:00.0: bus: MMIO write of ffffffff FAULT at 10ecc0 [ PRIVRING ]
+ALLDONE
