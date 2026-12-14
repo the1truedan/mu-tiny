@@ -248,7 +248,10 @@ def cmd_efi(a):
     # config.plist from OpenCore's own Sample.plist
     cfg = plistlib.load(open(os.path.join(oc, "Docs", "Sample.plist"), "rb"))
     cfg["ACPI"]["Add"] = acpi
-    cfg["ACPI"]["Patch"] = []
+    # optional ACPI renames (Arrandale's _OSI -> XOSI): entries copy the sample's own patch shape
+    pbase = dict(cfg["ACPI"]["Patch"][0]) if cfg["ACPI"]["Patch"] else {}
+    cfg["ACPI"]["Patch"] = [{**pbase, **{k: val(v) for k, v in p.items() if not k.startswith("_")}}
+                            for p in b.get("acpi_patches", [])]
     for sec, q in b["quirks"].items():
         cfg[sec]["Quirks"].update(q)
     cfg["Booter"]["Patch"] = []
@@ -289,6 +292,7 @@ def cmd_efi(a):
         with open(idp, "w") as f:
             json.dump(ident, f)
         os.chmod(idp, 0o600)
+    cfg["PlatformInfo"].update({k: v for k, v in b.get("platforminfo", {}).items() if not k.startswith("_")})
     g = cfg["PlatformInfo"]["Generic"]
     g["SystemProductName"] = ident["model"]
     if ident["serial"]:

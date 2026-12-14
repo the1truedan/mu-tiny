@@ -1,0 +1,50 @@
+{
+  "_about": "Dell Latitude E6410 (BIOS A16), i5 M 460 Arrandale, Ironlake HD (8086:0046), QM57, 82577LM Ethernet (8086:10ea), Centrino Advanced-N + WiMAX 6250 (8086:0087), IDT 92HD81B1C5 audio, USB2 only (EHCI), 3 GB RAM. Read live 2026-12-14. Settings follow Dortania's 'Laptop Clarksfield and Arrandale' page (last supported macOS: High Sierra 10.13). Values marked test are untested on the box.",
+  "dmi_product": "Latitude E6410",
+  "macos": {"name": "High Sierra", "board_id": "Mac-7BA5B2D9E42DDD94", "mlb": "00000000000J80300"},
+  "smbios": "MacBookPro6,2",
+  "releases": [
+    {"repo": "acidanthera/OpenCorePkg", "asset": "^OpenCore-[0-9.]+-RELEASE\\.zip$", "role": "opencore"},
+    {"repo": "acidanthera/Lilu", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/VirtualSMC", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/WhateverGreen", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/AppleALC", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "acidanthera/VoodooPS2", "asset": "-RELEASE\\.zip$", "role": "kext"},
+    {"repo": "OpenIntelWireless/itlwm", "asset": "^AirportItlwm_.*_stable_HighSierra\\.kext\\.zip$", "role": "kext"}
+  ],
+  "files": [
+    {"url": "https://github.com/acidanthera/OcBinaryData/raw/master/Drivers/HfsPlus.efi", "to": "Drivers/HfsPlus.efi"},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-EC-LAPTOP.aml", "to": "ACPI/SSDT-EC-LAPTOP.aml", "optional": true},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-XOSI.aml", "to": "ACPI/SSDT-XOSI.aml", "optional": true},
+    {"url": "https://github.com/dortania/Getting-Started-With-ACPI/raw/master/extra-files/compiled/SSDT-PNLF.aml", "to": "ACPI/SSDT-PNLF.aml", "optional": true}
+  ],
+  "acpi_patches": [
+    {"_note": "Dortania Arrandale: required with SSDT-XOSI", "Comment": "Change _OSI to XOSI", "Enabled": true, "Count": 0, "Limit": 0,
+     "Find": "hex:5f4f5349", "Replace": "hex:584f5349"}
+  ],
+  "kext_order": ["Lilu", "VirtualSMC", "SMCProcessor", "SMCBatteryManager", "WhateverGreen", "AppleALC", "AirportItlwm", "VoodooPS2Controller"],
+  "drivers": ["OpenRuntime.efi", "HfsPlus.efi", "Ext4Dxe.efi", "ResetNvramEntry.efi"],
+  "device_properties": {
+    "PciRoot(0x0)/Pci(0x2,0x0)": {
+      "_note": "Dortania Arrandale iGPU properties. test: Dortania says Apple's Ironlake drivers support LVDS panels only, not eDP; Linux lists this panel as eDP-1",
+      "framebuffer-patch-enable": "hex:01000000",
+      "framebuffer-singlelink": "hex:01000000"
+    }
+  },
+  "quirks": {
+    "Booter": {"RebuildAppleMemoryMap": true},
+    "Kernel": {"AppleCpuPmCfgLock": true, "AppleXcpmCfgLock": false, "CustomSMBIOSGuid": true, "DisableIoMapper": true,
+               "DisableLinkeditJettison": true, "PanicNoKextDump": true, "PowerTimeoutKernelPanic": true, "XhciPortLimit": false},
+    "UEFI": {"RequestBootVarRouting": true}
+  },
+  "platforminfo": {"_note": "Dortania: Custom on Dell laptops, with the CustomSMBIOSGuid kernel quirk", "UpdateSMBIOSMode": "Custom"},
+  "boot_args": "-v keepsyms=1 debug=0x100 alcid=11",
+  "test_items": [
+    "SATA is in RAID mode (lspci: RAID bus controller [0104], Mobile RST); macOS needs AHCI: set SATA Operation to AHCI in the Dell BIOS first (mu-tiny boots either way)",
+    "Panel: Linux reports eDP-1; Dortania says Apple's Ironlake drivers support LVDS only. Check the internal panel and the VGA/DisplayPort outputs",
+    "Ethernet 82577LM: no driver fetched. IntelMausi's README starts the 5 Series at 82578 and targets 10.15+",
+    "Wi-Fi 6250 through AirportItlwm (High Sierra build). itlwm lists the 6250 AGN/ABG under its experimental DVM (IWN) support; this is the recovery download path",
+    "Audio: AppleALC layout 11 is Goldfish64's IDT 92HD81B1C5 layout written for the Latitude E6410",
+    "RAM 3 GB; keyboard and touchpad through VoodooPS2"
+  ]
+}
