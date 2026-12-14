@@ -1,6 +1,6 @@
 #!/bin/sh
 # NvBoost=1 test on the Asus GT 745M (Dan 12/02). Run as root. Baseline, reload with boost 1, 6 matmul checks + FSR, revert on any wrong result.
-K=/media/mudata/mu/fsr; P=/sys/kernel/debug/dri/0000:04:00.0/pstate; D=0000:04:00.0
+K=/media/mudata/mu/fsr; D=$(grep -l 0x10de /sys/bus/pci/devices/*/vendor | while read v; do d=${v%/vendor}; grep -q "^0x03" $d/class && basename $d; done | head -1); [ -n "$D" ] || { echo "NO_NVIDIA_GPU"; exit 3; }; P=/sys/kernel/debug/dri/$D/pstate; echo "GPU at $D"
 clk() { grep AC $P; for t in /sys/class/drm/card*/device/hwmon/hwmon*/temp1_input; do v=$(cat $t 2>/dev/null) && echo "temp=$((v/1000))C"; done; }
 mm() { su dtm -c "cd ~/mu; timeout 200 python3 mu_cl_kernels.py 1024" 2>&1 | grep -E tiled16 | cut -c1-170; }
 fsr() { for u in 1 3; do env HOME=/root LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin NOPANEL=1 MUTE=1 NOSTATS=1 UP=$u FRAMES=600 NOPACE=1 VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json timeout 120 $K/fsrvk NVK /tmp play $K/emu/nestopia_libretro.so $K/emu/MUTINY.NES 1440 1080 60 2>&1 | grep -a "^PLAY|" | cut -d"|" -f5,7,8,9,10; done; }

@@ -1,8 +1,8 @@
 #!/bin/sh
 # 10 min soak of NvBoost=1 on the Asus GT 745M (Dan 12/02): matmul check + FSR 3.1 + FSR 1 NES 1440x1080 in a loop, 85 C abort.
-K=/media/mudata/mu/fsr; P=/sys/kernel/debug/dri/0000:04:00.0/pstate; END=$(( $(date +%s) + 600 )); d0=$(dmesg | wc -l)
+K=/media/mudata/mu/fsr; D=$(grep -l 0x10de /sys/bus/pci/devices/*/vendor | while read v; do d=${v%/vendor}; grep -q "^0x03" $d/class && basename $d; done | head -1); [ -n "$D" ] || { echo "NO_NVIDIA_GPU"; exit 3; }; P=/sys/kernel/debug/dri/$D/pstate; echo "GPU at $D"; END=$(( $(date +%s) + 600 )); d0=$(dmesg | wc -l)
 tmp() { for t in /sys/class/drm/card*/device/hwmon/hwmon*/temp1_input; do v=$(cat $t 2>/dev/null) && echo $((v/1000)); done | head -1; }
-echo on > /sys/bus/pci/devices/0000:04:00.0/power/control; echo 0f > $P; grep AC $P
+echo on > /sys/bus/pci/devices/$D/power/control; echo 0f > $P; grep AC $P
 i=0 bad=0 tmax=0
 while [ $(date +%s) -lt $END ]; do i=$((i+1))
   r=$(su dtm -c "cd ~/mu; timeout 200 python3 mu_cl_kernels.py 1024" 2>&1 | grep tiled16); echo "$r" | grep -q '"ok": true' && ! echo "$r" | grep -q '"ok": false' || { bad=$((bad+1)); echo "WRONG $i: $r"; }
