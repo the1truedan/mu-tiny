@@ -10,11 +10,13 @@ ARG TCC=aade7bafb59641660bc9a0e21ad0a9a4a1ed346e
 RUN wget -q -O /t.tgz https://github.com/TinyCC/tinycc/archive/$TCC.tar.gz && tar xzf /t.tgz -C / && cd /tinycc-$TCC \
  && f=$(grep -rl '#define VSTACK_SIZE' *.c *.h | head -1) && sed -i 's/#define VSTACK_SIZE .*/#define VSTACK_SIZE 65536/' $f \
  && grep -q '#define VSTACK_SIZE 65536' $f \
- && ./configure --config-musl --disable-static --prefix=/usr >/dev/null && make -j"$(nproc)" >/dev/null && cp libtcc.so /libtcc.so
+ && ./configure --config-musl --disable-static --prefix=/usr >/dev/null && make -j"$(nproc)" >/dev/null && cp libtcc.so /libtcc.so \
+ && gcc -O2 -shared -fPIC -o /libtcc1.so lib/libtcc1.c
+# 0.3.0: libtcc1.so = TCC's runtime helpers (__floatundisf ...), which libgcc_s does not export on x86-64; patch_tcc.sh loads it.
 
 FROM python:3.12-alpine
 RUN apk upgrade --no-cache && apk add --no-cache gcompat libstdc++ zstd-libs
-COPY --from=shim /libglibcshim.so /libtcc.so /usr/lib/
+COPY --from=shim /libglibcshim.so /libtcc.so /libtcc1.so /usr/lib/
 ARG TG=git+https://github.com/tinygrad/tinygrad.git@c7e030726128997280bef5e7c5a25ffec5cd6616
 RUN apk add --no-cache --virtual .b git && pip install --no-cache-dir "$TG" numpy tiktoken && apk del .b \
  && pip install --no-cache-dir --no-deps --target /usr/local/lib/python3.12/site-packages --platform manylinux_2_32_x86_64 --only-binary=:all: tinymesa==25.2.7.2 \
@@ -22,6 +24,9 @@ RUN apk add --no-cache --virtual .b git && pip install --no-cache-dir "$TG" nump
  && pip uninstall -y -q pip
 COPY patch_nak.sh tests/tg_test.py tests/y26_tg.py /opt/tg/
 RUN sh /opt/tg/patch_nak.sh
+# 0.3.0: TCC gaps (builtins prelude + libtcc1), found by test_custom_kernel test_gemm_multi on CPU:TCC (12/14)
+COPY patch_tcc.sh /opt/tg/
+RUN sh /opt/tg/patch_tcc.sh
 # 0.2.2: SUNBEAM v5 (spiral kernel search) with its launch guard (drops kernels over 1,024 threads/block that never launch
 # yet time "fast"; caught 13 on the P2000 gpt2 run, 12/13). Any BEAM=N run uses it via sitecustomize; SUNBEAM=0 = tinygrad BEAM.
 # Plus the gpt2-medium tok/s check (tinygrad's own example, pinned commit): T=/opt/tg/tok_gpt2.py python -P /opt/tg/sb_run.py
