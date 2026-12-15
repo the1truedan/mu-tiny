@@ -1,5 +1,5 @@
 #!/bin/sh
-# mu_play.sh nes|sms|genesis|snes|freedoom|doom1|doomdos [fsr1|aug|fsr3|crt] [seconds]: play on the panel with the stats overlay. ESC quits (hold 1 s in Freedoom), F11 mutes, F9 or ` hides the stats (Chromebook: F8 mutes, F9/F10 volume, ` stats), CTRL+ALT+Q always quits.
+# mu_play.sh nes|sms|genesis|snes|freedoom|doom1|doomdos [fsr1|aug|fsr3|crt|fg|fgblend] [seconds]: play on the panel with the stats overlay. ESC quits (hold 1 s in Freedoom), F11 mutes, F9 or ` hides the stats (Chromebook: F8 mutes, F9/F10 volume, ` stats), CTRL+ALT+Q always quits.
 M=$(cd "$(dirname "$0")" && pwd); K=$M/fsr; t=${1:-nes}; mode=${2:-aug}; s=${3:-86400}
 [ "$t" = snes ] && [ -z "$2" ] && mode=fsr1   # SNES with Scale2x misses 60 at 1440x1080 on the GT 745M
 export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin EMUSYS=$K/doom EMUOPT=prboom-resolution=320x200 TITLE="$(echo "$t" | tr a-z A-Z)" UP=1
@@ -11,6 +11,9 @@ if [ -z "${2:-}" ] && [ -z "${NOTUNE:-}" ]; then tm=$(awk -v t="$t" '$1 == t {pr
 [ -z "${2:-}" ] && [ -z "${tm:-}" ] && case $t in freedoom|doom1|doomdos) mode=fsr1 ;; esac
 [ "$mode" = crt ] && export CRT=1 && GLCRT=1;   # FSR 1 + scanlines, glow, slow burn-in that shows when idle, F7 degauss (Dan 12/04)
 [ "$mode" = aug ] && export AUG=1; [ "$mode" = fsr3 ] && export UP=3; [ "$mode" = off ] && export UP=0
+# fg / fgblend (Dan 12/15): FSR 1 to the panel plus one generated frame between each pair of real ones (fsrvk FGEN=fsr3|blend), shown
+# at 2x the core rate. For sources under the panel rate (DOS Doom, Dreamcast on slow nodes); a 60 Hz core would ask for 120.
+[ "$mode" = fg ] && export UP=1 FGEN=fsr3; [ "$mode" = fgblend ] && export UP=1 FGEN=blend
 [ "$GPU" = llvmpipe ] && [ "$mode" != off ] && [ -z "${MU_CPU_FSR:-}" ] && { echo "CPU Vulkan (lavapipe): FSR off, 120-210 fps vs 14 with FSR 1 on the E6410 (12/10); MU_CPU_FSR=1 keeps it"; mode=off; unset AUG CRT; export UP=0; }
 case $t in nes) c=emu/nestopia_libretro.so r=emu/MUTINY.NES ;; sms) c=emu/gearsystem_libretro.so r=emu/MUTINY.SMS ;; genesis) c=emu/clownmdemu_libretro.so r=emu/MUTINY.MD ;; snes) c=emu/bsnes_libretro.so r=emu/MUTINY.SFC ;; freedoom) c=doom/prboom_libretro.so r=doom/freedoom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doom1) c=doom/prboom_libretro.so r=doom/doom1.wad; export WARM=1 ESCHOLD=1 KEYS=fps ;; doomdos) c=doom/dosbox_libretro.so r=${MU_DOS:-/mnt/ai-data/games/dos}/doom_sw.conf; export ESCHOLD=1 ;; dc) G=${MU_DC:-/mnt/ai-data/games/dc}; c=$G/flycast_libretro.so r=$(ls "$G"/thps2/*.cue | head -1); PK=$G/fsr; export LD_LIBRARY_PATH=$PK SPV=$PK/spv FONT=$PK/font8x8.bin EMUSYS=$G/sys EGL_PLATFORM=surfaceless EMUOPT=reicast_internal_resolution=${DC_RES:-640x480} WARM=0 ESCHOLD=1 ;; c64) G=${MU_C64:-/mnt/ai-data/games/c64}; c=$G/c64core_musl.so r=$G/FREDDY.PRG; export EMUSYS=$G/roms ESCHOLD=1 ;; *) echo "?FILE NOT FOUND"; exit 1 ;; esac   # c64: Frantic Freddie + the C64 core off the LAN share (Dan 12/06)
 IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=${SIZE_W:-$((H * 4 / 3 / 2 * 2))}; H=${SIZE_H:-$H}
