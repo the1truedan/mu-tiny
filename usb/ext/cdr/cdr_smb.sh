@@ -1,5 +1,5 @@
 #!/bin/sh
-# cdr_smb.sh GAMEDIR [off|fsr1|fsr2|fsr3|fsr3mid|fsr3ag|fg|fgblend] [seconds] (off = no upscale: the game at its own size, e.g. native): YOUR copy of a Windows game, packed as squashfs on the LAN share, played on this node's GPU.
+# cdr_smb.sh GAMEDIR [off|fsr1|fsr2|fsr3|fsr3mid|fsr3ag|fg|fgblend|fghalf] [seconds] (off = no upscale: the game at its own size, e.g. native): YOUR copy of a Windows game, packed as squashfs on the LAN share, played on this node's GPU.
 # The image is mounted read-only straight off SMB3; a small RAM layer takes the game's writes (logs, settings), dropped at exit.
 # 32-bit Wine box: no network, no capabilities, read-only root. Screen goes through the FSR player. Root (doas). Dan 12/02.
 # GAMEDIR/game.conf sets: IMG (squashfs on the share), DIR, EXE, ARGS, SIZE, TITLE, BOXENV, optional prep() run in the game folder.
@@ -36,7 +36,7 @@ docker run -d --name mu_cdr --init -e ALSA_CARD=${AC:-0} --network none --read-o
 printf %s $R/x > $R/c
 if [ -n "${MU_GPU:-}" ]; then GPU=$MU_GPU; elif [ -d /sys/module/nouveau ] && grep -qs 0x10de /sys/class/drm/card*/device/vendor; then GPU=NVK; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json; elif GPU=$(sh "$M/mu_vkcheck.sh" -g); then :; else GPU=llvmpipe; fi   # AMD RADV too (Inspiron 5555: "Intel" found no device, 12/10)
 export LD_LIBRARY_PATH=$K SPV=$K/spv XDG_RUNTIME_DIR=/tmp FONT=$K/font8x8.bin TITLE UP=1 MUTE=1 ESCHOLD=1 WARM=1 CANVAS=$SIZE MUTECMD="amixer -q sset Master"
-case $mode in off) export UP=0;; crt) export CRT=1;; fsr2) export UP=2;; fsr3) export UP=3;; fsr3ag) export UP=3 REACT=${REACT:-4};; fsr3mid) export UP=3 MID=${MID:-800x600};; fg) export UP=1 FGEN=fsr3 CORE_HZ=${CORE_HZ:-30};; fgblend) export UP=1 FGEN=blend CORE_HZ=${CORE_HZ:-30};; esac  # fsr2 = FSR 2.2 (lighter than 3.1); fsr3mid = FSR 3.1 only up to MID, FSR 1 the rest of the way (Dan 12/02 happy medium)
+case $mode in off) export UP=0;; crt) export CRT=1;; fsr2) export UP=2;; fsr3) export UP=3;; fsr3ag) export UP=3 REACT=${REACT:-4};; fsr3mid) export UP=3 MID=${MID:-800x600};; fg) export UP=1 FGEN=fsr3 CORE_HZ=${CORE_HZ:-30};; fgblend) export UP=1 FGEN=blend CORE_HZ=${CORE_HZ:-30};; fghalf) export UP=1 FGEN=fsr3 FGDIV=${FGDIV:-2} CORE_HZ=${CORE_HZ:-30};; esac  # fsr2 = FSR 2.2 (lighter than 3.1); fsr3mid = FSR 3.1 only up to MID, FSR 1 the rest of the way (Dan 12/02 happy medium)
 IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; [ $((H * 4 / 3)) -gt "$W" ] && H=$((W * 3 / 4)); W=$((H * 4 / 3 / 2 * 2)); [ -n "${FILL:-}" ] && { IFS=, read -r W H < /sys/class/graphics/fb0/virtual_size; W=$((W / 2 * 2)); }   # FILL=1: edge to edge on the panel (use a widescreen RES, e.g. 640x360) (Dan 12/02)
 for i in $(seq 300); do [ -s $R/x/Xvfb_screen0 ] && break; sleep .1; done; T2=$(date +%s)
 echo "LOAD|$TITLE|$mode|mount+box $((T1 - T0)) s|screen up $((T2 - T0)) s|from $S" | tee -a /tmp/mu_cdr_load.log; MUTE= sh "$M/mu_unmute.sh" 2>/dev/null
