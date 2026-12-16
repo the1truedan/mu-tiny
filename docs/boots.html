@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Boot captures · mu-tiny</title>
+<meta name="description" content="Screen captures of mu-tiny nodes booting from the USB stick: power-on, firmware logo, the µ splash." />
+<meta name="robots" content="noindex" />
+<style>
+  :root{--bg:#0a0d14;--bg-panel:#121722;--line:#273044;--fg:#e7eef8;--fg-dim:#8b97ad;--fg-dimmer:#5c6880;
+        --accent:#6ee7ff;--accent-mu:#f0b429;--ok:#7cff8a}
+  *{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+  body{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent)}
+  .mono,h1 small,.chip,th{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  main{max-width:980px;margin:0 auto;padding:2.4rem 1.5rem 4rem}
+  .back{font:.8rem ui-monospace,Menlo,monospace;text-decoration:none;color:var(--fg-dim)}
+  h1{font-size:2rem;margin:.6rem 0 .2rem;color:var(--accent-mu);letter-spacing:.04em}
+  h1 small{display:block;font-size:.85rem;color:var(--fg-dim);letter-spacing:.1em;font-weight:400}
+  h2{font-size:1.25rem;margin:2.4rem 0 .6rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+  p{color:var(--fg-dim);max-width:70ch}
+  .card{background:var(--bg-panel);border:1px solid var(--line);border-radius:10px;padding:1rem;margin:1rem 0}
+  video,.card img{width:100%;height:auto;display:block;border-radius:6px;background:#000}
+  .meta{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0 0}
+  .chip{font-size:.72rem;border:1px solid var(--line);border-radius:99px;padding:.1rem .6rem;color:var(--fg-dim)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
+  .grid .card{margin:0}
+  .cap{font-size:.85rem;color:var(--fg-dim);margin:.6rem 0 0}
+  table{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:.6rem}
+  th,td{text-align:left;padding:.45rem .5rem;border-bottom:1px solid var(--line)}
+  th{font-size:.72rem;color:var(--fg-dimmer);letter-spacing:.08em;text-transform:uppercase}
+  .yes{color:var(--ok)}.no{color:var(--fg-dimmer)}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">← mu-tiny</a>
+  <h1>Boot captures <small>WHAT A NODE SHOWS FROM POWER-ON TO READY</small></h1>
+  <p>Recorded off each machine's own video output through an HDMI capture device, not drawn after the fact. The clips stop at the µ splash: the screens after it show live fleet data, so they stay off the public page.</p>
+
+  <h2>Intel NUC · full reboot</h2>
+  <div class="card">
+    <video controls muted playsinline preload="metadata" poster="boots/nuc_boot_2026-12-03_poster.jpg">
+      <source src="boots/nuc_boot_2026-12-03.mp4" type="video/mp4" />
+    </video>
+    <div class="meta">
+      <span class="chip">2026-12-03</span><span class="chip">32 s</span><span class="chip">720p, no sound</span>
+      <span class="chip">0:00 shutdown log</span><span class="chip">0:14 firmware logo</span><span class="chip">0:26 µ splash</span>
+    </div>
+    <p class="cap">Reboot from a running node: OpenRC stops services and remounts read-only, the firmware logo shows, then the µ splash comes up while Alpine boots from the USB stick.</p>
+  </div>
+
+  <h2>Stills from other nodes</h2>
+  <div class="grid">
+    <div class="card"><img src="boots/chromebook_cube_splash.png" alt="µ cube splash with the node name acer-cb-4g" loading="lazy" />
+      <p class="cap">Celeron 3205U Chromebook, 4 GB · µ splash with its node name · 2026-12-10</p></div>
+    <div class="card"><img src="boots/c64_load_node_starting.png" alt="C-64 style LOAD screen reading NODE STARTING" loading="lazy" />
+      <p class="cap">C-64 style load screen while a node comes up · 2026-12-06</p></div>
+    <div class="card"><img src="boots/openrc_console.jpg" alt="OpenRC 0.63.2 boot console on Linux 6.18 LTS" loading="lazy" />
+      <p class="cap">Alt+F2 boot log: OpenRC 0.63.2 on Linux 6.18 LTS · Intel NUC · 2026-12-03</p></div>
+  </div>
+
+  <h2>Capture status by node</h2>
+  <table>
+    <tr><th>Node</th><th>Boot video</th><th>Stills</th></tr>
+    <tr><td>Intel NUC</td><td class="yes">yes (above)</td><td class="yes">yes</td></tr>
+    <tr><td>Celeron 3205U Chromebook</td><td class="no">not yet</td><td class="yes">yes</td></tr>
+    <tr><td>i7-4500U laptop + GeForce GT 745M</td><td class="no">not yet</td><td class="no">menu only</td></tr>
+    <tr><td>Dell Inspiron laptop</td><td class="no">not yet</td><td class="no">not yet</td></tr>
+    <tr><td>HP laptop</td><td class="no">not yet</td><td class="no">not yet</td></tr>
+  </table>
+  <p>Each new capture lands here with its date, length and chapter marks.</p>
+</main>
+</body>
+</html>
