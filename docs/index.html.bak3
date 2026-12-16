@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>mu-tiny v0.3.0 — Sunbeam</title>
+<meta name="description" content="M.U.T.I.N.Y. v0.3.0 Sunbeam. Crysis fixed on AMD, FSR 3.1 Frame Generation, TCC improvements, bootable USB/ISO support." />
+<style>
+  :root{--bg:#0a0d14;--bg-panel:#121722;--line:#273044;--fg:#e7eef8;--fg-dim:#8b97ad;--accent:#6ee7ff;--accent-mu:#f0b429}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;line-height:1.6}
+  .container{max-width:960px;margin:0 auto;padding:2rem 1rem}
+  h1{font-size:3.2rem;margin:0 0 0.5rem;color:var(--accent)}
+  .tag{font-size:1.1rem;color:var(--accent-mu);letter-spacing:2px}
+  .downloads{margin:2rem 0}
+  .btn{display:inline-block;padding:1rem 2rem;margin:0.5rem 0.5rem 0.5rem 0;background:var(--accent);color:#000;font-weight:700;border-radius:6px;text-decoration:none}
+  .btn:hover{background:#fff}
+  .warning{color:#ff8a8a;font-size:0.9rem}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>mu-tiny <span class="tag">v0.3.0 — SUNBEAM</span></h1>
+  <p><strong>Mothballed Units Turned Into Networked Yield.</strong> GPU compute on Alpine Linux. No libcuda. Now with Crysis compatibility, FSR 3.1 Frame Generation, and bootable USB/ISO support.</p>
+
+  <div class="downloads">
+    <a href="https://github.com/the1truedan/mu-tiny/releases/download/v0.3.0/mu-tiny-0.3.0.tar.gz" class="btn">↓ mu-tiny-0.3.0.tar.gz (Docker)</a>
+    <a href="https://github.com/the1truedan/mu-tiny/releases/download/v0.3.0/mu-tiny-0.3.0-int8-candidate.tar.gz" class="btn">↓ INT8 Candidate</a>
+    <a href="#usb" class="btn">USB / ISO Boot Instructions</a>
+  </div>
+
+  <h2>What's New in v0.3.0</h2>
+  <ul>
+    <li><strong>Crysis 3DNow! fix</strong> — works on Ryzen and older AMD CPUs</li>
+    <li><strong>FSR 3.1 Frame Generation</strong> — fg, fgblend, fghalf modes with proper pacing</li>
+    <li><strong>TCC / libtcc1 fixes</strong> — full test suite passing</li>
+    <li>SUNBEAM whitepaper v3 + updated benchmarks</li>
+    <li>Bootable USB and ISO support via usb/ directory</li>
+  </ul>
+
+  <h2 id="usb">USB / ISO Boot</h2>
+  <p>The <code>usb/</code> folder contains a complete live system. Run:</p>
+  <pre><code>cd usb
+sudo ./mu_install_disk.sh --iso     # Creates bootable ISO
+sudo ./mu_install_disk.sh /dev/sdX  # Writes directly to USB</code></pre>
+
+  <p class="warning">Note: The large Docker images are attached to the GitHub Release. For a true bootable USB/ISO, we are improving the usb/ tooling in this release.</p>
+
+  <hr>
+  <p><a href="https://github.com/the1truedan/mu-tiny/tree/0.3">View full source on GitHub →</a></p>
+</div>
+</body>
+</html>

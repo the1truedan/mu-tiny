@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M.U.T.I.N.Y. · mu-tiny v0.3.0</title>
+<meta name="description" content="M.U.T.I.N.Y. v0.3.0 Sunbeam — Crysis 3DNow! fix, FSR 3.1 Frame Generation, TCC/libtcc1 improvements, SUNBEAM whitepaper v3. GPU compute on Alpine. USB node kit for old PCs." />
+<meta name="robots" content="noindex" />
+<style>
+  :root{--bg:#0a0d14;--bg-panel:#121722;--line:#273044;--fg:#e7eef8;--fg-dim:#8b97ad;--fg-dimmer:#5c6880;
+        --accent:#6ee7ff;--accent-soft:#9bdfff;--accent-mu:#f0b429;--c64:#352879;--c64-border:#6c5eb5;--c64-fg:#a5a5ff;--ok:#7cff8a}
+  *{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+  body{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit}::selection{background:var(--accent);color:var(--bg)}
+  .mono,.eyebrow,.section-eyebrow,.btn,.version-chip,.stat .n,.stat .l,.ev .when,.phase,.mcol .v,.mcol .m,th,td.num,.bar span,.expand,.qbnr,.wordmark{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  .mock{position:sticky;top:0;z-index:9;background:var(--accent-mu);color:var(--bg);text-align:center;font:600 .74rem ui-monospace,Menlo,monospace;letter-spacing:.12em;padding:.35rem}
+  .hero{border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 50% 0%,rgba(110,231,255,.10),transparent 60%)}
+  .hero-inner{max-width:920px;margin:0 auto;padding:3.2rem 1.5rem 3.6rem;text-align:center}
+  .cdr{width:min(340px,80vw);height:auto;display:block;margin:0 auto 1.6rem;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6))}
+  .cdr .sheen{transform-origin:170px 170px;animation:spin 14s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+  .cdr-link{display:inline-block;text-decoration:none;cursor:pointer}
+  .cdr-link .cdr{transition:transform .5s ease}
+  .cdr-link:hover .cdr,.cdr-link:focus-visible .cdr{transform:rotate(-12deg) scale(1.03)}
+  .cdr-link:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:50%}
+  .cdr-cta{display:block;margin:-.6rem 0 1.4rem;font:.78rem ui-monospace,Menlo,monospace;color:var(--accent-mu);letter-spacing:.08em}
+  .eyebrow{font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;color:var(--accent-soft);margin:0 0 1.2rem}
+  .wordmark{margin:0;font-weight:700;font-size:clamp(2.4rem,8vw,4.6rem);letter-spacing:.06em;text-shadow:0 0 8px rgba(110,231,255,.45),0 0 28px rgba(240,180,41,.18)}
+  .wordmark span{color:var(--accent)}
+  .expand{font-size:.95rem;margin:.9rem 0 0;letter-spacing:.04em}.expand b{color:var(--accent-mu)}
+  .tagline{max-width:52ch;margin:1.2rem auto 0;font-size:1.08rem;color:var(--fg-dim);text-wrap:balance}
+  .qbnr{display:inline-block;margin-top:1.1rem;font-weight:700;font-size:1.15rem;color:var(--accent-mu);letter-spacing:.08em}
+  .qbnr small{display:block;font-weight:400;font-size:.72rem;color:var(--fg-dimmer);letter-spacing:.14em;text-transform:uppercase}
+  .hero-cta{display:flex;justify-content:center;gap:.9rem;flex-wrap:wrap;margin-top:2.2rem}
+  .btn{font-size:.85rem;text-decoration:none;padding:.65rem 1.1rem;border-radius:3px;border:1px solid var(--line);background:var(--bg-panel);color:var(--fg)}
+  .btn:hover{border-color:var(--accent);color:var(--accent-soft)}.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+  .version-chip{font-size:.78rem;color:var(--fg-dimmer);margin-top:1.4rem}.version-chip b{color:var(--accent-mu)}
+  section.band{max-width:980px;margin:0 auto;padding:4rem 1.5rem}
+  .section-head{text-align:center;margin-bottom:2.4rem}
+  .section-eyebrow{font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--fg-dimmer);margin:0 0 .7rem}
+  .section-title{margin:0;font-size:1.5rem;font-weight:600;text-wrap:balance}.section-sub{max-width:56ch;margin:.7rem auto 0;color:var(--fg-dim)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .stat{background:var(--bg-panel);padding:1.3rem 1rem;text-align:center}
+  .stat .n{font-weight:700;font-size:1.9rem;color:var(--accent);font-variant-numeric:tabular-nums}.stat.mu .n{color:var(--accent-mu)}
+  .stat .l{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-dim)}
+  /* ... rest of your original styles ... */
+</style>
+</head>
+<body>
+<div class="mock">M.U.T.I.N.Y. v0.3.0 — SUNBEAM • LIVE 2026-12-15</div>
+
+<div class="hero">
+  <div class="hero-inner">
+    <a href="#" class="cdr-link">
+      <img src="mu-tiny-demo-poster.png" class="cdr" alt="mu-tiny">
+    </a>
+    <div class="eyebrow">MOTHBALLED UNITS TURNED INTO NETWORKED YIELD</div>
+    <h1 class="wordmark">mu-<span>tiny</span></h1>
+    <p class="tagline">GPU compute on Alpine. No libcuda. Full FSR 3.1 Frame Generation. Crysis fixed on AMD. Now with bootable USB/ISO support.</p>
+    <div class="qbnr">v0.3.0 <small>SUNBEAM</small></div>
+
+<div class="hero-cta">
+      <a href="https://github.com/the1truedan/mu-tiny/releases/download/v0.3.0/mu-tiny-0.3.0.tar.gz" class="btn primary">↓ Docker Image (82M)</a>
+      <a href="https://github.com/the1truedan/mu-tiny/releases/download/v0.3.0/mu-tiny-0.3.0-int8-candidate.tar.gz" class="btn">↓ INT8 Candidate (82M)</a>
+      <a href="#usb" class="btn">USB / ISO Boot</a>
+    </div>
+    <div class="version-chip">TAG: <b>v0.3.0</b> • TESTED: test_tiny 20/20 • custom_kernel 84/0</div>
+  </div>
+</div>
+
+<section class="band">
+  <div class="section-head">
+    <div class="section-eyebrow">WHAT'S NEW IN v0.3.0</div>
+    <h2 class="section-title">"Sunbeam" — Hardware compatibility &amp; performance leap</h2>
+  </div>
+
+  <div class="stats">
+    <div class="stat mu"><div class="n">20</div><div class="l">/20 test_tiny</div></div>
+    <div class="stat"><div class="n">84</div><div class="l">/0 custom kernel</div></div>
+    <div class="stat"><div class="n">229.9</div><div class="l">fps Crysis (4060 Ti)</div></div>
+    <div class="stat"><div class="n">60.0</div><div class="l">fps FSR 3.1 FG (GT 745M)</div></div>
+  </div>
+
+  <p style="text-align:center;margin-top:2rem;color:var(--fg-dim);max-width:720px;margin-left:auto;margin-right:auto;">
+    Crysis 3DNow! compatibility fix • FSR 3.1 Frame Generation (fg/fgblend/fghalf modes) • TCC/libtcc1 runtime fixes • SUNBEAM whitepaper v3 • USB bootable node kit
+  </p>
+</section>
+
+<section class="band" id="usb">
+  <h2 class="section-title">Bootable USB / ISO</h2>
+  <p>The <code>usb/</code> directory contains the full live system. Use <code>usb/mu_install_disk.sh</code> to create a bootable USB drive. ISO generation support is planned for v0.3.1.</p>
+  <p><a href="https://github.com/the1truedan/mu-tiny/tree/0.3/usb" class="btn">View USB Kit →</a></p>
+</section>
+
+<!-- Keep the rest of your original content (capabilities, timeline, C64 terminal, etc.) or let me know if you want me to expand it. -->
+
+</body>
+</html>
