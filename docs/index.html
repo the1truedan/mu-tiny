@@ -5,18 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>M.U.T.I.N.Y. · mu-tiny v0.3.0</title>
 <meta name="description" content="M.U.T.I.N.Y. v0.3.0 Sunbeam" />
+<meta name="robots" content="noindex" />
 <style>
-  body { background:#0a0d14; color:#e7eef8; font-family:monospace; text-align:center; margin:0; padding:40px 20px; }
-  .cdr { max-width:420px; margin:20px auto; border:12px solid #111; box-shadow:0 20px 40px rgba(0,0,0,0.9); }
-  .sharpie { font-size:2.2rem; color:#f0b429; text-decoration:line-through; letter-spacing:8px; }
-  .update { color:#6ee7ff; font-size:2.8rem; font-weight:bold; }
-  .stats { margin:30px 0; font-size:1.1rem; line-height:2; }
+  :root{--bg:#0a0d14;--bg-panel:#121722;--line:#273044;--fg:#e7eef8;--fg-dim:#8b97ad;--fg-dimmer:#5c6880;
+        --accent:#6ee7ff;--accent-soft:#9bdfff;--accent-mu:#f0b429;--c64:#352879;--c64-border:#6c5eb5;--c64-fg:#a5a5ff;--ok:#7cff8a}
+  *{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+  body{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;line-height:1.6}
+  .hero{text-align:center;padding:40px 20px;background:radial-gradient(ellipse at 50% 20%,rgba(110,231,255,.08),transparent)}
+  .cd{max-width:380px;margin:20px auto;border:16px solid #111;box-shadow:0 25px 50px rgba(0,0,0,0.85);border-radius:50%}
+  .sharpie{font-size:2.1rem;color:#f0b429;text-decoration:line-through;letter-spacing:4px;margin:10px 0}
+  .sunbeam{font-size:3.1rem;color:#6ee7ff;font-weight:700;letter-spacing:2px}
+  .stats{margin:30px 0;font-size:1.1rem;line-height:2.1}
+  .btn{display:inline-block;padding:14px 32px;background:var(--accent);color:#000;font-weight:700;border-radius:6px;text-decoration:none;margin:10px}
 </style>
 </head>
 <body>
-  <img src="mu-tiny-demo-poster.png" class="cdr" alt="mu-tiny CD-R v0.3.0">
+<div class="hero">
+  <img src="mu-tiny-demo-poster.png" class="cd" alt="mu-tiny v0.3.0 CD-R with sharpie">
   <div class="sharpie">v0.2.2 ———————————</div>
-  <div class="update">v0.3.0 SUNBEAM</div>
+  <div class="sunbeam">v0.3.0 SUNBEAM</div>
   
   <div class="stats">
     Crysis now runs on AMD CPUs<br>
@@ -26,8 +33,13 @@
     Bootable USB and ISO support
   </div>
   
-  <p style="margin-top:40px">
-    <a href="https://github.com/the1truedan/mu-tiny/releases/tag/v0.3.0" style="color:#6ee7ff;text-decoration:none">↓ Download v0.3.0 Release</a>
+  <div>
+    <a href="https://github.com/the1truedan/mu-tiny/releases/tag/v0.3.0" class="btn">↓ Download v0.3.0 Release</a>
+  </div>
+  
+  <p style="margin-top:60px;color:#555;font-size:0.95rem">
+    364 MB • 12/16/26 • room to spare
   </p>
+</div>
 </body>
 </html>
