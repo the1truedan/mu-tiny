@@ -5,3 +5,7 @@ __pycache__/
 ext/asmllm/
 usb/ext/gles2/csdump/cs_dump.so
 release/COLOSSUS_EMAIL_DRAFT.md
+
+# Build and backup artifacts
+backups/
+build/
