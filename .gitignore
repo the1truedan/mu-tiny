@@ -10,3 +10,5 @@ release/COLOSSUS_EMAIL_DRAFT.md
 backups/
 build/
 docs/index.html.bak
+*.bak
+make_iso.sh.bak*
