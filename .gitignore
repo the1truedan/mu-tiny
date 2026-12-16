@@ -1,11 +1,7 @@
-usb/authorized_keys
-usb/reports/
-usb/mu-tiny.tar
-build/
-backups/
-usb/cm_token
-
-# NVIDIA firmware extracted on the box by usb/mu_nvrs.sh fw: never commit or ship it (0.3)
-usb/nvrs/firmware/
-*.run
-nv-kernel.o_binary
+.DS_Store
+docs/.DS_Store
+__pycache__/
+*.so
+ext/asmllm/
+usb/ext/gles2/csdump/cs_dump.so
+release/COLOSSUS_EMAIL_DRAFT.md
