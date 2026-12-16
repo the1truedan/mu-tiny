@@ -9,3 +9,4 @@ release/COLOSSUS_EMAIL_DRAFT.md
 # Build and backup artifacts
 backups/
 build/
+docs/index.html.bak
